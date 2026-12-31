@@ -265,7 +265,7 @@ func _run() -> void:
 					"max_total_shield": roundi(L.max_shield), "shield_sources": L.shield_sources,
 					"back": roundi(L.back), "acts": L.acts, "casts": L.casts,
 					"ms": Time.get_ticks_msec() - t0,
-				}
+				}.merged(RF.row())
 				if c.has("nanoha_grow"):
 					row["grow_mp"] = int(c.nanoha_grow[0])
 					row["grow_hp"] = int(c.nanoha_grow[1])

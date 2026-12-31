@@ -1,0 +1,252 @@
+extends RefCounted
+## 【cc·T1017】量数台子的配装：角色玩法靠门派、路线、专属法宝、专属衣服、随身道具、剧情招撑着的，在这里统一补上。所有台子共用，不各写各的。
+## 用法：升完级、进阶完调 learn（选武器、挑装备要看招，得在穿装备之前）；专属法宝穿完调 wear；建完档调 finish（刷光环共享、羁绊、领袖，再自检），没配全打印原因、停进程，不出数。
+##
+## 口径（协调 2026-12-31 定）：
+## - 只给启封里真拿得到的；拿不到的在 GAPS 里列着，那是游戏里的缺口。
+## - 28 层以上的毕业队都给；低层：剧情招过了那一层才给，练出来的按层数比例涨。
+## - 招算学会；能叠层、练等级的照养成比例（炼狱 80%、证道 95%，标尺 LINEUP 的第五格），不拉满。三笠的锻炼是定档位用的（满 10 次才算超强者），照旧满。
+## - 路线只取一条进基线，另外的在 ROUTES 里列着，以后单独量。
+## - 专属武器跟真印武器抢一格，照拿真印，在 WEAPONS 里列着；专属心法占秘籍格，不配（狗逍遥只给万剑归二一招）。
+
+const J := preload("res://modes/xiyou/core/tianqi_jinran.gd")
+const L := preload("res://modes/xiyou/core/tianqi_fukong_relic.gd")
+const ROLES := ["输出", "坦克", "辅助", "均衡"]
+const OPEN_EXTRA := [180, 181, 182, 183]   # 要解锁的人，解锁了也得能量
+
+## 过了这一层才有的剧情招：角色 → [[层, 学会的招, 忘掉的招]]（层＝变量 20 至少多少，即前一层已经打过）
+const STORY := {
+	1: [[10, [4752], []], [26, [6214], []]], 7: [[26, [6215], []]],
+	12: [[8, [2839, 2840], [318]]],
+	45: [[16, [6162], []]], 58: [[16, [6140, 6132], []]], 73: [[16, [6142, 6154], []]],
+	41: [[16, [2845], []], [21, [2846], []], [26, [2847], []]], 42: [[16, [2845], []], [21, [2846], []], [26, [2847], []]],
+	43: [[16, [2845], []], [21, [2846], []], [26, [2847], []]], 44: [[16, [2845], []], [21, [2846], []], [26, [2847], []]],
+	104: [[20, [7490, 7491, 7492, 7493, 7494, 7495, 7496, 7497, 7498, 7499, 7500, 7501, 7502, 7520], []]],
+	147: [[14, [10484], []], [21, [10481], []], [27, [10547, 10494, 10485, 10486, 10487, 10488, 10546, 10482, 10548], [10481, 10484, 10489, 10483]]],
+	148: [[16, [10532, 10529], []], [19, [10533], []], [21, [10534], []], [24, [10535], []], [28, [10537], []]],
+	163: [[5, [10615], []]],
+	164: [[20, [10566, 10568], [9943, 10562, 10563, 10564, 10565, 10567]]],
+}
+## 到了等级就能学的：角色 → [[等级, 学会, 忘掉]]
+const BY_LEVEL := {
+	41: [[35, [3700, 3705, 2843], []]], 42: [[35, [3700, 2841], []]], 43: [[35, [3700, 3704], []]], 44: [[35, [3700, 3701], []]],
+	71: [[10, [2498, 2511, 2518], [2524, 2525]], [30, [2528], [2526]], [40, [2535, 2534], [2527]]],
+	87: [[45, [5843], [5844]]],   # 突破要生命上限 10 万，启封 45 级早过了
+	91: [[40, [7481, 7471, 7476, 7478], []]],
+	93: [[1, [7113], []], [15, [7097], []], [20, [7098], []], [25, [7099, 7100], []], [30, [7101], []], [35, [7102], []], [45, [7103], []],
+		[50, [7104, 7105, 7106], []], [60, [7107, 7108], []], [75, [7110], []]],
+	99: [[2, [8071], [8061]], [15, [8004, 8014], [8062]], [30, [8024], [8063]], [45, [8034], [8064]], [60, [8044], [8065]], [75, [8054], [8066]]],
+	149: [[35, [10604], []], [50, [10606], []], [70, [10609], []], [80, [10611], []], [81, [10612], [10604, 10605, 10606, 10607, 10608, 10609, 10610, 10611]]],
+}
+## 练出来的：总级数、满级要多少次的那个变量和每级门槛。招号＝first＋级数−1（中间有跳号的写 ids）
+const TRAIN := {
+	3: {"ids": [[4397], [4398], [4399], [4400], [4401], [4402], [4403], [4404], [4405], [4406], [4407], [4408]], "note": "十二信徒"},
+	22: {"ids": [[3769, 3780], [3770, 3781], [3771, 3782], [3772, 3783], [3773, 3784], [3774, 3785], [3775, 3786], [3776, 3787], [3777, 3788]],
+		"drop0": [3768, 3779], "vars": [316], "need": [500, 1500, 3000, 5000, 7500, 10500, 14000, 18000, 22500], "note": "挥拳"},
+	58: {"levels": 20, "vars": [375], "note": "六灭秘本"},
+	79: {"ids": [[4415], [4416], [4417], [4418], [4419], [4420], [4421], [4422], [4423], [4424]], "vars": [366, 367],
+		"need": [200, 500, 1000, 2000, 5000, 10000, 15000, 20000, 25000, 30000], "keep": [4375, 4376, 4377, 4378, 4379], "note": "练武、练气"},
+	142: {"ids": [[10579], [10580], [10581], [10582], [10583], [10585], [10586], [10587], [10588], [10589, 10590]], "drop0": [10113], "note": "神农琉璃功"},
+}
+const TRAIN_FULL_FLOOR := 28   # 这一层起按养成比例给足，之前按层数折
+const SWORDS := {14: [1584], 21: [1580], 27: [1580, 1581, 1582, 1583, 1584, 1585, 1586, 1587, 1588, 1589]}   # 狂千年争锋赢下的剑，同 T849／T984
+## 招式要消耗的道具（一场最多几十回合，一回合最多三个）
+const ITEMS := {1: [915], 74: [514], 77: [1722], 109: [2892, 2893]}
+const ITEM_N := 99
+## 九选一、十二选一的专属法宝拿哪件（没写的照台子原来那件）
+const PICK := {99: 4994}
+const ROBE_LEVEL := 35
+const ROBE_SLOT := 4
+
+## 不进基线的另一条路线，以后单独量
+const ROUTES := {
+	99: "唐门以外八派（8001～8009，T848 有整套量法）", 181: "本体、赤形态", 182: "本体（没成王）", 93: "水之呼吸", 164: "真·自在极意功", 174: "其余十四件天衣",
+	71: "水、土、木、金四系阵法", 79: "凌霄志（要忘掉酒泪祭）；问剑那一套", 82: "春风以外三种", 2: "戴帽", 56: "作战模式", 74: "玄牛气劲、金钟罩", 86: "太极拳", 149: "每级另一个天赋（只在 80 级前有差）", 159: "炮、斧换着用",
+	3: "另外十一件袖声系列", 105: "海神三叉戟",
+}
+## 启封里拿不到的（游戏缺口，另外修）：[角色, 招, 为什么]
+const GAPS := [
+	[103, "九尾模式 7088、大玉螺旋丸 7091", "神庙要「解封术」2860，只有兑换大厅 EV014 送，启封把那件事撤了"],
+	[148, "卍解-真月牙天冲 10528", "只在灵王宫学，入口 Map148 EV043 在有意去掉的名单里"],
+	[88, "进阶三、四的五个拷贝招", "要物攻 5 万、8 万，启封的数值到不了"],
+]
+## 专属武器让给了真印武器的（「可以晚点」的对照组）：会给招、改打法的在 WEAPON_ACTIVE
+const WEAPON_ACTIVE := [148, 152, 154, 179, 104, 165]
+
+static var legacy := OS.get_cmdline_user_args().has("--legacy-kit")   # 对照用：照 T1017 之前的配法
+static var soft := false
+static var last_errors := []
+
+
+static func stage(n: int, f: int, pct: int) -> int:
+	return floori(n * pct * mini(f, TRAIN_FULL_FLOOR) / (100.0 * TRAIN_FULL_FLOOR))
+
+
+## 这个人在这一层、这个养成比例该有的：{learn, forget, vars, items}
+static func want(id: int, f: int, lv: int, pct: int) -> Dictionary:
+	var learn := []
+	var forget := []
+	var vars := {}
+	for r in STORY.get(id, []).filter(func(r): return f >= int(r[0])) + BY_LEVEL.get(id, []).filter(func(r): return lv >= int(r[0])):
+		forget.append_array(r[2])
+		learn = learn.filter(func(x): return not (r[2] as Array).has(x))
+		learn.append_array(r[1])
+	if TRAIN.has(id) and (id != 58 or f >= 16):
+		var t: Dictionary = TRAIN[id]
+		var n := stage(int(t.get("levels", (t.get("ids", []) as Array).size())), f, pct)
+		if n > 0 and t.has("ids"):
+			learn.append_array(t.ids[n - 1])
+			forget.append_array(t.get("drop0", []))
+			for i in (t.ids as Array).size():
+				if i != n - 1:
+					forget.append_array(t.ids[i])
+			learn.append_array((t.get("keep", []) as Array).slice(0, n))
+		for v in t.get("vars", []):
+			if n > 0:
+				vars[v] = int(t.need[n - 1]) if t.has("need") else n
+	if id == 147:
+		for k in SWORDS:
+			if f >= int(k):
+				for v in SWORDS[k]:
+					vars[v] = 1
+	return {"learn": learn, "forget": forget, "vars": vars, "items": ITEMS.get(id, []) if id != 1 or f >= 10 else []}
+
+
+static func pct_of(s: XState) -> int:
+	return load("res://tests/virtual_player/ladder_build.gd").pct(str(s.flags.tianqi.difficulty))
+
+
+static func learn(s: XState, a: XActor, f: int) -> void:
+	if legacy:
+		return
+	var id := int(a.actor_id)
+	var w := want(id, f, int(a.level), pct_of(s))
+	for sid in w.forget:
+		if a.skill_ids.has(int(sid)):
+			a.forget_skill(int(sid))
+	for sid in w.learn:
+		a.learn_skill(int(sid))
+	for v in w.vars:
+		s.set_variable(int(v), w.vars[v])
+	for it in w.items:
+		s.gain_item(int(it), ITEM_N)
+	if id == XTianqiFukong.ACTOR_FUKONG:
+		XTianqiFukong.test_free_route = true   # 选路锁死后，测试反复切路线的口子
+		XTianqiFukong.set_fukong_route(a, "alien")
+	elif id == XTianqiFukong.ACTOR_MIEMIEZI:
+		XTianqiFukong.set_miemiezi_king(a, true)   # 真正变王还要 50 级，游戏自己判
+	a.refresh_passive()
+
+
+static func _worn(a: XActor) -> Dictionary:
+	var slot := a.equip_slots().find(13)
+	var it = a.equips[slot] if slot >= 0 else null
+	return it if it is Dictionary else {}
+
+
+## 本命法宝、天衣。法宝等级、浸染照台子原来那件搬过来
+static func wear(s: XState, a: XActor) -> void:
+	if legacy:
+		return
+	var id := int(a.actor_id)
+	var slot := a.equip_slots().find(13)
+	var old := _worn(a)
+	var legal: Array = J.legal_bases(id)
+	var base := int(PICK.get(id, 0))
+	if base == 0 and not legal.has(int(old.get("base", old.get("id", 0)))) and not legal.is_empty():
+		base = int(legal[0])
+	if slot >= 0 and not old.is_empty() and base > 0 and base != int(old.get("base", old.get("id", 0))):
+		var it := XGear.template("armor", base)
+		it.level = float(mini(int(old.get("level", 1)), int(XMagicWeapon.max_level(it))))
+		it.exp = 0.0
+		it["instanceId"] = str(old.get("instanceId", "kit_fb_%d" % id))
+		if old.has(J.FIELD):
+			it[J.FIELD] = old[J.FIELD]
+		a.equips[slot] = it
+	if id in XTianqiFukong.ACTORS and slot >= 0 and a.equips[slot] is Dictionary:
+		if str(a.equips[slot].get("instanceId", "")) == "":
+			a.equips[slot]["instanceId"] = "kit_fb_%d" % id
+		(J.book(s).bound as Dictionary)[str(id)] = a.equips[slot].instanceId
+		if id == XTianqiFukong.ACTOR_FUKONG:
+			L.set_form(a.equips[slot], "alien")
+		else:
+			L.sync_skull(s)
+	if id == XYunshang.ACTOR and int(a.level) >= ROBE_LEVEL:
+		s.gain_gear("armor", XYunshang.ROBE_FIRST, 1)
+		XEquipment.change(s, a, a.equip_slots().find(ROBE_SLOT), s.gear[s.gear.size() - 1])
+	a.param_mark_dirty()
+	a.refresh_passive()
+	a.recover_all()
+
+
+## 开放的角色有没有没登记定位的
+static func roles_bad() -> Array:
+	var TB: GDScript = load("res://tests/virtual_player/team_builder.gd")
+	var out := []
+	for tier in [XTier.WEAK, XTier.STRONG, XTier.SUPER]:
+		for id in XTianqiSkills.ids(tier, true) + OPEN_EXTRA:
+			var bad := "role:%d" % int(id)
+			if not XTianqi._disabled(int(id)) and not ROLES.has(TB.raw_role(int(id))) and not out.has(bad):
+				out.append(bad)
+	return out
+
+
+## 建完的档逐人核一遍，返回没配上的（空＝全配上）
+static func check(s: XState, f: int) -> Array:
+	var bad := roles_bad()
+	if XPartySkills.records(s).get("share", {}).get("members", []) != XSkillShare.slots(s):
+		bad.append("share：没刷光环共享")
+	for a in s.battle_members():
+		var id := int(a.actor_id)
+		var w := want(id, f, int(a.level), pct_of(s))
+		for sid in w.learn:
+			if not a.skill_ids.has(int(sid)):
+				bad.append("skill:%d:%d" % [id, sid])
+		for sid in w.forget:
+			if a.skill_ids.has(int(sid)) and not w.learn.has(sid):
+				bad.append("old_skill:%d:%d" % [id, sid])
+		for v in w.vars:
+			if int(s.variable(int(v))) != int(w.vars[v]):
+				bad.append("var:%d:%d" % [id, v])
+		for it in w.items:
+			if s.item_count(int(it)) < ITEM_N:
+				bad.append("item:%d:%d" % [id, it])
+		var fb := _worn(a)
+		var legal: Array = J.legal_bases(id)
+		if a.equip_slots().has(13) and not legal.is_empty() and not legal.has(int(fb.get("base", fb.get("id", 0)))):
+			bad.append("fabao:%d:%s" % [id, fb.get("base", "空")])
+		if PICK.has(id) and int(fb.get("base", fb.get("id", 0))) != int(PICK[id]):
+			bad.append("pick:%d" % id)
+		if id == XTianqiFukong.ACTOR_FUKONG and int(a.level) >= 35 and (XTianqiFukong.form_of(a) != "fukong_alien" or int(fb.get("base", 0)) != int(L.FORM_OF_ROUTE.alien)):
+			bad.append("route:181:%s" % XTianqiFukong.form_of(a))
+		if id == XTianqiFukong.ACTOR_MIEMIEZI and XTianqiMiemiezi.king_level_ok(a) and XTianqiFukong.form_of(a) != "miemiezi_king":
+			bad.append("route:182:%s" % XTianqiFukong.form_of(a))
+		if id == XYunshang.ACTOR and int(a.level) >= ROBE_LEVEL and not a.equip_list().any(func(e): return XYunshang.is_robe(e)):
+			bad.append("robe:174")
+	return bad
+
+
+## 建档最后一步：照玩家在整队页点「完成」刷一遍队伍技能（光环共享、羁绊、领袖），再核配全没有。以前所有台子都没跑过这一步，自己带的全队光环没算进去
+static func finish(s: XState, f: int) -> void:
+	if not legacy:
+		XPartySkills.finish(s)
+		for a in s.battle_members():
+			a.param_mark_dirty()
+			a.refresh_passive()
+			a.recover_all()
+	guard(s, f)
+
+
+## 开战前：装备换过的话再刷一次（游戏里 BattleManager.startBattle 前也跑）
+static func battle_start(s: XState) -> void:
+	if not legacy:
+		XPartySkills.battle_start(s)
+
+
+## 建完档调。没配全就打印原因、当场停掉进程（退出码非 0），后面一条数都不会出
+static func guard(s: XState, f: int) -> void:
+	last_errors = [] if legacy else check(s, f)
+	if last_errors.is_empty() or soft:
+		return
+	printerr("KIT_ERROR 第 %d 层没配全：%s" % [f, " | ".join(last_errors)])
+	OS.kill(OS.get_process_id())

@@ -54,6 +54,7 @@ var skipped_ids: Array = []
 ## T162（Kyo 11-18）：--shape=tb 用配队器（tests/virtual_player/team_builder.gd）的职责模板 A～D 随机队，--teams 是每个模板几队。
 ## T162（协调 11-18）：--shape=3s1w（3 强＋1 弱）／2s2w（2 强＋2 弱，艰险合法最大强者数）：队伍按层等级、按掉落表掷 sets 套取中位的装备（c_tier.floor_gears）、
 ## 本人法宝、输出职责烙印 75%、天平酒——和丙档、U 同口径；缺省 4w＝原来的弱者 4 人白装基准队。
+const RF := preload("res://tests/virtual_player/real_floor.gd")
 const CT := preload("res://tests/virtual_player/c_tier.gd")
 ## T239（T328 合入后）：--revive-team 给存档队伍换上一名会复活的辅助（规则同 revive_compare：冷板凳上已会复活的辅助先，没有再从候选池按队伍等级挑；
 ## 换下换完仍合法、本层实测出伤最低的那个〔第 5 轮改：先用原队在本层按 --both 量各人出伤；出伤第一的不换，有断言〕，装备卸下后按游戏「最强装备」重配），并用虚拟玩家出手层（VPLogic：有人倒下先复活）打
@@ -292,7 +293,7 @@ func _shape_state(team: Array, f: int) -> XState:
 	if not _gears.has(key):
 		_gears[key] = CT.floor_gears(team, floors, sets, battles, seed, func(x): return level_cap(int(x)), difficulty)
 	var s := CT.build_state(team, _gears[key][f], f, level_cap(f), fabao_cap(f), seed, brand_pct, true, difficulty)
-	s.set_variable(20, f)
+	RF.enter(s, f)
 	return s
 
 
@@ -325,6 +326,7 @@ func _state(team: Array, f: int) -> XState:
 		a.set_meta("baseline_fabao", [fid, how, int(item.level)])
 		a.refresh_passive()
 		a.recover_all()
+	RF.enter(s, f)
 	return s
 
 
@@ -429,7 +431,9 @@ func _fight(s: XState, troop: int) -> Dictionary:
 	var k_tab := float(atk_table.get(str(_cur_floor), atk_scale))   # T239 第 6 轮：--duel 也认 --atk-table（A 口径对照：只换出伤倍率、不设集火）
 	XGuardianRework.measure_atk = k_tab if atk_table.has(str(_cur_floor)) or atk_scale != 1.0 else -1.0   # 守层者有不少固定伤害技能（如 771 固定 15000），只调能力值没用，整体乘出伤
 	# 战斗随机流按本层种子给定：天启篇档回合内的随机取运行时主种子（R3 设计，读档可变），不给定同一设置跑两遍也对不上
+	RF.arm(s)
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)) if duel else null)
+	RF.guard(logic, s)
 	logic.auto = true
 	if events:
 		_drain(logic, logic.troop_events())
@@ -506,7 +510,7 @@ func _fight(s: XState, troop: int) -> Dictionary:
 	var end_state_avg := {}
 	for k in end_by_state:
 		end_state_avg[k] = float(end_by_state[k]) / d_n
-	var out := {"trace": trace, "atkScale": _out_scale(logic), "alien": _alien_desc(logic), "dmg": total / d_n, "endTurnDmg": end_total / d_n,
+	var out := {"stand": RF.row().stand, "trace": trace, "atkScale": _out_scale(logic), "alien": _alien_desc(logic), "dmg": total / d_n, "endTurnDmg": end_total / d_n,
 		"endTurnBySource": end_src_avg, "endTurnStates": end_state_avg, "enemyMhpPeak": mhp_peak, "endTurnCapPctMax": cap_pct_max, "turns": done, "alive": alive, "won": logic.is_won(), "lost": logic.is_lost(),
 		"aborted": logic.aborted, "enemyHp": hp0, "enemyAtk": logic.enemies.map(func(e): return int(e.param(2))), "enemyDef": logic.enemies.map(func(e): return [int(e.param(3)), int(e.param(5))]),
 		"partyAtk": logic.actors.map(func(a): return [int(a.param(2)), int(a.param(4))]),
@@ -673,7 +677,9 @@ func _fight_both(s: XState, troop: int) -> Dictionary:
 	XGuardianRework.measure_atk = k if atk_table.has(str(_cur_floor)) or atk_scale != 1.0 else -1.0   # 没给就照游戏里的表
 	if s.has_meta("t239_rng"):
 		seed(int(s.get_meta("t239_rng")))
+	RF.arm(s)
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)) if s.has_meta("t239_rng") else null)   # T239 第 6 轮：按种子定住战斗随机流
+	RF.guard(logic, s)
 	logic.auto = true
 	_drain(logic, logic.troop_events())   # 开战的敌群事件（守层者开场强制技能：天道屠灭、大道领域、轮回困难等）
 	var ours := 0.0
@@ -837,7 +843,7 @@ func _fight_both(s: XState, troop: int) -> Dictionary:
 		"atkHit": _median(atk_hits) if not atk_hits.is_empty() else 0.0, "atkHits": atk_hits.size(),
 		"mhp": logic.actors.map(func(a): return int(a.mhp)), "team": str(s.get_meta("t239_team", "")), "rng": int(s.get_meta("t239_rng", 0)),
 		"enemyDmgBase": (theirs - focus_excess) / n, "alien": _alien_desc(logic),
-		"atkScale": _out_scale(logic)}   # T229：守层者这场实际用的出伤倍率（没给 --atk-table 时是游戏里的表）
+		"stand": RF.row().stand, "atkScale": _out_scale(logic)}   # T229：守层者这场实际用的出伤倍率（没给 --atk-table 时是游戏里的表）
 	if raw_mode:
 		out["dmgRaw"] = raw_ours / n   # --no-raw 不写，三表脚本退回 dmg（T239 核 P2-2）
 		out["revivedSilent"] = silent   # 应为空：复活后下一回合没出手的守层者
@@ -1048,7 +1054,7 @@ func _snapshot_bases(f: int) -> Array:
 		if not parsed is Dictionary:
 			continue
 		var st := XState.from_dict(parsed)
-		st.set_variable(20, f)
+		RF.enter(st, f)
 		if force_difficulty != "" and st.flags.get("tianqi") is Dictionary:
 			st.flags.tianqi["difficulty"] = force_difficulty
 		if revive_team:
@@ -1077,7 +1083,7 @@ func _snapshot_bases(f: int) -> Array:
 	if out.is_empty() and f == 34:   # T239：虚拟玩家到 34 层前没留档（33 层打完就是 34），借 33 层的档量鸿钧，结果单独列
 		out = _snapshot_bases(33)
 		for st in out:
-			st.set_variable(20, f)
+			RF.enter(st, f)
 	return out
 
 
@@ -1148,7 +1154,7 @@ static func _team_key(team: Array) -> String:
 static func _clone(st: XState) -> XState:
 	# T541：to_dict() 内 equips/gear/flags 为原数组/字典引用，from_dict 会直接挂回；先深拷贝避免多阵容 _relineup 互相串装备
 	var c := XState.from_dict(st.to_dict().duplicate(true))
-	c.set_variable(20, st.variable(20))
+	RF.carry(st, c)
 	return c
 
 

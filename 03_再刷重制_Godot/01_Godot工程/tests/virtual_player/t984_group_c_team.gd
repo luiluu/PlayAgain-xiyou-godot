@@ -87,7 +87,7 @@ func _dummy_fight(s: XState, n_foes: int, sd: int, turns_n: int, guard_mates := 
 	L.focus = focus_aid if focus_aid > 0 else int(s.members()[0].actor_id)
 	L.guard_mates = guard_mates
 	L.guard_only_aid = guard_only_aid
-	L.setup(CT.dummy_troop(n_foes), s, XBattleRandom.create(XRandomStream.hex64(sd)))
+	RF.open_dummy(L, CT.dummy_troop(n_foes), s, XBattleRandom.create(XRandomStream.hex64(sd)))
 	L.auto = true
 	var ds: Array = L.alive(L.enemies).slice(0, n_foes)
 	for e in L.enemies:
@@ -166,7 +166,7 @@ func _run_ally(crown: String) -> Array:
 		"team_ratio": snappedf(float(n_res.on.team_dpt) / maxf(1.0, float(n_res.off.team_dpt)), 0.001),
 		"max_acts": maxi(int(n_res.on.max_acts), int(n_res.off.max_acts)),
 		"aborted": n_res.on.aborted if n_res.on.aborted != "" else n_res.off.aborted, "err": "",
-	})
+	}.merged(RF.row()))
 
 	# 2) 麒麟啸风甲*御天麒麟（A134 → 4892 御天光环）：142 天海麒麟星穿 A134 vs 脱 A134，同种子配对只比另外三人 [1, 13, 120] 伤害与生命
 	var q_res := {}
@@ -215,7 +215,7 @@ func _run_ally(crown: String) -> Array:
 		"ratio": q_ratio,
 		"max_acts": maxi(int(q_res.on.max_acts), int(q_res.off.max_acts)),
 		"aborted": q_res.on.aborted if q_res.on.aborted != "" else q_res.off.aborted, "err": q_err,
-	})
+	}.merged(RF.row()))
 	return out
 
 
@@ -519,7 +519,7 @@ func _run_b3b(crown: String) -> Array:
 				"trigger_count": trigger_count, "fired": fired_on,
 				"ratio": rate.call(metric), "team_ratio": rate.call("team_dpt"), "taken_ratio": rate.call("taken"),
 				"aborted": ab, "err": err_s, "ms": Time.get_ticks_msec() - t0,
-			})
+			}.merged(RF.row()))
 			print("T984_C_B3B|%d|%s|s=%d|ratio=%s|fired=%s|err=%s" % [int(aid), str(pol), seed_num, str(out[-1].ratio), JSON.stringify(fired_on), err_s])
 	max_turns = saved_max_turns
 	return out
@@ -536,7 +536,7 @@ func _collect_t949(logs, out: Array) -> void:
 ## T949 确定性单次施放：必中、不暴击、不闪避、不反击、中性高血木桩（P2-6）
 func _cast_t949(s: XState, a: XActor, sid: int, troop: int, sd: int) -> Array:
 	var lg := T949.Det.new()
-	lg.setup(troop, s, XBattleRandom.create(XRandomStream.hex64(sd)))
+	RF.open_dummy(lg, troop, s, XBattleRandom.create(XRandomStream.hex64(sd)))
 	lg.enemies = [lg.enemies[0]]
 	var e = lg.enemies[0]
 	e.horseman = {}
@@ -572,6 +572,7 @@ func _run_abyss6(crown: String) -> Array:
 			for i in [1, 2, 3, 4]:
 				s.set_battle_slot(i, 0)
 			XState._become_current(s)
+			RF.enter(s, fl, 0, int(art.map))   # 六式的书在这张深渊图里出，敌群也是那里的
 			var a: XActor = s.actor(int(aid))
 			# 自带招：只看本人已会的凡技/玄技/天技，严格排除秘籍与通用书（T949 口径）
 			var best_own := 0.0
@@ -598,7 +599,7 @@ func _run_abyss6(crown: String) -> Array:
 				"ratio": snappedf(float(full_v[0]) / maxf(1.0, best_own), 0.001),
 				"plain_ratio": snappedf(float(plain_v[0]) / maxf(1.0, best_own), 0.001),
 				"aborted": "", "err": "",
-			})
+			}.merged(RF.row()))
 	return out
 
 
@@ -620,7 +621,7 @@ func _run_aoe3(crown: String) -> Array:
 			"aoe_ratio": snappedf(float(r3.focus_dpt) / maxf(1.0, float(r1.focus_dpt)), 0.001),
 			"ratio": snappedf(float(r3.focus_dpt) / maxf(1.0, float(r1.focus_dpt)), 0.001),
 			"aborted": r3.aborted if r3.aborted != "" else r1.aborted, "err": "",
-		})
+		}.merged(RF.row()))
 	return out
 
 

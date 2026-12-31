@@ -24,6 +24,8 @@ extends Node
 ##   --set-flat=167:4:110,108:1:2000,108:0:700  临时改表里每层平加（只改内存，标定用；定下的数再写进 growth.json）。
 ##   输出 K_LAYER 行：actor、layers、mode(fixed/reconfig)、peak（含烙印）、no_brand（÷烙印乘数）、mat、mhp、mmp。
 
+const RF := preload("res://tests/virtual_player/real_floor.gd")
+const NEED := preload("res://tests/virtual_player/kit_need.gd")
 const LEVEL := 81
 const FABAO := 99
 ## --level=<L>（T163 量成长曲线）：角色 L 级，装备按 min(80, L−1) 级神话，法宝按 99×L÷81 级；缺省 81／80／99（甲档口径）
@@ -78,6 +80,11 @@ var relic_stacks := 30
 var soul_arg := -1.0  # --soul=N：渡鸦灵魂（缺省：--layers 时灌满 20 万，否则不动）
 var seed_off := 0  # --seed=N：随机流偏移（--noisy 重复量偏差用）
 var exact := false  # --exact：浮动关掉、乘上限（T258；T222 起缺省开，--noisy 关）
+
+
+## 人和人比，天平货一律不算（T1017）
+func _init() -> void:
+	RF.goods = false
 
 
 func _ready() -> void:
@@ -280,7 +287,7 @@ func _emit_surv(id: int, tier: String) -> void:
 	var s := _state(id)
 	var a := s.actor(id)
 	var logic := XBattleLogic.new()
-	logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master)))
+	RF.open_dummy(logic, _troop(s), s, XBattleRandom.create(str(s.random_master)))
 	logic.auto = true
 	var foes: Array = logic.alive(logic.enemies)
 	if foes.is_empty():
@@ -840,6 +847,7 @@ func _state(id: int) -> XState:
 	a.change_level_mv(level)
 	if not no_advance:
 		_advance_max(s, a)
+	NEED.learn(s, a, 36)
 	_dress(a)
 	_growth(s, a)
 	if brand_pct > 0.0:  # T220：刻印、立到逆命（节点 100%），烙印照 --brand 写；mult 只读烙印值
@@ -860,6 +868,7 @@ func _state(id: int) -> XState:
 	var slot := a.equip_slots().find(int(item.etypeId))
 	if slot >= 0 and not no_fabao:
 		a.equips[slot] = item
+		NEED.wear(s, a)
 	if not bare:
 		_qiyin(a)
 		_trumpet(a)  # 号卷先学：号卷和权能书共用 XPowerBooks 的上限，秘籍先学满会把号卷挤掉
@@ -887,6 +896,9 @@ func _state(id: int) -> XState:
 	a.refresh_passive()
 	a.recover_all()
 	XState.current = s
+	RF.enter(s, 36)
+	if not (bare or no_fabao or no_advance):
+		NEED.finish(s, 36)
 	return s
 
 
@@ -1070,7 +1082,7 @@ func _measure_in(s: XState, a, tier: String, greedy: bool) -> Dictionary:
 	var id := int(a.actor_id)
 	var cap := XTianqiBase.single_hit_cap(a)
 	var logic := XBattleLogic.new()
-	logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master)))
+	RF.open_dummy(logic, _troop(s), s, XBattleRandom.create(str(s.random_master)))
 	for st in hold_states:
 		a.add_state(int(st))
 	if nanoha_new:
@@ -1348,7 +1360,7 @@ func _cast_ratio(s: XState, a, sk: Dictionary) -> Dictionary:
 	var runs := []
 	for n in CAST_RUNS:
 		var logic := XBattleLogic.new()
-		logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master) + str(n)))
+		RF.open_dummy(logic, _troop(s), s, XBattleRandom.create(str(s.random_master) + str(n)))
 		for st in hold_states:
 			a.add_state(int(st))
 		if nanoha_new:

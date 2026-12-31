@@ -116,8 +116,41 @@ func _measure_attack_and_echo(s: XState, a: XActor) -> Dictionary:
 	}
 
 
+## 「整次」（T1017）：一次出手＝招本身＋自动追加的（词条再释放、技能卡追加、角色模块收尾、预约的公共事件），另记一个数；原来的单招峰值只算招本身，照旧不变
+func _cast_whole(logic, u, sk: Dictionary, e, facs: Dictionary, input_landing := false) -> Dictionary:
+	var was := act_tail
+	act_tail = true
+	XStateEffects.clear_queues()
+	var out := super._cast_whole(logic, u, sk, e, facs, input_landing)
+	act_tail = was
+	var sum := 0.0
+	for v in out.segs:
+		sum += float(v)
+	for x in _event_rows(logic, e):
+		sum += float(x[1])
+	out["whole"] = roundi(sum)
+	if not was:
+		out.segs = (out.segs as Array).slice(0, int(out.main_n))
+	return out
+
+
+## 所有招里整次最高的那招，期望、最高各挑各的；没走 _cast_whole 的量法（芙空、咩咩子自带收尾，谷雨储备终结）整次＝单招峰值
+static func _whole_put(row: Dictionary) -> void:
+	for k in ["whole_avg", "whole_max"]:
+		var best := [int(row.get(k, row.peak)), int(row.input_skill)]
+		for r in row.get("lianyu", {}).get("cast_peaks", []) + row.get("lianyu", {}).get("forced_main", []):
+			var v := int(r.get(k, r.get("peak", 0)))
+			if v > int(best[0]):
+				best = [v, int(r.input_skill)]
+		row[k] = best[0]
+		row[k + "_skill"] = best[1]
+
+
 func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
 	var best := super._measure_lianyu(s, a, tier)
+	if not best.is_empty():
+		_whole_put(best)
+		best.erase("whole")
 	var id := int(a.actor_id)
 	var extra := _measure_attack_and_echo(s, a)
 	_extra_by_actor[id] = extra
@@ -166,10 +199,19 @@ func _write_json(path: String, data) -> void:
 		f.close()
 
 
+## 路线对照的几组自己挑路线、法宝，先不照 kit_need.gd 配（不然水之呼吸那组会带着日之呼吸，通用法宝那组会变成本命）
+func _bare_kit(id: int) -> XState:
+	var was: bool = NEED.legacy
+	NEED.legacy = true
+	var s := _lianyu_state(id)
+	NEED.legacy = was
+	return s
+
+
 func _run_tanjiro() -> Array:
 	var out := []
 	for br in ["sun", "water"]:
-		var s := _lianyu_state(93)
+		var s := _bare_kit(93)
 		var a := s.actor(93)
 		var allow: Array = SUN_SKILLS if br == "sun" else WATER_SKILLS
 		for sid in allow:
@@ -197,7 +239,7 @@ func _run_fukong() -> Array:
 	var out := []
 	var arms := ["relic", "plain", "generic", "none"]
 	for id in [181, 182]:
-		var s := _lianyu_state(id)
+		var s := _bare_kit(id)
 		var base := s.to_dict().duplicate(true)
 		for form in WEAR.FORMS[id]:
 			for arm in arms:
@@ -396,6 +438,9 @@ func _run() -> void:
 		report["t898_mul_skills"] = _run_t898()
 	if subs.has("realm5777"):
 		report["realm_5777"] = _run_realm5777()
+	for k in ["rows", "tanjiro_forms", "fukong_t924", "nanoha_2x2", "t898_mul_skills", "realm_5777"]:
+		for r in report.get(k, []):
+			r.merge(RF.row())
 	_write_json(out_path, report)
 	print("T984_A_DONE|seed=%d|rows=%d|missing=%d" % [seed_num, report.get("rows", []).size(), _pf_info.get("missing", []).size()])
 	get_tree().quit.call_deferred(0)

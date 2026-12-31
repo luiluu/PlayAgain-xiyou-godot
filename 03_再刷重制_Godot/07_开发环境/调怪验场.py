@@ -38,6 +38,7 @@ def load_mod(name, path):
 
 cloud = load_mod('cloud_bench', HERE / '云端量数.py')
 ela = load_mod('elastic', HERE / '血量弹性.py')
+SPEC = load_mod('spec', HERE / '重量字段表.py')
 
 DIFF = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
 CN = dict(zip(DIFF, ['寻常', '艰险', '九死', '炼狱', '证道']))
@@ -337,6 +338,17 @@ def bleed_error(freeze, rows, allow=False):
     return '' if allow or not on else '带着 --bleed=%s，是对照数，不能进正式汇总（对照用途加 --allow-bleed）' % '、'.join(map(str, on))
 
 
+def stand_error(rows, floor):
+    """每场实际站的层、天平货口径（real_floor.gd 写在行里）：层要是这一格的，货要照真实生效。返回第一条毛病"""
+    for r in rows:
+        why = SPEC.stand_problem(r, 'on')
+        if not why and r['stand']['f'] != floor:
+            why = '这一格是 %s 层，实际站在 %s 层' % (floor, r['stand']['f'])
+        if why:
+            return why
+    return ''
+
+
 def same_freeze(a, b, allow=False):
     cut = lambda f: {k: v for k, v in f.items() if not (allow and k == 'bleed')}
     return cut(a) == cut(b)
@@ -375,6 +387,15 @@ def gather(merged, spec, allow_bleed=False):
                     errors.append(tag + '：代码或数据版本跟别的条不一样')
                     continue
                 freeze = d['freeze']
+                off = stand_error(d['rows'], c['f'])
+                if off:
+                    errors.append(tag + '：' + off)
+                    continue
+            else:   # 心魔在大厅打、站第 c＋1 层，陪练的守层者站第 c 层那张图
+                off = next((w for r in d['rows'] for part, up in (('xinmo', 1), ('guardian', 0)) for w in [stand_error([{'stand': r[part].get('real')}], int(c['cell']) + up)] if w), '')
+                if off:
+                    errors.append(tag + '：' + off)
+                    continue
             got[sd, c['cell']] = d['rows']
     return got, freeze, errors
 
@@ -470,7 +491,7 @@ def elastic(a):
             if not doc or doc['errors'] or len(doc['rows']) != 1:
                 bad = '坏数'
             else:
-                bad = bleed_error(doc.get('freeze'), doc['rows'], a.allow_bleed) or ('' if same_freeze(doc['freeze'], freeze, a.allow_bleed) else '混版本')
+                bad = bleed_error(doc.get('freeze'), doc['rows'], a.allow_bleed) or ('' if same_freeze(doc['freeze'], freeze, a.allow_bleed) else '混版本') or stand_error(doc['rows'], int(doc['cell'].split('_')[1]))
             if bad:
                 print('%s：种子 %d %s' % (bad, v['seed'], v['each']['cell']))
                 return 2

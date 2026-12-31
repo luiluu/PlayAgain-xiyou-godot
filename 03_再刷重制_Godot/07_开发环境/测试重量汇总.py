@@ -103,7 +103,7 @@ def manifest(k=0.5):
            'C': ['ally:nanoha_aura', 'ally:qilin_aura', 'b3b:b3b_54_std', 'b3b:b3b_89_std', 'b3b:b3b_89_guard', 'b3b:b3b_27_std', 'b3b:b3b_27_hold', 'b3b:b3b_39_none', 'abyss6:a96_f15_s6187', 'aoe3:aoe3_108'],
            'D': ['t962:a506_s459_1foe', 't941:weapon:1539', 'abyss28:weapon:1870', 't943:weapon:1708'] + ['special:' + x for x in (
                'pill_wandao_iv', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue', 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'xiaoqing_6126_1foe')]}
-    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'support': [], 'base_damage': k}
+    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'support': [], 'roles': {a: '输出' for a in TIERS}, 'base_damage': k}
 
 
 def run(docs, jobs_edit=None, drop=(), extra=(), k=0.5):
@@ -177,6 +177,10 @@ BAD = [
     ('A 峰值是 NaN', 'bad_values', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), put(peak=float('nan')), (1,))),
     ('A 峰值是字符串', 'bad_values', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), put(peak='388000'), (1,))),
     ('A 普攻字段整列没有', 'bad_values', 'attack_peak', lambda d: each(d, 'A', 'rows', any_row, lambda r: {k: v for k, v in r.items() if k != 'attack_peak'})),
+    ('B 站错一层', 'bad_values', '实际站在 27 层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 27, 'map': 119, 'goods': 'off'}), (1,))),
+    ('B 没有地图', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 0, 'goods': 'off'}), (1,))),
+    ('B 天平货口径混了', 'bad_values', '天平货口径是 on', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 119, 'goods': 'on'}), (1,))),
+    ('B 旧站法的对照数', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'legacy': True}), (1,))),
     ('A 回响是 null', 'bad_values', 'echo_phys_pct', lambda d: each(d, 'A', 'rows', actor(9), put(echo_phys_pct=None))),
     ('A 单行写成等效万', 'unit_suspect_rows', 'actor:168', lambda d: each(d, 'A', 'rows', actor(168), scale(1 / 4000), (1,))),
     ('A 一人两个种子都写成等效万', 'unit_suspect_rows', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), scale(1 / 4000))),
@@ -569,6 +573,29 @@ def test_low_and_support():
     assert [x['field'] for x in judge(docs, man)['anomalies']['bad_values']] == ['acts']
     each(docs, 'A', 'rows', actor(30), scale(1 / 4000))
     assert any(x['id'] == 'actor:30' for x in judge(docs, man)['anomalies']['unit_suspect_rows'])
+    # T1017：辅助、坦克只跟同档同定位比，低于一半才列；同一份数当成输出就照旧进极低、离群
+    man = json.loads(json.dumps({**manifest(), 'roles': {**{a: '输出' for a in TIERS}, 1: '辅助', 104: '辅助', 106: '辅助', 117: '辅助'}}))
+    docs = bundle()
+    each(docs, 'A', 'rows', actor(1), scale(0.2))
+    each(docs, 'A', 'rows', lambda r: r['actor'] in (104, 106, 117), scale(0.35))
+    low = lambda x: {o['actor'] for k in ('very_low', 'outliers_band', 'outliers_relative') for o in x[k] if o.get('side', 'low') == 'low'} & {1, 104, 106, 117}
+    res = judge(docs, man)
+    assert res['ok'] and not low(res) and not res['role_low'] and not res['role_alone'], (low(res), res['role_low'])
+    each(docs, 'A', 'rows', actor(1), scale(0.8))
+    res = judge(docs, man)
+    assert [(o['actor'], o['n_role']) for o in res['role_low']] == [(1, 4)] and not low(res) and '| 1 | 强者 | 辅助 |' in SUM.render_md(res)
+    alone = judge(docs, {**man, 'roles': {**man['roles'], 1: '坦克'}})  # 同档只有他一个坦克：没人可比，点名，不当没事
+    assert alone['role_alone'] == [1] and '同档同定位只有本人' in SUM.render_md(alone)
+    man['roles'] = {a: '输出' for a in TIERS}
+    res = judge(docs, man)
+    assert low(res) == {1, 104, 106, 117} and not res['role_low']
+    # T1017：整次期望、最高两栏，不影响判线
+    docs = bundle()
+    plain = judge(docs, manifest())
+    each(docs, 'A', 'rows', actor(9), lambda r: {**r, 'whole_avg': r['peak'] * 1.2, 'whole_avg_skill': 7, 'whole_max': r['peak'] * 2, 'whole_max_skill': 8})
+    res = judge(docs, manifest())
+    assert res['ok'] and [(o['actor'], o['x_avg'], o['whole_avg_skill']) for o in res['whole_cast']] == [(9, 1.2, 7)] and not plain['whole_cast']
+    assert all(res[k] == plain[k] for k in ('very_low', 'role_low', 'outliers_band', 'outliers_relative', 'tier_medians'))
     assert BENCH.build_manifest()['support'] == [16, 31, 34, 40, 44, 56, 81, 117]  # 93、162、71 职业表也是空的，但改写表里全是直伤招
     print('PASS 真弱不报错、少写零点名、纯奶纯辅单列')
 

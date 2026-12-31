@@ -14,11 +14,14 @@ from unittest import mock
 spec = importlib.util.spec_from_file_location('tune', Path(__file__).resolve().parent / '调怪验场.py')
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-FREEZE = {'kit': 'ladder_v0.2', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32, 'bleed': 0.0}
+FREEZE = {'kit': 'ladder_v0.3', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32, 'bleed': 0.0}
+
+
+STAND = {'f': 22, 'place': 22, 'map': 101, 'goods': 'on'}   # 站在 22 层自己那张图、天平货照真实生效
 
 
 def rows(n, wins, turns=10, **over):
-    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, 'bleed': 0.0, **over} for i in range(n)]
+    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, 'bleed': 0.0, 'stand': dict(STAND), **over} for i in range(n)]
 
 
 def cell(kind, f, diff, seeds, line='-', **kw):
@@ -213,6 +216,29 @@ class GatherTests(unittest.TestCase):
         raw = {'up_22_jianxian_-': [{'bleed': 0.0}, {'bleed': 0.13}]}
         self.assertEqual(m.report(self.spec, self.merged(), raw)[2], 2)
 
+    def test_wrong_stand_gives_no_verdict(self):
+        """站错层、没写站位、天平货口径混了、旧站法：一条就不出结论"""
+        def cut(d): d['rows'][3].pop('stand')
+        def floor(d): d['rows'][3]['stand']['f'] = 21
+        def nomap(d): d['rows'][3]['stand']['map'] = 0
+        def goods(d): d['rows'][3]['stand']['goods'] = 'off'
+        def legacy(d): d['rows'][3]['stand'] = {'legacy': True}
+        for edit, word in ((cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在')):
+            text, _, rc = m.report(self.spec, self.merged(edit))
+            self.assertEqual(rc, 2, edit.__name__)
+            self.assertIn(word, text)
+            self.assertNotIn('过线', text)
+
+    def test_xinmo_stand(self):
+        """心魔站大厅、层是通关层＋1；守层者站通关层那张图"""
+        spec = {'mode': 'xinmo', 'name': 'x', 'seeds': [1], 'passed': [5], 'teams': 1, 'n': {}}
+        def run(a, b):
+            row = {'passed': 5, 'xinmo': {'won': True, 'lost': False, 'to': False, 'real': {'f': a, 'map': 4, 'goods': 'none'}}, 'guardian': {'won': True, 'real': {'f': b, 'map': 14, 'goods': 'on'}}}
+            return m.gather({'jobs': {'a': {'seed': 1, 'each': {'passed': '5'}, 'ok': True, 'result': {'x': {'rows': [row], 'missing': []}}}}}, spec)[2]
+        self.assertEqual(run(6, 5), [])
+        self.assertTrue(run(5, 5))
+        self.assertTrue(run(6, 4))
+
     def test_bleed_must_be_a_finite_number(self):
         """小A P1-4 的坏例：字符串、布尔、空、NaN、无穷、缺字段，写在 freeze 或行里，放不放行都返回 2、不抛异常"""
         gone = object()
@@ -254,7 +280,7 @@ class GatherTests(unittest.TestCase):
                     out = {}
                     for i, (j, r) in enumerate(zip(jobs, sim.rows(len(jobs), const=sim.flat(30)))):
                         h, b = (head, row) if i == 1 else (0.0, 0.0)
-                        doc = {'cell': j['each']['cell'], 'seed': j['seed'], 'freeze': dict(FREEZE, bleed=h), 'errors': [], 'rows': [dict(r, bleed=b)]}
+                        doc = {'cell': j['each']['cell'], 'seed': j['seed'], 'freeze': dict(FREEZE, bleed=h), 'errors': [], 'rows': [dict(r, bleed=b, stand=dict(STAND))]}
                         out[j['id']] = {'seed': j['seed'], 'each': j['each'], 'ok': True, 'result': {'x.json': doc}}
                     (Path(tmp) / nm).mkdir()
                     (Path(tmp) / nm / 'merged.json').write_text(json.dumps({'jobs': out}))

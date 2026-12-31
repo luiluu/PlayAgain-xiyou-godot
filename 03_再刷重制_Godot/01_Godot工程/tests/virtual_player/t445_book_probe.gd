@@ -62,6 +62,7 @@ const LIANYU_SECRETS := {
 const ZHENGDAO_EXTRA_SECRET := 2756
 # 依角色主招要求或招牌武器选类。无武器要求的纯法系走法杖。
 const LIANYU_WEAPONS := {
+	99: "dagger",   # 小明进基线的是唐门（kit_need.gd），本门武器匕首
 	95: "katana", 122: "katana", 163: "fist", 167: "staff",
 	1: "sword", 2: "staff", 22: "fist", 3: "staff", 12: "sword", 18: "sword",
 	# T496：其余超强者；里德招式限斧/矛、黄泉限太刀、流萤限剑，其余按主属性（魔攻走法杖）。
@@ -281,6 +282,7 @@ func _lianyu_state(id: int) -> XState:
 	s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": diff, "lineup": [id]}
 	var battle_seed := 20261117 + id + seed_off
 	s.random_master = XRandomStream.hex64(battle_seed)
+	s.orb_seed = battle_seed   # 器灵、装备底子按存档种子派生；漏设时每次开进程都是另一把，普攻量不稳（T1012 核查第二节第 5 条）
 	seed(battle_seed)
 	s.set_variable(20, LIANYU_FLOOR)
 	# T488 R2（修 P2-4）：按 skill_rework.json tiers.growth["95"]（锻炼 var 1490=10 且 4 阶进阶完成 → 超强者），
@@ -299,6 +301,7 @@ func _lianyu_state(id: int) -> XState:
 	var a := s.actor(id)
 	a.change_level_mv(level)
 	D271._apply_advance(s, a, tpl)
+	NEED.learn(s, a, LIANYU_FLOOR)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = battle_seed + 31337
 	var qstream := XRandomStream.create(XRandomStream.hex64(battle_seed + 99991), "rule")
@@ -306,6 +309,7 @@ func _lianyu_state(id: int) -> XState:
 	var weapon_type := _weapon_for(a)
 	var gear := preset._equip_actor(s, a, tpl, diff, DAMAGE_ROLE, LIANYU_FLOOR, level, rng, qstream, weapon_type)
 	preset._equip_fabao_mount_artifact(s, a, tpl, DAMAGE_ROLE, 0, false, rng)
+	NEED.wear(s, a)
 	_secrets(a)
 	preset._apply_growth(s, a, tpl, DAMAGE_ROLE, false)
 	preset.free()
@@ -328,6 +332,8 @@ func _lianyu_state(id: int) -> XState:
 	a.param_mark_dirty()
 	a.refresh_passive()
 	a.recover_all()
+	RF.enter(s, LIANYU_FLOOR)
+	NEED.finish(s, LIANYU_FLOOR)
 	return s
 
 
@@ -353,7 +359,7 @@ func _weapon_for(a: XActor) -> String:
 func _lianyu_battle(s: XState, a: XActor, sample_seed: int) -> XBattleLogic:
 	seed(sample_seed)
 	var logic := XBattleLogic.new()
-	logic.setup(_troop(s), s, XBattleRandom.create(XRandomStream.hex64(sample_seed)))
+	RF.open_dummy(logic, _troop(s), s, XBattleRandom.create(XRandomStream.hex64(sample_seed)))
 	var e = logic.alive(logic.enemies)[0]
 	logic.enemies = [e]
 	e.add_param(0, 1.0e9)
@@ -452,7 +458,7 @@ func _cast_whole(logic, u, sk: Dictionary, e, facs: Dictionary, input_landing :=
 	var cf := 1.0
 	if not facs.is_empty() and not segs.is_empty():
 		cf = _apply_cond(segs, facs, u, e, landing)
-	var out := {"segs": segs, "landing": landing, "landing_skill": landing_skill, "cf": cf, "tail": [], "tail_dropped": [], "tail_suspect": []}
+	var out := {"segs": segs, "landing": landing, "landing_skill": landing_skill, "cf": cf, "tail": [], "tail_dropped": [], "tail_suspect": [], "main_n": segs.size()}
 	if act_tail:
 		var main_single := 0.0
 		for v in segs:
@@ -655,18 +661,22 @@ func _sample_lianyu(snapshot: Dictionary, id: int, sk: Dictionary, sample_seed: 
 				row["tail"] = whole.tail
 				row["tail_dropped"] = whole.tail_dropped
 				row["tail_suspect"] = whole.tail_suspect
+			if whole.has("whole"):   # 整次：连同自动追加的招（T1017，A 组台子给）
+				row["whole"] = whole.whole
 	logic.end_battle()
 	return row
 
 
 func _lianyu_cast_peaks(snapshot: Dictionary, id: int, sk: Dictionary, battle_seed: int, forced: bool) -> Dictionary:
 	var peaks := {}
+	var got := {}
 	var base := {}  # T496：每个落地招「段数最少的那几次」里的最大值＝不含随机再放（如流萤天火 10% 再放）的一次施放（T488 预算口径不含随机再放）
 	for n in hits:
 		var row := _sample_lianyu(snapshot, id, sk, battle_seed + n, forced)
 		if row.is_empty():
 			continue
 		var landing: int = row.skill
+		got[landing] = got.get(landing, []) + [row]
 		if not peaks.has(landing) or row.peak > peaks[landing].peak:
 			peaks[landing] = row
 		var nseg: int = (row.segments as Array).size()
@@ -675,7 +685,24 @@ func _lianyu_cast_peaks(snapshot: Dictionary, id: int, sk: Dictionary, battle_se
 	for landing in peaks:
 		peaks[landing]["peak_base"] = int(base[landing].peak)
 		peaks[landing]["segs_base"] = int(base[landing].n)
+		_whole_stat(peaks[landing], got[landing])
 	return peaks
+
+
+## 整次两个数（T1017，A 组台子才有 whole）：whole_max＝采样里最高的一次；whole_avg＝期望，不含随机追加的一次（peak_base）＋每次采样里多出来的那些伤害的平均，
+## 三成几率的追加就按三成算，不拿抽中的那次当常规。多出来的＝超过最少段数的段，加上招式之外自动追加的。要在 peak_base、segs_base 写好之后调
+static func _whole_stat(best: Dictionary, rows: Array) -> void:
+	if best.is_empty() or not best.has("whole"):
+		return
+	var top := 0
+	var more := 0.0
+	for r in rows:
+		top = maxi(top, int(r.whole))
+		more += float(r.whole)
+		for v in (r.segments as Array).slice(0, int(best.segs_base)):
+			more -= float(v)
+	best["whole_max"] = top
+	best["whole_avg"] = roundi(float(best.peak_base) + more / rows.size())
 
 
 func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
@@ -819,6 +846,7 @@ func _lianyu_state_group(ids: Array) -> XState:
 	s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": diff, "lineup": ids.duplicate()}
 	var lead_seed := 20261117 + lead + seed_off
 	s.random_master = XRandomStream.hex64(lead_seed)
+	s.orb_seed = lead_seed
 	s.set_variable(20, LIANYU_FLOOR)
 	s.actor_max_level = level
 	XState._become_current(s)
@@ -839,6 +867,7 @@ func _lianyu_state_group(ids: Array) -> XState:
 		seed(aseed)
 		a.change_level_mv(level)
 		D271._apply_advance(s, a, tpl)
+		NEED.learn(s, a, LIANYU_FLOOR)
 		if idx == 0:
 			# 主测角色（176 屠苏／177 璇）按完整炼狱／证道 C/D 模板配置，与单人木桩逐位一致。
 			var rng := RandomNumberGenerator.new()
@@ -847,6 +876,7 @@ func _lianyu_state_group(ids: Array) -> XState:
 			var weapon_type := _weapon_for(a)
 			var gear := preset._equip_actor(s, a, tpl, diff, DAMAGE_ROLE, LIANYU_FLOOR, level, rng, qstream, weapon_type)
 			preset._equip_fabao_mount_artifact(s, a, tpl, DAMAGE_ROLE, 0, false, rng)
+			NEED.wear(s, a)
 			_secrets(a)
 			preset._apply_growth(s, a, tpl, DAMAGE_ROLE, false)
 			if gear.is_empty() or not gear.all(func(it): return it.req_level >= 70 and it.req_level <= level and it.grade >= 5):
@@ -871,13 +901,15 @@ func _lianyu_state_group(ids: Array) -> XState:
 		a.refresh_passive()
 		a.recover_all()
 	preset.free()
+	RF.enter(s, LIANYU_FLOOR)
+	NEED.finish(s, LIANYU_FLOOR)
 	return s
 
 
 func _lianyu_battle_group(s: XState, sample_seed: int) -> XBattleLogic:
 	seed(sample_seed)
 	var logic := XBattleLogic.new()
-	logic.setup(_troop(s), s, XBattleRandom.create(XRandomStream.hex64(sample_seed)))
+	RF.open_dummy(logic, _troop(s), s, XBattleRandom.create(XRandomStream.hex64(sample_seed)))
 	var e = logic.alive(logic.enemies)[0]
 	logic.enemies = [e]
 	e.add_param(0, 1.0e9)
@@ -978,6 +1010,8 @@ func _sample_tusu_duo(snapshot: Dictionary, sk: Dictionary, sample_seed: int, mo
 			"variance": int(sk.get("damage", {}).get("variance", 0)),
 			"atk": stats.atk, "mat": stats.mat, "mhp": stats.mhp, "forced": true,
 			"bind_mode": mode, "weapon_phase": w, "cond_fac": snappedf(cf, 0.0001), "tail": whole.tail, "tail_dropped": whole.tail_dropped, "tail_suspect": whole.tail_suspect}
+		if whole.has("whole"):
+			row["whole"] = whole.whole
 	logic.end_battle()
 	return row
 
@@ -985,10 +1019,12 @@ func _sample_tusu_duo(snapshot: Dictionary, sk: Dictionary, sample_seed: int, mo
 func _tusu_duo_peaks(snapshot: Dictionary, sk: Dictionary, battle_seed: int, mode: String, w: String) -> Dictionary:
 	var best := {}
 	var base := {}
+	var got := []
 	for n in hits:
 		var row := _sample_tusu_duo(snapshot, sk, battle_seed + n, mode, w)
 		if row.is_empty():
 			continue
+		got.append(row)
 		if best.is_empty() or int(row.peak) > int(best.peak):
 			best = row
 		var nseg: int = (row.segments as Array).size()
@@ -997,6 +1033,7 @@ func _tusu_duo_peaks(snapshot: Dictionary, sk: Dictionary, battle_seed: int, mod
 	if not best.is_empty():
 		best["peak_base"] = int(base.peak)
 		best["segs_base"] = int(base.n)
+		_whole_stat(best, got)
 	return best
 
 
@@ -1100,6 +1137,8 @@ func _sample_xuan_liexing(snapshot: Dictionary, sk: Dictionary, sample_seed: int
 			"variance": int(sk.get("damage", {}).get("variance", 0)),
 			"atk": stats.atk, "mat": stats.mat, "mhp": stats.mhp, "forced": true,
 			"shadows": shadow_n, "cond_fac": snappedf(cf, 0.0001), "tail": whole.tail, "tail_dropped": whole.tail_dropped, "tail_suspect": whole.tail_suspect}
+		if whole.has("whole"):
+			row["whole"] = whole.whole
 	logic.end_battle()
 	return row
 
@@ -1160,10 +1199,12 @@ func _measure_lianyu_xuan(tier: String) -> Dictionary:
 	var sk_lg := XDB.rec("Skills", XTusuXuan.skill_id(XXuanBattle.XUAN, "lengguang"))
 	var best := {}
 	var base := {}
+	var got := []
 	for n in hits:
 		var r := _sample_xuan_liexing(snapshot, sk_lg, battle_seed + n)
 		if r.is_empty():
 			continue
+		got.append(r)
 		if best.is_empty() or int(r.peak) > int(best.peak):
 			best = r
 		var nseg: int = (r.segments as Array).size()
@@ -1173,6 +1214,7 @@ func _measure_lianyu_xuan(tier: String) -> Dictionary:
 		return {}
 	best["peak_base"] = int(base.peak)
 	best["segs_base"] = int(base.n)
+	_whole_stat(best, got)
 	# 附带监控：2 人编组（璇＋1 狗逍遥）星契自律＋同调（验证不越 3.5×）
 	var duo_s := _lianyu_state_group([XXuanBattle.XUAN, BIND_HOST_ID])
 	var duo_snap := duo_s.to_dict().duplicate(true)

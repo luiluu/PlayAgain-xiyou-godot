@@ -72,7 +72,8 @@ static func swap_out_order(field: Array, dmg: Dictionary) -> Array:
 
 
 static func raw_role(id: int) -> String:
-	return str(XTianqiBase.line_data().get("actors", {}).get(str(id), {}).get("role", ""))
+	var d: Dictionary = XTianqiBase.line_data()   # 芙空、咩咩子、轮回者·里德登记在 placeholders 段（同 XTianqiBase._actor_row）；以前只看 actors，这三人读成没定位
+	return str(d.get("actors", {}).get(str(id), d.get("placeholders", {}).get(str(id), {})).get("role", ""))
 
 
 static func rule(difficulty: String) -> Dictionary:

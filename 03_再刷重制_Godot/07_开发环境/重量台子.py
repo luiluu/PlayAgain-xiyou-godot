@@ -58,17 +58,17 @@ TIMEOUT_MAX = 20000  # 云端单片最长 350 分钟
 
 # 「一趟量完」六条：每条一个云端量数名。C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
 PLAN = [
-    {'group': 'A', 'name': 't890-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
-    {'group': 'A', 'name': 't890-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
-    {'group': 'B', 'name': 't890-b-rep', 'subs': ['rep'], 'seeds': '1-5', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾'},
-    {'group': 'B', 'name': 't890-b-extra', 'subs': B_EXTRA, 'seeds': '1-5', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
-    {'group': 'C', 'name': 't890-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
-    {'group': 'D', 'name': 't890-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
+    {'group': 'A', 'name': 't1017-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
+    {'group': 'A', 'name': 't1017-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
+    {'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-5', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾'},
+    {'group': 'B', 'name': 't1017-b-extra', 'subs': B_EXTRA, 'seeds': '1-5', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
+    {'group': 'C', 'name': 't1017-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
+    {'group': 'D', 'name': 't1017-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
 ]
 # 两路错峰：(第几批, 第几路, 命令名, 片数)。同一批两路片数相加不超过 云端量数.py 的 12 片；同一路里按写的先后接着跑
-LANES = [(1, 1, 't890-a-roster', 8), (1, 2, 't890-d', 4), (1, 2, 't890-a-special', 4),
-         (2, 1, 't890-b-rep', 7), (2, 2, 't890-c', 5),
-         (3, 1, 't890-b-extra', 12)]
+LANES = [(1, 1, 't1017-a-roster', 8), (1, 2, 't1017-d', 4), (1, 2, 't1017-a-special', 4),
+         (2, 1, 't1017-b-rep', 7), (2, 2, 't1017-c', 5),
+         (3, 1, 't1017-b-extra', 12)]
 # 短彩排：六条命令一条不少，名单和行号照真实清单（全员那片含 152 徐凤年），各挑最短的几条、1 个种子
 SMOKE = [
     {'group': 'A', 'name': 't984-re-a-roster', 'subs': ['roster'], 'part': '11-39', 'seeds': '1'},
@@ -107,6 +107,13 @@ def data_json(name):
 def actor_tiers():
     """全员名单和档位：{角色号: super／strong／weak}。只读 A 组台子导出的那一份，这里不另写过滤规则；过没过期由台子开跑前自己核。"""
     return {int(k): v for k, v in sorted(json.loads(ROSTER.read_text(encoding='utf-8')).items(), key=lambda x: int(x[0]))}
+
+
+def actor_roles():
+    """{角色号: 定位}，读 base_line.json（正式名册＋占位段）。辅助、坦克判「偏低」只跟同档同职责比。"""
+    d = data_json('base_line.json')
+    rows = {**{k: v for k, v in d['placeholders'].items() if isinstance(v, dict)}, **d['actors']}
+    return {aid: rows[str(aid)]['role'] for aid in actor_tiers()}
 
 
 def support_actors():
@@ -214,7 +221,7 @@ def build_manifest(runs=None):
             for i in ids:
                 rows.setdefault(table, {})[i] = run['seeds']
     rules = data_json('balance_table.json')['combat_rules']
-    return {'rows': rows, 'tiers': actor_tiers(), 'support': support_actors(), 'base_damage': float(rules['base_damage'])}
+    return {'rows': rows, 'tiers': actor_tiers(), 'support': support_actors(), 'roles': actor_roles(), 'base_damage': float(rules['base_damage'])}
 
 
 # ---------- 拆片和时限 ----------
@@ -283,7 +290,7 @@ def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extr
     lines.append('| 合计 | | | %d | | | %.1f 小时 | %s |' % (sum(r['jobs'] for r in rows), sum(r['machine_min'] for r in rows) / 60, '见下' if runs is PLAN else ''))
     by = {r['name']: r for r in rows}
     if runs is PLAN:
-        lines += ['', '**以 1230d（含 T996、T1005）进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
+        lines += ['', '**以 T1016、T1017、T1018、T1020 都进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
                   '', '两路错峰（同一批两路一起跑，片数相加不超过 12；一批两路都收完再开下一批）：', '']
         total = 0
         for batch in sorted({x[0] for x in LANES}):

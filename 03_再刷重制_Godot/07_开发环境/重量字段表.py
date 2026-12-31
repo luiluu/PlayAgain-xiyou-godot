@@ -15,7 +15,7 @@ import re
 CAP_EPS = 0.0005  # 倍率留三位：正好压在线上（1.150）不因浮点尾差算超线，和 t984_group_d_gear.gd 的 _row 同一个数
 PREFLIGHT_KEYS = ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')  # 门禁明细必须有的几项，同 t984_preflight.gd
 
-ROW = {'seed': 'int>0', 'aborted': 'str', 'err': 'str'}
+ROW = {'seed': 'int>0', 'aborted': 'str', 'err': 'str', '~stand': 'dict'}  # stand＝实际站的层、图、货（real_floor.gd，T1017）；T1017 之前量的行没有
 TIER = 'str=super|strong|weak'
 
 PANEL = {'atk': 'num>=0', 'mat': 'num>=0'}  # 量的时候本人的物攻、魔攻（171 甚尔魔攻就是 0）：重量汇总.py 拿峰值跟它比，认单位写没写错
@@ -24,6 +24,7 @@ A_ROSTER = {
     **ROW, 'actor': 'int>0', 'tier': TIER, 'peak': 'num>0', 'skill': 'int>0', 'input_skill': 'int>0',
     'attack_skill': 'int>0', 'attack_peak': 'num>0', 'attack_segs': 'int>0', 'attack_speed_pct': 'num>0!', 'echo_phys_pct': 'num>=0!', 'echo_magic_pct': 'num>=0!', 'peak_with_echo': 'num>0?', **PANEL,
     # 下面是父类台子带出来的，汇总不拿来算；没有伤害改写招的人（93、117）走另一条路，可能缺几个
+    '~whole_avg': 'num>0', '~whole_avg_skill': 'int>0', '~whole_max': 'num>0', '~whole_max_skill': 'int>0',   # 整次：连同自动追加的招，期望（按追击几率）和最高（T1017 起有，旧行没有）
     '~peak_base': 'num>=0', '~peak_single': 'num>0', '~segments': 'list', '~segs_base': 'int>=0', '~mhp': 'num>0', '~brand_mult': 'num>0', '~cond_fac': 'num>0',
     '~variance': 'num>=0', '~lottery_count': 'int>=0', '~ledger_violations': 'int>=0', '~forced': 'bool', '~raw_fallback': 'bool', '~build': 'dict', '~lianyu': 'dict',
     '~name': 'str', '~skill_name': 'str', '~input_name': 'str', '~battle_tier': 'str',
@@ -69,6 +70,8 @@ def same_text(field, build):
 A_LINKS = [
     ('带回响的峰值＝峰值 ×（1＋战技或魔法回响）', lambda r: r['peak_with_echo'] is None or r['echo_phys_pct'] is None or r['echo_magic_pct'] is None or any(
         abs(r['peak_with_echo'] - r['peak'] * (1 + r[k] / 100)) <= 1 + r['peak'] * 1e-4 for k in ('echo_phys_pct', 'echo_magic_pct')), lambda r: {'peak_with_echo': r['peak'] * 3}),
+    ('整次最高不低于单招峰值', lambda r: 'whole_max' not in r or r['whole_max'] >= r['peak'] - 1, lambda r: {'whole_max': r['peak'] / 2}),
+    ('整次期望和最高要一起给，期望不会比最高还高出两成五', lambda r: ('whole_avg' in r) == ('whole_max' in r) and ('whole_avg' not in r or r['whole_avg'] <= r['whole_max'] * 1.25 + 1), lambda r: {'whole_avg': r['peak'] * 9}),
     ('峰值＝各段之和', lambda r: 'segments' not in r or abs(r['peak'] - sum(r['segments'])) <= 1 + len(r['segments']), lambda r: {'segments': [r['peak'] / 10]}),
     ('单段不高于整招', lambda r: 'peak_single' not in r or r['peak_single'] <= r['peak'] + 1, lambda r: {'peak_single': r['peak'] * 2}),
 ]
@@ -225,6 +228,18 @@ def value_ok(v, kind, rng, mark, preview=False):
     return not rng or v in rng[1:].split('|')
 
 
+def stand_problem(row, goods):
+    """站位那一栏对不对：站的层要等于行里的层，货的口径要和这份汇总一样。goods：'off'＝人和人比（重量台子）一律不算货，'on'＝定怪的数照真实算（那张图买不了的写 none）。空＝没问题"""
+    st = row.get('stand')
+    if not isinstance(st, dict) or not is_num(st.get('f')) or not st.get('map'):
+        return '没写站在哪层哪张图'
+    if 'floor' in row and row['floor'] != st['f']:
+        return '行里写 %s 层，实际站在 %s 层' % (row['floor'], st['f'])
+    if st.get('goods') not in {'off': ('off',), 'on': ('on', 'none')}[goods]:
+        return '天平货口径是 %s，这份汇总要 %s，不能混' % (st.get('goods'), goods)
+    return ''
+
+
 def check_row(table, row, preview=False):
     """返回 [(字段, 值或哪里不对)]，空＝没问题。"""
     if (table, kind_of(table, row)) not in SCHEMA:
@@ -234,6 +249,9 @@ def check_row(table, row, preview=False):
     bad = [(k, '没有这个字段') for k, spec in fields.items() if k not in row and not spec[2]]
     bad += [(k, '字段表里没有这一项') for k in row if k not in fields and not k.startswith('_')]
     bad += [(k, repr(row[k])[:80]) for k, (kind, rng, _, mark) in fields.items() if k in row and not value_ok(row[k], kind, rng, mark, preview)]
+    if 'stand' in row and isinstance(row['stand'], dict) and finite(row['stand']):
+        why = stand_problem(row, 'off')
+        bad += [('stand', why)] if why else []
     if not bad and not row['err']:  # 台子自己报了错的行，倍率本来就不全
         for text, ok, _ in links:
             try:

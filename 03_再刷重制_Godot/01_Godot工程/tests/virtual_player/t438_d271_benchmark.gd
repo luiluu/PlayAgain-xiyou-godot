@@ -25,6 +25,8 @@ extends Node
 ## - crown_mid / crown_cap：全员头顶 7940 中度 +150% / 满上限 +300%（极端上限对照）
 
 const TB := preload("res://tests/virtual_player/team_builder.gd")
+const RF := preload("res://tests/virtual_player/real_floor.gd")
+const NEED := preload("res://tests/virtual_player/kit_need.gd")
 const VPLogic := preload("res://tests/virtual_player/vp_battle_logic.gd")
 const K := preload("res://tests/virtual_player/k_calibrate.gd")
 const AFF := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
@@ -568,6 +570,7 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 		var ts0 := Time.get_ticks_msec()
 		a.change_level_mv(lv)
 		_apply_advance(s, a, tpl)
+		NEED.learn(s, a, f)
 		var ts1 := Time.get_ticks_msec()
 		var eq_log := _equip_actor(s, a, tpl, diff, role, f, lv, rng, qstream)
 		var ts2 := Time.get_ticks_msec()
@@ -576,6 +579,7 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 		var ad := _equip_fabao_mount_artifact(s, a, tpl, role, idx, is_helper, rng)
 		if not is_helper and ad != "":
 			art_desc.append(ad)
+		NEED.wear(s, a)
 		var ts3 := Time.get_ticks_msec()
 		_apply_growth(s, a, tpl, role)
 		var ts4 := Time.get_ticks_msec()
@@ -597,6 +601,8 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 		s.gain_item(rev_id, 5 if tpl == "D" else 3)
 
 	XState._become_current(s)
+	RF.enter(s, f)
+	NEED.finish(s, f)
 	return {"state": s, "gear_stats": _summarize_gear_rows(gear_rows), "artifacts": art_desc}
 
 
@@ -1332,7 +1338,9 @@ func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLog
 
 ## 开一场打到分出胜负（最多 max_turns 回合），调用前 seed 和特殊战的 prepare 都做好
 func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) -> Dictionary:
+	RF.arm(s)
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
+	RF.guard(logic, s)
 	logic.auto = true
 	logic.end_turn_audit = hp_audit  # T538：四栏逐只记账（默认关）
 	if run_events:
@@ -1430,7 +1438,7 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		"party_hp0": roundi(party_hp0),
 		"alien": alien,
 		"curve": curve,
-	}
+	}.merged(RF.row())
 
 
 ## T538：整场记账摘要。开场锚 ＝ 开场即在场（turn==0 且未隐藏，P3-2）的敌人开场最大生命合计；按入口合计支持目标回合截取或短局末段外推（P2-4）；

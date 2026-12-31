@@ -1,0 +1,189 @@
+extends RefCounted
+## 【cc·T1017】量数台子开战前站到真实的那张图、那一层，开战后逐项自检。所有台子共用这一份，不各写各的。
+## 用法：建档时 RF.enter(s, 层)；logic.setup 前一行 RF.arm(s)，之后 RF.guard(logic, s)，返回非空就不许出数。
+## 以前台子开战时地图是 0，层号落到「变量 20 减 1」，普遍少一层；天平买的货只在买的那层的地图里生效，也从来没起作用。
+
+const KEY := "real_floor"
+## 1～33 层守层者那场所在的地图，照事件里真开战的那张（03_转换工具/启封调怪/战斗入口.py 列的；测试台按它核对）
+const MAPS := {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17, 11: 20, 12: 23, 13: 29, 14: 30, 15: 32, 16: 33, 17: 45, 18: 46, 19: 47, 20: 116,
+	21: 117, 22: 119, 23: 118, 24: 120, 25: 147, 26: 155, 27: 182, 28: 145, 29: 144, 30: 146, 31: 148, 32: 156, 33: 157}
+const HALL := 4
+
+
+## 数没定、先不许量的层：34 层鸿钧的免疫元素还没定（T1016）
+const PENDING := [34]
+## 天平货算不算（协调 2026-12-31 定）：定怪的数（验场、elastic、量基准、T438、心魔）照真实生效；人和人比的重量台子写 false，一律不算，和旧数同口径
+static var goods := true
+## 只给测试台：true＝自检不对只记进 last_errors、不停进程
+static var soft := false
+static var last_errors := []
+## 对照用：命令行带 --legacy-stand ＝照 T1017 之前的站法（图 0 或 4、层落到变量 20 减 1），同一份代码跑两边看差多少。结果行写 legacy，汇总拒收
+static var legacy := OS.get_cmdline_user_args().has("--legacy-stand")
+static var _row := {}
+
+
+## 打第 f 层的怪、人是更后面的进度：进度不往回拨
+static func stand(s: XState, f: int, map := 0) -> void:
+	enter(s, f, maxi(f, int(s.variable(20))), map)
+
+
+static func map_of(f: int) -> int:
+	return int(MAPS[f]) if MAPS.has(f) else int(XTianqiSummit.data().get("floors", {}).get(str(f), {}).get("map", 0))
+
+
+## 站到第 f 层，建档最后一步调（XState._become_current 之后）。progress＝变量 20，不给就是正在打这一层（＝f）；map 不给就用守层者那张
+static func enter(s: XState, f: int, progress := 0, map := 0) -> void:
+	if legacy:
+		return
+	s.map_id = map if map > 0 else map_of(f)
+	s.set_variable(20, progress if progress > 0 else f)
+	s.flags[KEY] = f   # 写在存档里，复制存档（to_dict／from_dict）也带着
+	summit_enter(f if map == 0 else 0)
+	if not s.flags.get("tianqi") is Dictionary:
+		return
+	if f >= 34 and XTianqi.line_of(s) == "":
+		s.flags.tianqi["line"] = "war"   # 真玩家走到 34 层以上一定选过线；没有线游戏不认这几层的入口
+	var sc = XTianqiMoney.money(s).get("scale")
+	if sc is Dictionary:
+		if goods:
+			sc["floor"] = XTianqiMoney.scale_floor_now(s)   # 模板写了买货：就当在站的这一层买的
+		else:
+			XTianqiMoney.money(s).erase("scale")
+
+
+## 34～36 层借的图不看名字，只认 XTianqiSummit.enter 记下的层（T1016）。它是静态的，1～33 层也要写回 0。
+## T1016 没合进来的底上没有这个函数：1～33 层照走，34～36 层由自检拦住，不出数
+static func summit_enter(f: int) -> void:
+	var sm: GDScript = load("res://modes/xiyou/core/tianqi_summit.gd")
+	if sm.get_script_method_list().any(func(m): return str(m.name) == "enter"):
+		sm.call("enter", f if f >= 34 else 0)
+
+
+## setup 前一行调：开新档（XTianqi.start_new_game）会把在跑的层清零，建完 36 层的档又建过别的档就丢了，照存档里记的层再报一次
+static func arm(s: XState) -> void:
+	var f := int(s.flags.get(KEY, 0))
+	load("res://tests/virtual_player/kit_need.gd").battle_start(s)
+	if not legacy and f > 0:
+		summit_enter(f if int(s.map_id) == map_of(f) else 0)
+
+
+## 复制出来的存档：图和进度照原档再写一遍
+static func carry(src: XState, dst: XState) -> void:
+	dst.map_id = src.map_id
+	dst.set_variable(20, src.variable(20))
+
+
+## 开战后实际读到的层和跟层走的规则
+static func facts(logic, s: XState) -> Dictionary:
+	var deck := []
+	for e in logic.enemies:
+		if not e.hidden:
+			var p: Dictionary = XTianqiElements.enemy_profile(e, logic, s)
+			deck.append([int(e.enemy_id), str(p.source), p.weak, p.resist, p.immune])
+	return {"map": int(s.map_id), "floor": XTianqiSegAlien.floor_of(s), "rift": XRiftAlien.floor_of(s), "boss": XDungeon.boss_floor(s.map_id), "resist": XTianqiResist.current_floor(logic, s),
+		"base": XTianqiResist.base_of(XTianqiResist.current_floor(logic, s)), "alien": XTianqiAlienGear.alien_units(logic).map(func(r): return [int(r.enemy.enemy_id), str(r.level)]),
+		"deck": deck, "grow": XTianqiGrowth.floor_ok(s, logic), "goods": ["wine", "oil", "wheat"].filter(func(g): return XTianqiMoney.has_good(s, g))}
+
+
+## 实际值和这一层该有的逐项比，返回不对的（空＝全对）。该有的只从「第 f 层」和数据表算，不从地图、进度反推
+static func check(logic, s: XState) -> Array:
+	if not s.flags.has(KEY):
+		return ["no_floor：建档没调 RF.enter"]
+	var f := int(s.flags[KEY])
+	var bad := []
+	var r := facts(logic, s)
+	var want := func(k: String, got, exp) -> void:
+		if str(got) != str(exp):
+			bad.append("%s=%s want %s" % [k, got, exp])
+	if PENDING.has(f):
+		bad.append("pending：%d 层的数还没定" % f)
+	var pf := place(logic, s, f)
+	want.call("floor", r.floor, pf)
+	want.call("boss", r.boss, pf)
+	want.call("rift", r.rift, clampi(pf, 1, int(XRiftAlien.data().get("floor_max", 30))))
+	var dragon: bool = logic.enemies.any(func(e): return str(e.horseman.get("rec", {}).get("_ref", "")) == "dragon")   # 小猫试炼的龙一律按 36 层
+	want.call("resist", r.resist, 36 if dragon else f)
+	want.call("base", r.base, float(XTianqiResist.data().base[str(36 if dragon else f)]))
+	want.call("grow", r.grow, _grow_want(s, pf, logic))
+	if not goods:
+		want.call("goods", r.goods, [])
+	elif XTianqiMoney.money(s).get("scale") is Dictionary:
+		want.call("goods", r.goods, (XTianqiMoney.money(s).scale.goods as Array) if XDungeon.map_floor(int(s.map_id)) == f else [])
+	bad.append_array(_alien_bad(logic, s, pf))
+	for e in logic.enemies:
+		if e.hidden:
+			continue
+		var p: Dictionary = XTianqiElements.enemy_profile(e, logic, s)
+		var d: Dictionary = XTianqiElements.floor_deck(s, f)
+		if str(p.source) == "guardian":
+			want.call("deck%d" % e.enemy_id, [p.weak, p.resist, p.immune], [d.weak, d.resist, d.immune])
+		elif str(p.source) == "alien":
+			want.call("immune%d" % e.enemy_id, p.immune, d.immune)
+			if not (p.weak as Array).is_empty() or not (p.resist as Array).is_empty():   # 异化的守层者留不留弱抗由游戏定（T1016 在改），留了就得是这一层的牌
+				want.call("deck%d" % e.enemy_id, [p.weak, p.resist], [d.weak, d.resist])
+	return bad
+
+
+## 借别的层的图打的场（七印、角色挑战、按敌群写死层的副本协会主席）：抗性按这一场的层，异化、成长游戏里还是按图写的层（XTianqiEnemyLine.fight_begin 只管固定层表里的图）
+static func place(logic, s: XState, f: int) -> int:
+	var own := XDungeon.map_floor(int(s.map_id))
+	var src := str(XTianqiEnemyLine.floor_info(logic, s).src)
+	return own if own > 0 and src in ["seal", "level", "troop"] and XTianqiEnemyLine.fixed_floor(int(s.map_id)) <= 0 else f
+
+
+static func _grow_want(s: XState, f: int, logic) -> bool:
+	if f >= 34 or not XTianqiQiyinRule.fight(logic).is_empty():
+		return true
+	return (0 if int(s.map_id) == HALL else f) >= int(s.variable(20)) - 1 - 5   # 修行进度往下 5 层内才涨；心魔在大厅打，大厅没有层号，通过 6 层以后都不涨
+
+
+static func _alien_bad(logic, s: XState, f: int) -> Array:
+	var A := XTianqiSegAlien
+	var got: Array = XTianqiAlienGear.alien_units(logic)
+	if XTianqiHorsemen.active(logic) or f <= 5 or not A.ENABLED or not A.allowed(s):
+		return [] if got.is_empty() else ["alien=%d want none" % got.size()]
+	for ln in XTianqiEnemyLine.LINE_ALIEN.values():
+		if logic.has_meta(ln) and str(logic.get_meta(ln).get("preset", "")) != "":
+			return []   # 骑士线剧情战自带的异化，不按层
+	var diff := str(s.flags.tianqi.get("difficulty", ""))
+	var bad := []
+	var must := false
+	for e in logic.enemies:
+		var cls := A.class_of(e)
+		if not e.hidden and cls != "" and float(A.rule(cls, f, diff).get("rate", 0)) >= 100.0 and not A.kinds_for(XTianqiLine.current(s), f, cls).is_empty():
+			must = true
+	if must and got.is_empty():
+		bad.append("alien=none want one")
+	for u in got:
+		var ru: Dictionary = A.rule(A.class_of(u.enemy), f, diff)
+		if not [str(ru.get("tier", "")), str(ru.get("up", ""))].has(str(u.level)) or str(u.level) == "":
+			bad.append("alien%d=%s want %s|%s" % [int(u.enemy.enemy_id), u.level, ru.get("tier", ""), ru.get("up", "")])
+	return bad
+
+
+## 每场 logic.setup 之后调一次。不对就打印原因、当场停掉进程（退出码非 0）：后面一条数都不会出
+static func guard(logic, s: XState) -> void:
+	if legacy:
+		_row = {"legacy": true}
+		return
+	last_errors = check(logic, s)
+	var r := facts(logic, s)
+	_row = {"f": int(s.flags.get(KEY, 0)), "place": r.floor, "map": r.map, "resist": r.resist, "alien": r.alien, "grow": r.grow, "goods": ("on" if not r.goods.is_empty() else "none") if goods else "off"}
+	if last_errors.is_empty() or soft:
+		return
+	printerr("REAL_FLOOR_ERROR 要的层=%s 敌群=%d %s 实际=%s" % [s.flags.get(KEY, "没写"), int(logic.troop_id), " | ".join(last_errors), JSON.stringify(r)])
+	OS.kill(OS.get_process_id())
+
+
+## 木桩战用它开：站的还是真实那层（抗性基准、货、成长照走），但木桩不当成「这层的小怪」——不然会套上本层守层者的固定减伤和血量（XGuardianRework._world），一下只掉 1 点血
+static func open_dummy(logic, troop: int, s: XState, rng) -> void:
+	arm(s)
+	XGuardianRework.WORLD = false
+	logic.setup(troop, s, rng)
+	XGuardianRework.WORLD = true
+	guard(logic, s)
+
+
+## 写进结果行的一栏：最近一场实际站的层、图、抗性层、异化、成长、货（on 生效／none 这里买不了或模板没写／off 本台不算）
+static func row() -> Dictionary:
+	return {"stand": _row.duplicate(true)}

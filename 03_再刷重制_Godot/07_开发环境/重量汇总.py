@@ -50,6 +50,8 @@ UNIT_X_TIER = (6.0, 3.0)  # 整档中位：低于下沿的六分之一、高于�
 UNIT_TIER_MIN = 3  # 这一档不到 3 个人时中位就是某个人，不判
 LOW_BAND = 1 / 3  # 极低：不到本档下沿三分之一，或不到同档中位四分之一
 LOW_REL = 0.25
+ROLE_LOW = {'辅助', '坦克'}  # 这两种定位判「偏低」不拿输出的下限比，只跟同档同定位的中位比，低于一半才列名（协调 2026-12-31，T1017）；偏高照旧判
+LOW_ROLE = 0.5
 CLEAR_PCT = 0.10  # 倍率要分得清 10%：误差半宽大于均值的一成就算判不准
 REFILL_MAX = 30  # 单项最多补到多少个种子
 
@@ -99,6 +101,10 @@ def to_wan(v):
     if v is None:
         return None
     return round(float(v) / EQUIV_WAN_DIV, 2)
+
+
+def mean_or_none(vals):
+    return round(statistics.fmean(vals), 2) if vals else None
 
 
 def median_or_none(vals):
@@ -328,6 +334,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         if r.get('actor') is not None:
             by_actor[int(r['actor'])].append(r)
 
+    roles = {int(k): v for k, v in manifest['roles'].items()}
     support = set(manifest['support'])  # 纯奶、纯辅：单列，不进直伤档位的中位、判线、判不准
     actors_summary = {}
     tier_peaks = collections.defaultdict(list)
@@ -372,6 +379,11 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
             'echo_phys_pct': median_or_none(ep_vals),
             'echo_magic_pct': median_or_none(em_vals),
             'peak_with_echo_median': median_or_none(pwe_vals),
+            # 整次＝招本身＋自动追加的。期望按追击几率算，跨种子取平均；最高只作参考，不当常规
+            'whole_avg': mean_or_none([r['whole_avg'] for r in rs if 'whole_avg' in r]),
+            'whole_max': max([r['whole_max'] for r in rs if 'whole_max' in r], default=None),
+            'whole_avg_skill': rs[0].get('whole_avg_skill'),
+            'role': roles.get(aid),
             'peak_with_echo_wan': to_wan(median_or_none(pwe_vals)),
             'contaminated': ('A', f'actor:{aid}') in contaminated,
         }
@@ -417,6 +429,11 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     outliers_band = []
     borderline_a = []
     very_low = []
+    role_low = []
+    role_peaks = collections.defaultdict(list)
+    for info in actors_summary.values():
+        if info['role'] in ROLE_LOW and not info['support'] and info['peak_median'] is not None:
+            role_peaks[(info['tier'], info['role'])].append(info['peak_median'])
     support_rows = []
     mates_dpt = lambda r: r['team_dpt'] - r['focus_dpt']
     mates_base = collections.defaultdict(list)  # 直伤代表人的队友在同一层每回合打多少，纯辅的增益跟它比（队友是同一套人）
@@ -439,13 +456,21 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                                  'mates_ratio': median_or_none([round(mates_dpt(r) / mates_base[r['floor']], 3) for r in b_rs if mates_base.get(r['floor'])]),
                                  **{k: median_or_none([r[k] for r in b_rs]) for k in ('heal_per_turn', 'max_shield', 'self_team_shield_turns', 'team_dpt')}})
             continue
-        if pk_wan is not None and (pk_wan < lo_w * LOW_BAND or (tmed and pk < tmed * LOW_REL)):
+        by_role = info['role'] in ROLE_LOW
+        if by_role and pk is not None:
+            mates = role_peaks[(t, info['role'])]
+            rmed = median_or_none(mates)
+            info['ratio_to_role'] = round(pk / rmed, 3)
+            if pk < rmed * LOW_ROLE:
+                role_low.append({'actor': info['actor'], 'tier': t, 'role': info['role'], 'peak_wan': pk_wan, 'role_median_wan': to_wan(rmed), 'n_role': len(mates), 'ratio': info['ratio_to_role'],
+                                 'best_skill': info['best_skill'], 'peak_seeds': info['peak_seeds'], 'contaminated': info['contaminated']})
+        if not by_role and pk_wan is not None and (pk_wan < lo_w * LOW_BAND or (tmed and pk < tmed * LOW_REL)):
             very_low.append({'actor': info['actor'], 'tier': t, 'peak_wan': pk_wan, 'peak_seeds': info['peak_seeds'], 'best_skill': info['best_skill'],
                              'x_band_low': round(pk_wan / lo_w, 2), 'x_tier_median': round(pk / tmed, 2) if tmed else None, 'contaminated': info['contaminated']})
         if tmed and tmed > 0 and pk is not None:
             ratio = round(pk / tmed, 3)
             info['ratio_to_tier'] = ratio
-            if ratio > OUTLIER_HI or ratio < OUTLIER_LO:
+            if ratio > OUTLIER_HI or (ratio < OUTLIER_LO and not by_role):
                 outliers_relative.append({
                     'actor': info['actor'], 'tier': t, 'peak_median': pk, 'peak_wan': pk_wan,
                     'peak_wan_err_95': wan_err, 'tier_median': tmed, 'tier_median_wan': to_wan(tmed),
@@ -455,7 +480,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         if pk_wan is not None:
             in_band = lo_w <= pk_wan <= hi_w
             info['t867_band_status'] = 'in' if in_band else ('high' if pk_wan > hi_w else 'low')
-            if not in_band:
+            if not in_band and not (by_role and pk_wan < lo_w):
                 outliers_band.append({
                     'actor': info['actor'], 'tier': t, 'peak_median': pk, 'peak_wan': pk_wan,
                     'peak_wan_err_95': wan_err, 'band_wan': [lo_w, hi_w],
@@ -464,13 +489,14 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 })
             # 判不准：离 T867 区间边沿或离 0.65/1.35 中位线的距离 <= 误差半宽（单种子按 T867 先验离散 10.2% 估）
             eff_wan_err = wan_err if wan_err is not None else round(pk_wan * 0.102, 2)
-            dist_band = min(abs(pk_wan - lo_w), abs(pk_wan - hi_w))
+            dist_band = abs(pk_wan - hi_w) if by_role else min(abs(pk_wan - lo_w), abs(pk_wan - hi_w))
             near_band = dist_band <= eff_wan_err
             near_rel = False
             dist_rel_wan = None
             if tmed and tmed > 0:
                 tmed_w = tmed / EQUIV_WAN_DIV
-                dist_rel_wan = min(abs(pk_wan - tmed_w * OUTLIER_LO), abs(pk_wan - tmed_w * OUTLIER_HI))
+                low_line_w = to_wan(rmed) * LOW_ROLE if by_role else tmed_w * OUTLIER_LO
+                dist_rel_wan = min(abs(pk_wan - low_line_w), abs(pk_wan - tmed_w * OUTLIER_HI))
                 near_rel = dist_rel_wan <= eff_wan_err
             if near_band or near_rel:
                 borderline_a.append({
@@ -478,12 +504,16 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                     'peak_wan': pk_wan, 'err_wan': eff_wan_err, 'err_is_prior': wan_err is None,
                     'dist_band_wan': round(dist_band, 2),
                     'dist_rel_wan': round(dist_rel_wan, 2) if dist_rel_wan is not None else None,
-                    'reason': '离档界在误差内' if near_band else '离0.65/1.35线在误差内',
+                    'reason': '离档界在误差内' if near_band else '离同定位一半线或 1.35 线在误差内' if by_role else '离0.65/1.35线在误差内',
                 })
     outliers_relative.sort(key=lambda x: -x['ratio'])
     outliers_band.sort(key=lambda x: -x['peak_wan'])
     borderline_a.sort(key=lambda x: x['actor'])
     very_low.sort(key=lambda x: x['x_band_low'])
+    role_low.sort(key=lambda x: x['ratio'])
+    whole_rows = sorted(({'actor': i['actor'], 'tier': i['tier'], 'peak_wan': i['peak_wan'], 'whole_avg_wan': to_wan(i['whole_avg']), 'whole_max_wan': to_wan(i['whole_max']), 'whole_avg_skill': i['whole_avg_skill'],
+                          'x_avg': round(i['whole_avg'] / i['peak_median'], 2), 'x_max': round(i['whole_max'] / i['peak_median'], 2)}
+                         for i in actors_summary.values() if i['whole_avg'] and i['peak_median'] and i['whole_max'] > i['peak_max'] * 1.05), key=lambda x: -x['x_avg'])
 
     # 单列重点角色表（P3-1）
     spotlight_rows = []
@@ -667,18 +697,18 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
 
     need = lambda part, s0: max(x['need_seeds'] for x in part)
     refill(borderline_a, group_a_rows, lambda x: 'actor:%d' % x['actor'], lambda part, s0: s0 + 19,
-           lambda part, s0, s1: f"{tool} A --cloud --name t890-a-refill-s{s0} --sub roster --actors {csv(x['actor'] for x in part)} --seeds {s0}-{s1}")
+           lambda part, s0, s1: f"{tool} A --cloud --name t1017-a-refill-s{s0} --sub roster --actors {csv(x['actor'] for x in part)} --seeds {s0}-{s1}")
     for suite in sorted({x['suite'] for x in borderline_b}):
         refill([x for x in borderline_b if x['suite'] == suite], [r for r in group_b_rows if r['suite'] == suite], lambda x: x.get('id') or TABLES['B'][2](x), need,
-               lambda part, s0, s1: f"{tool} B --cloud --name t890-b-refill-{suite}-s{s0} --suite {suite}"
+               lambda part, s0, s1: f"{tool} B --cloud --name t1017-b-refill-{suite}-s{s0} --suite {suite}"
                + (f" --actors {csv(x['actor'] for x in part)}" if suite in ('rep', 'shield') else '')
                + (f" --floors {csv(x['floor'] for x in part)}" if suite != 't945' else '') + f" --seeds {s0}-{s1}")
     for suite in sorted({x['suite'] for x in borderline_c}):
         refill([x for x in borderline_c if x['suite'] == suite], [r for r in group_c_rows if r['suite'] == suite], lambda x: f"{x['suite']}:{x['case']}", need,
-               lambda part, s0, s1: f"{tool} C --cloud --name t890-c-refill-{suite}-s{s0} --suite {suite}"
+               lambda part, s0, s1: f"{tool} C --cloud --name t1017-c-refill-{suite}-s{s0} --suite {suite}"
                + (f" --actors {csv(x['actor'] for x in part)}" if suite in ('b3b', 'aoe3') else '') + f" --seeds {s0}-{s1}")
     refill(borderline_d, group_d_rows, lambda x: f"{x['suite']}:{x['key']}", lambda part, s0: s0 + 9,
-           lambda part, s0, s1: f"{tool} D --cloud --name t890-d-refill-s{s0} --suite {csv(x['suite'] for x in part)} --only {csv(re.sub('_[13]foe$', '', x['key']) for x in part)} --seeds {s0}-{s1}")
+           lambda part, s0, s1: f"{tool} D --cloud --name t1017-d-refill-s{s0} --suite {csv(x['suite'] for x in part)} --only {csv(re.sub('_[13]foe$', '', x['key']) for x in part)} --seeds {s0}-{s1}")
 
     # 12. 给 T594（六维打分，仅代表人 rep，不含护盾专项）和 T608（调怪，按难度＋专项＋楼层分格）直读字段
     for_t594 = {}
@@ -737,6 +767,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         'tier_medians': tier_medians,
         'super_to_weak_ratio': super_to_weak,
         'very_low': very_low,
+        'role_low': role_low,
+        'role_alone': sorted(i['actor'] for i in actors_summary.values() if len(role_peaks.get((i['tier'], i['role']), [])) == 1 and not i['support']),
+        'whole_cast': whole_rows,
         'support_actors': support_rows,
         'outliers': outliers_relative,
         'outliers_relative': outliers_relative,
@@ -840,6 +873,28 @@ def render_md(s):
         lines.append('|---:|---|---:|---:|---:|---|---|')
         for o in s['outliers_relative']:
             lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {fmt_val_err(o['peak_wan'], o['peak_wan_err_95'], '万')} | {o['tier_median_wan']}万 | {o['ratio']}× | {o['side']} | {'有缺陷' if o['contaminated'] else '正常'} |")
+    lines.append('')
+
+    lines.append('### 4.2.1 辅助、坦克偏低（只跟同档同定位的中位比，低于一半才列；不拿输出的下限比）')
+    if not s['role_low']:
+        lines.append('- 无。')
+    else:
+        lines.append('| 角色ID | 档位 | 定位 | 等效万 | 同档同定位中位(万) | 参与比的人数 | 倍数 | 最高那招 | 异常标记 |')
+        lines.append('|---:|---|---|---:|---:|---:|---:|---:|---|')
+        for o in s['role_low']:
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['role']} | {o['peak_wan']}万 | {o['role_median_wan']}万 | {o['n_role']} | {o['ratio']}× | {o['best_skill']} | {'有缺陷' if o['contaminated'] else '正常'} |")
+    if s['role_alone']:
+        lines.append('- 同档同定位只有本人、没法比的：' + '、'.join(map(str, s['role_alone'])) + '。要人看，不等于没问题。')
+    lines.append('')
+    lines.append('### 4.2.2 整次（招本身＋自动追加的招；只列最高比单招高 5% 以上的人）')
+    lines.append('- 判线、判离群只看单招。期望按追击几率算；最高是采样里抽中最多的一次，只作参考，不当常规。')
+    if not s['whole_cast']:
+        lines.append('- 无，或这批没有整次两栏。')
+    else:
+        lines.append('| 角色ID | 档位 | 单招等效万 | 整次期望(万) | ÷单招 | 整次最高(万) | ÷单招 | 期望最高的招 |')
+        lines.append('|---:|---|---:|---:|---:|---:|---:|---:|')
+        for o in s['whole_cast']:
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']} | {o['whole_avg_wan']} | {o['x_avg']}× | {o['whole_max_wan']} | {o['x_max']}× | {o['whole_avg_skill']} |")
     lines.append('')
 
     lines.append('### 4.3 无直伤技（纯奶、纯辅；不进档位中位、不判线、不判离群，看治疗、护盾、增益）')

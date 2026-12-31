@@ -19,6 +19,11 @@ var teams_arg: Array = []
 var done := {}
 
 
+## 人和人比，天平货一律不算（T1017）
+func _init() -> void:
+	RF.goods = false
+
+
 class Bench extends VPLogic:
 	var dmg := {}   # 角色号 → 打掉的血
 	var acts := {}  # 角色号 → 行动次数（不含再释放）

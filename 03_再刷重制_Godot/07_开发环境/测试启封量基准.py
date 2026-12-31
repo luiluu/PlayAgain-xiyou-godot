@@ -12,7 +12,7 @@ spec.loader.exec_module(m)
 
 def doc(f, d='jianxian', seed=1, h=100, e=1000, kit='snapshot', **over):
     row = {'floor': f, 'diff': d, 'seed': seed, 'team_idx': 0, 'H': h, 'E': e, 'G': {'2': 150, '3': 180, '4': 200, '5': 220}, 'A': {'atk': 50, 'mat': 60}, 'S': 10, 'L': 5, 'a_fill': '',
-           'team': [{'id': seed}], 'split_ok': True, 'per_foes': {'1': {'read_hp': 0, 'dot': 0}}}
+           'team': [{'id': seed}], 'split_ok': True, 'stand': {'f': f, 'map': 9, 'goods': 'on'}, 'per_foes': {'1': {'read_hp': 0, 'dot': 0}}}
     row.update(over)
     return '%d-%s-%d' % (f, d, seed), {'freeze': {'K': 0.5, 'kit': kit}, 'errors': [], 'rows': [row]}
 
@@ -42,6 +42,11 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(out['base']['1']['jianxian']['H'], 100)
         self.assertEqual(out['base']['1']['jianxian']['team'], [{'id': 3}])
 
+    def test_rejects_wrong_stand(self):
+        for bad in ({'f': 1, 'map': 9, 'goods': 'off'}, {'f': 2, 'map': 9, 'goods': 'on'}, {'legacy': True}, None):
+            with self.assertRaises(SystemExit):
+                m.merge([doc(1, stand=bad), doc(5)])
+
     def test_rejects(self):
         other = copy.deepcopy(doc(5))
         other[1]['freeze']['K'] = 0.4
@@ -54,7 +59,7 @@ class MergeTests(unittest.TestCase):
     def test_kind(self):
         full = [doc(f, d, s) for f in m.ANCHORS for d in m.DIFF for s in (1, 2, 3)]
         self.assertEqual(m.merge(full)['freeze']['kind'], '实量')
-        ladder = [doc(f, d, s, kit='ladder_v0.2') for f in m.ANCHORS for d in m.DIFF for s in (1, 2, 3)]
+        ladder = [doc(f, d, s, kit='ladder_v0.3') for f in m.ANCHORS for d in m.DIFF for s in (1, 2, 3)]
         self.assertEqual(m.merge(ladder)['freeze']['kind'], '实量')
         self.assertIn('const KIT := "%s"' % m.KITS[1], (Path(__file__).resolve().parents[1] / '01_Godot工程/tests/virtual_player/ladder_build.gd').read_text(encoding='utf-8'))
         self.assertEqual(m.merge(full[1:])['freeze']['kind'], '试跑')
