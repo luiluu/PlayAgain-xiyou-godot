@@ -61,6 +61,8 @@ func _ready() -> void:
 			seed_num = int(a.substr(7))
 	XTianqiLedger.CAP_NINE = false
 	super._ready()
+	if fukong_route == "both":
+		fukong_route = "alien"   # 同 kit_need.gd：基线只走异化那条路
 
 
 ## 伤害招只吃魔攻的人发法杖／书，只吃物攻的发物攻武器（返修 5）。父类按穿装备前的物攻、魔攻哪个高选，云霄、小毒、诸葛孔明这些吃魔攻的都拿了剑，峰值少两成到六成。
@@ -119,6 +121,7 @@ func _measure_attack_and_echo(s: XState, a: XActor) -> Dictionary:
 ## 「整次」（T1017）：一次出手＝招本身＋自动追加的（词条再释放、技能卡追加、角色模块收尾、预约的公共事件），另记一个数；原来的单招峰值只算招本身，照旧不变
 func _cast_whole(logic, u, sk: Dictionary, e, facs: Dictionary, input_landing := false) -> Dictionary:
 	var was := act_tail
+	_can = true
 	act_tail = true
 	XStateEffects.clear_queues()
 	var out := super._cast_whole(logic, u, sk, e, facs, input_landing)
@@ -134,22 +137,116 @@ func _cast_whole(logic, u, sk: Dictionary, e, facs: Dictionary, input_landing :=
 	return out
 
 
-## 所有招里整次最高的那招，期望、最高各挑各的；没走 _cast_whole 的量法（芙空、咩咩子自带收尾，谷雨储备终结）整次＝单招峰值
-static func _whole_put(row: Dictionary) -> void:
-	for k in ["whole_avg", "whole_max"]:
-		var best := [int(row.get(k, row.peak)), int(row.input_skill)]
-		for r in row.get("lianyu", {}).get("cast_peaks", []) + row.get("lianyu", {}).get("forced_main", []):
-			var v := int(r.get(k, r.get("peak", 0)))
-			if v > int(best[0]):
-				best = [v, int(r.input_skill)]
-		row[k] = best[0]
-		row[k + "_skill"] = best[1]
+## 每招每次采样的整次伤害：[自然放, 强制放] 各一本 {招: [每次多少]}；放出来没打着算 0，放不出来的不记
+var _log := [{}, {}]
+
+
+func _note(sk: Dictionary, r: Dictionary, forced: bool, can := true) -> Dictionary:
+	if can:
+		var book: Dictionary = _log[int(forced)]
+		var sid := int(sk.id)
+		book[sid] = book.get(sid, []) + [int(r.get("whole", r.get("peak", 0)))]
+	return r
+
+
+func _sample_lianyu(snapshot: Dictionary, id: int, sk: Dictionary, sample_seed: int, forced: bool) -> Dictionary:
+	_can = forced
+	var r := super._sample_lianyu(snapshot, id, sk, sample_seed, forced)
+	return _note(sk, r, forced, _can or not r.is_empty())
+
+
+var _can := false   # 刚才那次采样真的出手了没有（_cast_whole 里置真）
+
+
+## 屠苏、璇、芙空、咩咩子各有自己的量法，摆好形态再放，当作自然放得出来
+func _sample_tusu_duo(snapshot: Dictionary, sk: Dictionary, sample_seed: int, mode: String, w: String) -> Dictionary:
+	return _note(sk, super._sample_tusu_duo(snapshot, sk, sample_seed, mode, w), false)
+
+
+func _sample_xuan_liexing(snapshot: Dictionary, sk: Dictionary, sample_seed: int) -> Dictionary:
+	return _note(sk, super._sample_xuan_liexing(snapshot, sk, sample_seed), false)
+
+
+func _sample_fukong_pair(snapshot: Dictionary, id: int, form: String, sk: Dictionary, sample_seed: int) -> Dictionary:
+	return _note(sk, super._sample_fukong_pair(snapshot, id, form, sk, sample_seed), false)
+
+
+const FORMS := [XTusu.ACTOR, XXuanBattle.XUAN, XTianqiFukong.ACTOR_FUKONG, XTianqiFukong.ACTOR_MIEMIEZI]
+
+
+## 基线＝学会了、这套配装自己放得出来的招里最高的；不管学没学、放不放得出硬量的那些另记「理论上限」（cap_*），不进判线。
+## base_from：natural 自然出招｜form 摆好形态或资源再放（屠苏、璇、芙空、咩咩子、谷雨的储备终结）｜learned 开场一招都放不出，退到学会了的招里硬量
+func _base_and_cap(row: Dictionary, a: XActor) -> void:
+	var ly: Dictionary = row.lianyu
+	var all: Array = ly.cast_peaks + ly.forced_main
+	var pool: Array = ly.cast_peaks + ly.forced_main.filter(func(r): return str(r.get("input_name", "")) == "储备终结")
+	var from := "natural"
+	if int(a.actor_id) in FORMS:
+		pool = all
+		from = "form"
+	elif not (ly.cast_peaks as Array).is_empty() and pool.size() > ly.cast_peaks.size():
+		from = "form"
+	elif pool.is_empty():
+		pool = all.filter(func(r): return a.skill_ids.has(int(r.input_skill)))
+		from = "learned"
+	if pool.is_empty():
+		return   # 没有 base_from，收表那边会点名
+	var top := func(m, r): return r if m.is_empty() or int(r.peak) > int(m.peak) else m
+	var cap: Dictionary = all.reduce(top, {})
+	var base: Dictionary = pool.reduce(top, {})
+	for k in cap:
+		row.erase(k)
+	row.merge(base, true)
+	var sid := int(row.input_skill)
+	ly["mastery"] = XSkillMastery.level(a, sid)
+	ly["mastery_cap"] = XSkillMastery.max_level(sid)
+	ly["skill_learned"] = a.skill_ids.has(sid)
+	row["base_from"] = from
+	row["cap_peak"] = int(cap.peak)
+	row["cap_skill"] = int(cap.input_skill)
+	row["cap_learned"] = a.skill_ids.has(int(cap.input_skill))
+	_whole_put(row, pool.map(func(r): return int(r.input_skill)), _log[int(from == "learned")])
+
+
+## 整次：基线那几招里平均最高的一招，全部样本都存着（whole_by），均值、最高、招名都从这一招的样本来；whole_wins＝每次采样各招谁最高
+static func _whole_put(row: Dictionary, ids: Array, book: Dictionary) -> void:
+	var by := {}
+	for sid in ids:
+		by[str(sid)] = book.get(int(sid), [int(row.peak)] if int(sid) == int(row.input_skill) else [])   # 谷雨的储备终结没有逐次样本，就那一个数
+	var mean := func(v: Array) -> float: return 0.0 if v.is_empty() else v.reduce(func(x, y): return x + y, 0) / float(v.size())
+	var win := str(row.input_skill)
+	var wins := {}
+	for k in by:
+		if mean.call(by[k]) > mean.call(by[win]):
+			win = k
+	for n in by.values().map(func(v): return v.size()).max():
+		var best := ""
+		for k in by:
+			if n < by[k].size() and (best == "" or by[k][n] > by[best][n]):
+				best = k
+		wins[best] = int(wins.get(best, 0)) + 1
+	row["whole_by"] = by
+	row["whole_wins"] = wins
+	row["whole_skill"] = int(win)
+	row["whole_name"] = str(XDB.rec("Skills", int(win)).get("name", ""))
+	row["whole_avg"] = roundi(mean.call(by[win]))
+	row["whole_max"] = by[win].max()
+
+
+func _measure(id: int, tier: String) -> Dictionary:
+	_log = [{}, {}]
+	var row := super._measure(id, tier)
+	if id in [XTusu.ACTOR, XXuanBattle.XUAN] and not row.is_empty():   # 编组量法不经过 _measure_lianyu
+		_base_and_cap(row, XState.current.actor(id))
+		row.erase("whole")
+	return row
 
 
 func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
+	_log = [{}, {}]
 	var best := super._measure_lianyu(s, a, tier)
 	if not best.is_empty():
-		_whole_put(best)
+		_base_and_cap(best, a)
 		best.erase("whole")
 	var id := int(a.actor_id)
 	var extra := _measure_attack_and_echo(s, a)

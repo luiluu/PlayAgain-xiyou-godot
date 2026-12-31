@@ -16,13 +16,14 @@ const OPEN_EXTRA := [180, 181, 182, 183]   # 要解锁的人，解锁了也得�
 
 ## 过了这一层才有的剧情招：角色 → [[层, 学会的招, 忘掉的招]]（层＝变量 20 至少多少，即前一层已经打过）
 const STORY := {
-	1: [[10, [4752], []], [26, [6214], []]], 7: [[26, [6215], []]],
+	1: [[10, [4752], [3632]], [26, [6214], []]], 7: [[26, [6215], []]],
 	12: [[8, [2839, 2840], [318]]],
 	45: [[16, [6162], []]], 58: [[16, [6140, 6132], []]], 73: [[16, [6142, 6154], []]],
 	41: [[16, [2845], []], [21, [2846], []], [26, [2847], []]], 42: [[16, [2845], []], [21, [2846], []], [26, [2847], []]],
 	43: [[16, [2845], []], [21, [2846], []], [26, [2847], []]], 44: [[16, [2845], []], [21, [2846], []], [26, [2847], []]],
 	104: [[20, [7490, 7491, 7492, 7493, 7494, 7495, 7496, 7497, 7498, 7499, 7500, 7501, 7502, 7520], []]],
-	147: [[14, [10484], []], [21, [10481], []], [27, [10547, 10494, 10485, 10486, 10487, 10488, 10546, 10482, 10548], [10481, 10484, 10489, 10483]]],
+	147: [[14, [10484, 10546], []], [21, [10481, 10482], []], [23, [10547, 10548], []], [27, [10489, 7506], []],   # 13、20、22、26 层各两位剑修
+		[29, [10494, 7505, 10485, 10486, 10487, 10488], [10481, 10484, 10489, 10483]]],   # 28 层两位；赢了学会 10494，放出来（公共事件 9026）才换成三尊
 	148: [[16, [10532, 10529], []], [19, [10533], []], [21, [10534], []], [24, [10535], []], [28, [10537, 10528], []]],
 	163: [[5, [10615], []]],
 	164: [[20, [10566, 10568], [9943, 10562, 10563, 10564, 10565, 10567]]],
@@ -45,16 +46,20 @@ const TRAIN := {
 	3: {"ids": [[4397], [4398], [4399], [4400], [4401], [4402], [4403], [4404], [4405], [4406], [4407], [4408]], "note": "十二信徒"},
 	22: {"ids": [[3769, 3780], [3770, 3781], [3771, 3782], [3772, 3783], [3773, 3784], [3774, 3785], [3775, 3786], [3776, 3787], [3777, 3788]],
 		"drop0": [3768, 3779], "vars": [316], "need": [500, 1500, 3000, 5000, 7500, 10500, 14000, 18000, 22500], "note": "挥拳"},
-	58: {"levels": 20, "vars": [375], "note": "六灭秘本"},
+	58: {"levels": 20, "vars": [375], "steps": [[5, 6128], [10, 6129], [15, 6130], [20, 6131]], "note": "六灭秘本"},   # steps：练到第几级顺带学会（公共事件 1314）
 	79: {"ids": [[4415], [4416], [4417], [4418], [4419], [4420], [4421], [4422], [4423], [4424]], "vars": [366, 367],
 		"need": [200, 500, 1000, 2000, 5000, 10000, 15000, 20000, 25000, 30000], "keep": [4375, 4376, 4377, 4378, 4379], "note": "练武、练气"},
 	142: {"ids": [[10579], [10580], [10581], [10582], [10583], [10585], [10586], [10587], [10588], [10589, 10590]], "drop0": [10113], "note": "神农琉璃功"},
 }
 const TRAIN_FULL_FLOOR := 28   # 这一层起按养成比例给足，之前按层数折
-const SWORDS := {14: [1584], 21: [1580], 27: [1580, 1581, 1582, 1583, 1584, 1585, 1586, 1587, 1588, 1589]}   # 狂千年争锋赢下的剑，同 T849／T984
-## 招式要消耗的道具（一场最多几十回合，一回合最多三个）
+const SWORDS := {14: [1584, 1585], 21: [1580, 1581], 23: [1586, 1587], 27: [1588, 1589], 29: [1582, 1583]}   # 狂千年争锋赢下的剑，照地图事件在哪一层
+## 招式要消耗的道具。只有萝卜能随时花钱买（公共事件 682，5 万精魂 10 根，15 级学会买）；酒、野钢草、两种茶都靠低概率掉落，备不备得够说不准，
+## 基线一律不给，要看「一直够用」的上限就带 --supply 另跑一栏（结果行 supply＝free），两种不混
+const BUY := {77: [1722, 15]}
+const BUY_N := 10   # 28 层以前按买一次算，之后给足
 const ITEMS := {1: [915], 74: [514], 77: [1722], 109: [2892, 2893]}
 const ITEM_N := 99
+const KING_FLOOR := 20   # 咩咩子成王要 19 层古龙祭坛的魂
 ## 九选一、十二选一的专属法宝拿哪件（没写的照台子原来那件）
 const PICK := {99: 4994}
 const ROBE_LEVEL := 35
@@ -72,6 +77,7 @@ const GAPS := []
 const WEAPON_ACTIVE := [148, 152, 154, 179, 104, 165]
 
 static var legacy := OS.get_cmdline_user_args().has("--legacy-kit")   # 对照用：照 T1017 之前的配法
+static var supply := OS.get_cmdline_user_args().has("--supply")   # 无限补给那一栏
 static var soft := false
 static var last_errors := []
 
@@ -99,6 +105,9 @@ static func want(id: int, f: int, lv: int, pct: int) -> Dictionary:
 				if i != n - 1:
 					forget.append_array(t.ids[i])
 			learn.append_array((t.get("keep", []) as Array).slice(0, n))
+		for st in t.get("steps", []):
+			if n >= int(st[0]):
+				learn.append(st[1])
 		for v in t.get("vars", []):
 			if n > 0:
 				vars[v] = int(t.need[n - 1]) if t.has("need") else n
@@ -107,7 +116,23 @@ static func want(id: int, f: int, lv: int, pct: int) -> Dictionary:
 			if f >= int(k):
 				for v in SWORDS[k]:
 					vars[v] = 1
-	return {"learn": learn, "forget": forget, "vars": vars, "items": ITEMS.get(id, []) if id != 1 or f >= 10 else []}
+	return {"learn": learn, "forget": forget, "vars": vars, "items": goods(id, f, lv)}
+
+
+## 备多少道具：[[道具, 个数]]
+static func goods(id: int, f: int, lv: int) -> Array:
+	if supply:
+		return ITEMS.get(id, []).map(func(it): return [it, ITEM_N])
+	if BUY.has(id) and lv >= int(BUY[id][1]):
+		return [[BUY[id][0], ITEM_N if f >= TRAIN_FULL_FLOOR else BUY_N]]
+	return []
+
+
+## 芙空的异化要 35 级，咩咩子成王要 50 级、打过 19 层；没到就是本来的样子
+static func route_of(id: int, f: int, lv: int) -> String:
+	if id == XTianqiFukong.ACTOR_FUKONG:
+		return "fukong_alien" if lv >= 35 else "fukong_base"
+	return "miemiezi_king" if lv >= XTianqiMiemiezi.KING_LEVEL and f >= KING_FLOOR else "miemiezi_base"
 
 
 static func pct_of(s: XState) -> int:
@@ -127,12 +152,12 @@ static func learn(s: XState, a: XActor, f: int) -> void:
 	for v in w.vars:
 		s.set_variable(int(v), w.vars[v])
 	for it in w.items:
-		s.gain_item(int(it), ITEM_N)
+		s.gain_item(int(it[0]), int(it[1]))
 	if id == XTianqiFukong.ACTOR_FUKONG:
 		XTianqiFukong.test_free_route = true   # 选路锁死后，测试反复切路线的口子
-		XTianqiFukong.set_fukong_route(a, "alien")
+		XTianqiFukong.set_fukong_route(a, route_of(id, f, int(a.level)).trim_prefix("fukong_"))
 	elif id == XTianqiFukong.ACTOR_MIEMIEZI:
-		XTianqiFukong.set_miemiezi_king(a, true)   # 真正变王还要 50 级，游戏自己判
+		XTianqiFukong.set_miemiezi_king(a, route_of(id, f, int(a.level)) == "miemiezi_king")
 	a.refresh_passive()
 
 
@@ -166,7 +191,7 @@ static func wear(s: XState, a: XActor) -> void:
 			a.equips[slot]["instanceId"] = "kit_fb_%d" % id
 		(J.book(s).bound as Dictionary)[str(id)] = a.equips[slot].instanceId
 		if id == XTianqiFukong.ACTOR_FUKONG:
-			L.set_form(a.equips[slot], "alien")
+			L.set_form(a.equips[slot], XTianqiFukong.route_of(s))
 		else:
 			L.sync_skull(s)
 	if id == XYunshang.ACTOR and int(a.level) >= ROBE_LEVEL:
@@ -209,18 +234,24 @@ static func check(s: XState, f: int) -> Array:
 			if int(s.variable(int(v))) != int(w.vars[v]):
 				bad.append("var:%d:%d" % [id, v])
 		for it in w.items:
-			if s.item_count(int(it)) < ITEM_N:
-				bad.append("item:%d:%d" % [id, it])
+			if s.item_count(int(it[0])) < int(it[1]):
+				bad.append("item:%d:%d" % [id, it[0]])
+		for it in ITEMS.get(id, []):
+			if s.item_count(int(it)) > 0 and not w.items.any(func(x): return int(x[0]) == int(it)):
+				bad.append("item_extra:%d:%d" % [id, it])
 		var fb := _worn(a)
 		var legal: Array = J.legal_bases(id)
 		if a.equip_slots().has(13) and not legal.is_empty() and not legal.has(int(fb.get("base", fb.get("id", 0)))):
 			bad.append("fabao:%d:%s" % [id, fb.get("base", "空")])
 		if PICK.has(id) and int(fb.get("base", fb.get("id", 0))) != int(PICK[id]):
 			bad.append("pick:%d" % id)
-		if id == XTianqiFukong.ACTOR_FUKONG and int(a.level) >= 35 and (XTianqiFukong.form_of(a) != "fukong_alien" or int(fb.get("base", 0)) != int(L.FORM_OF_ROUTE.alien)):
-			bad.append("route:181:%s" % XTianqiFukong.form_of(a))
-		if id == XTianqiFukong.ACTOR_MIEMIEZI and XTianqiMiemiezi.king_level_ok(a) and XTianqiFukong.form_of(a) != "miemiezi_king":
-			bad.append("route:182:%s" % XTianqiFukong.form_of(a))
+		if id in XTianqiFukong.ACTORS:
+			var form := XTianqiFukong.form_of(a)
+			var saved: bool = XTianqiFukong.route_of(s) == "alien" if id == XTianqiFukong.ACTOR_FUKONG else XTianqiMiemiezi.is_king_saved(s)
+			if form != route_of(id, f, int(a.level)) or saved != (form in ["fukong_alien", "miemiezi_king"]):
+				bad.append("route:%d:%s" % [id, form])
+			if id == XTianqiFukong.ACTOR_FUKONG and int(fb.get("base", 0)) != int(L.FORM_OF_ROUTE[XTianqiFukong.route_of(s)]):
+				bad.append("route:181:法宝 %s" % fb.get("base", 0))
 		if id == XYunshang.ACTOR and int(a.level) >= ROBE_LEVEL and not a.equip_list().any(func(e): return XYunshang.is_robe(e)):
 			bad.append("robe:174")
 	return bad

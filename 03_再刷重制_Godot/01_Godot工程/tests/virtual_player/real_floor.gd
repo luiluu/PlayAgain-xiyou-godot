@@ -8,10 +8,11 @@ const KEY_MAP := "real_floor_map"   # 建档时要站的图、模板买了哪些
 const KEY_GOODS := "real_floor_goods"
 const KEY_LINE := "real_floor_line"
 const KEY_GIVEN := "real_floor_given"   # 图是台子点名给的（深渊、七印、大厅闭关），不是这一层守层者那张
-## 1～33 层守层者那场所在的地图，照事件里真开战的那张（03_转换工具/启封调怪/战斗入口.py 列的；测试台按它核对）
-const MAPS := {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17, 11: 20, 12: 23, 13: 29, 14: 30, 15: 32, 16: 33, 17: 45, 18: 46, 19: 47, 20: 116,
+## 1～33 层守层者那场所在的地图，照大厅的门真送到的那张（12、13 层有两张图放着同一个守层者，门送到 65、64；real_floor_table.gd 跑门的事件核对）
+const MAPS := {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17, 11: 20, 12: 65, 13: 64, 14: 30, 15: 32, 16: 33, 17: 45, 18: 46, 19: 47, 20: 116,
 	21: 117, 22: 119, 23: 118, 24: 120, 25: 147, 26: 155, 27: 182, 28: 145, 29: 144, 30: 146, 31: 148, 32: 156, 33: 157}
 const HALL := 4
+const LINE_FLOOR := 6   # 从这一层起门要先选线、打完开场（XTianqiLine.door_blocked）
 
 
 ## 天平货算不算（协调 2026-12-31 定）：定怪的数（验场、elastic、量基准、T438、心魔）照真实生效；人和人比的重量台子写 false，一律不算，和旧数同口径
@@ -51,6 +52,9 @@ static func enter(s: XState, f: int, progress := 0, map := 0) -> void:
 	if f >= 34 and XTianqi.line_of(s) == "":
 		s.flags.tianqi["line"] = "war"   # 真玩家走到 34 层以上一定选过线；没有线游戏不认这几层的入口
 	s.flags[KEY_LINE] = XTianqi.line_of(s)
+	if f >= LINE_FLOOR and XTianqiLine.current(s) != "":   # 6 层的门要打完本线开场才放人，真玩家到这儿一定打过
+		var lp: Dictionary = XTianqiLine.progress(XTianqi.line_of(s), s)
+		lp["stage"] = maxi(int(lp.get("stage", 0)), XTianqiLine.stage_done(XTianqi.line_of(s)))
 	var sc = XTianqiMoney.money(s).get("scale")
 	if sc is Dictionary:
 		if goods:
@@ -74,6 +78,16 @@ static func arm(s: XState) -> void:
 	load("res://tests/virtual_player/kit_need.gd").battle_start(s)
 	if not legacy and f > 0:
 		summit_enter(f if int(s.map_id) == map_of(f) else 0)
+		if apostle(s) != "":   # 同 XTianqiLine.before_battle：10、20、30 层守层者变使徒
+			XTianqiLine.alien_prepare(XTianqi.line_of(s), apostle(s), s)
+
+
+## 这一层的守层者是不是本线使徒：是就返回预设名
+static func apostle(s: XState) -> String:
+	var f := int(s.flags.get(KEY, 0))
+	var name := "apostle%d" % f
+	var key := XTianqiLine.current(s)
+	return name if not neutral and key != "" and int(s.map_id) == map_of(f) and not XTianqiLine.alien_preset(key, name).is_empty() else ""
 
 
 ## 复制出来的存档：图和进度照原档再写一遍
@@ -184,7 +198,7 @@ static func place(logic, s: XState, f: int) -> int:
 static func _grow_want(s: XState, f: int, logic) -> bool:
 	if f >= 34 or not XTianqiQiyinRule.fight(logic).is_empty():
 		return true
-	return (0 if int(s.map_id) == HALL else f) >= int(s.variable(20)) - 1 - 5   # 修行进度往下 5 层内才涨；心魔在大厅打，大厅没有层号，通过 6 层以后都不涨
+	return (0 if int(s.map_id) == HALL else f) >= mini(int(s.variable(20)) - 1, 33) - 5   # 进度封顶 33 层； 修行进度往下 5 层内才涨；心魔在大厅打，大厅没有层号，通过 6 层以后都不涨
 
 
 static func _alien_bad(logic, s: XState, f: int) -> Array:
@@ -192,6 +206,9 @@ static func _alien_bad(logic, s: XState, f: int) -> Array:
 	var got: Array = XTianqiAlienGear.alien_units(logic)
 	if XTianqiHorsemen.active(logic) or f <= 5 or neutral or XTianqiLine.current(s) == "":
 		return [] if got.is_empty() else ["alien=%d want none" % got.size()]
+	if apostle(s) != "" and int(logic.troop_id) == int(XTianqiLine.alien_preset(XTianqi.line_of(s), apostle(s)).troop):
+		var set_by := XTianqiEnemyLine.LINE_ALIEN.values().filter(func(m): return logic.has_meta(m)).map(func(m): return str(logic.get_meta(m).get("preset", "")))
+		return [] if set_by.has(apostle(s)) and not got.is_empty() else ["alien=%s want %s" % [set_by, apostle(s)]]
 	for ln in XTianqiEnemyLine.LINE_ALIEN.values():
 		if logic.has_meta(ln) and str(logic.get_meta(ln).get("preset", "")) != "":
 			return []   # 骑士线剧情战自带的异化，不按层
@@ -216,14 +233,42 @@ static func guard(logic, s: XState) -> void:
 	if legacy:
 		_row = {"legacy": true}
 		return
-	last_errors = check(logic, s)
+	last_errors = check(logic, s) + level_bad(s)
 	var r := facts(logic, s)
 	_row = {"f": int(s.flags.get(KEY, 0)), "place": r.floor, "map": r.map, "given": bool(s.flags.get(KEY_GIVEN, false)), "resist": r.resist, "alien": r.alien, "grow": r.grow, "goods": ("on" if not r.goods.is_empty() else "none") if goods else "off",
-		"lead": load("res://tests/virtual_player/kit_need.gd").lead_of(s)}
+		"lead": load("res://tests/virtual_player/kit_need.gd").lead_of(s), "supply": "free" if load("res://tests/virtual_player/kit_need.gd").supply else "none"}
+	_row.merge(levels(s))
 	if last_errors.is_empty() or soft:
 		return
 	printerr("REAL_FLOOR_ERROR 要的层=%s 敌群=%d %s 实际=%s" % [s.flags.get(KEY, "没写"), int(logic.troop_id), " | ".join(last_errors), JSON.stringify(r)])
 	OS.kill(OS.get_process_id())
+
+
+## 等级、身上装备最高的需求等级、进度、是不是首次到这层的队（prog 比这层多两层以上＝毕业队回头打，另立一列，不和首次到层混）
+static func levels(s: XState) -> Dictionary:
+	var lv := 0
+	var gear := 0
+	for a in s.battle_members():
+		lv = maxi(lv, int(a.level))
+		for it in a.equips:
+			if it is Dictionary and not it.is_empty() and not int(it.get("etypeId", 0)) in [13, 16, 17]:
+				gear = maxi(gear, int(str(it.get("meta", {}).get("req_level", "0")).strip_edges()))
+	var prog := int(s.variable(20))
+	return {"lv": lv, "gear_lv": gear, "prog": prog, "squad": "first" if prog <= int(s.flags.get(KEY, 0)) + 1 else "grad"}
+
+
+## 等级不许超过进度那一层的上限，装备不许超过人的等级。装备对照（neutral）不看：它的人是固定的
+static func level_bad(s: XState) -> Array:
+	if neutral or not s.flags.get("tianqi") is Dictionary:
+		return []
+	var x := levels(s)
+	var cap := int(load("res://tests/virtual_player/ladder_build.gd").cap_level(int(x.prog)))
+	var bad := []
+	if x.lv > cap:
+		bad.append("lv=%d want<=%d" % [x.lv, cap])
+	if x.gear_lv > x.lv:
+		bad.append("gear_lv=%d want<=%d" % [x.gear_lv, x.lv])
+	return bad
 
 
 ## 木桩战用它开：站的还是真实那层（抗性基准、货、成长照走），但木桩不当成「这层的小怪」——不然会套上本层守层者的固定减伤和血量（XGuardianRework._world），一下只掉 1 点血

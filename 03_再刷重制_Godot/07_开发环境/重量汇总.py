@@ -223,6 +223,27 @@ def load_immune(path):
     return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else {}
 
 
+ROLE_MIN = 3   # 同档同定位至少几个人才比中位；正好这么多的标小样本
+BASE_FROM = {'natural': '自然出招', 'form': '摆好形态', 'learned': '开场放不出，硬量已学的招'}
+
+
+def pool_whole(rs):
+    """几个种子的整次样本并在一起，选平均最高的一招；各种子自己选的是谁另记次数。旧行没有样本，全是空。"""
+    rs = [r for r in rs if 'whole_by' in r]
+    by = collections.defaultdict(list)
+    for r in rs:
+        for sid, v in r['whole_by'].items():
+            by[sid] += v
+    by = {k: v for k, v in by.items() if v}
+    if not by:
+        return {'whole_avg': None, 'whole_max': None, 'whole_skill': None, 'whole_name': '', 'whole_n': 0, 'whole_wins': {}}
+    full = {k: v for k, v in by.items() if sum(k in r['whole_by'] and bool(r['whole_by'][k]) for r in rs) == len(rs)} or by   # 只在个别种子里量到的招不和全种子的比
+    win = max(full, key=lambda k: statistics.mean(full[k]))
+    return {'whole_avg': statistics.mean(by[win]), 'whole_max': max(by[win]), 'whole_skill': int(win), 'whole_n': len(by[win]),
+            'whole_name': next((r['whole_name'] for r in rs if r['whole_skill'] == int(win)), ''),
+            'whole_wins': dict(collections.Counter(str(r['whole_skill']) for r in rs).most_common())}
+
+
 def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immune_facts=None, old_stand=False):
     immune_facts = load_immune(IMMUNE_FILE) if immune_facts is None else immune_facts
     immune_rows = []  # 首领正好免疫本人全部出招属性：戴不戴都是 0，不可比，单列不进中位
@@ -424,10 +445,12 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             'echo_phys_pct': median_or_none(ep_vals),
             'echo_magic_pct': median_or_none(em_vals),
             'peak_with_echo_median': median_or_none(pwe_vals),
-            # 整次＝招本身＋自动追加的。期望按追击几率算，跨种子取平均；最高只作参考，不当常规
-            'whole_avg': mean_or_none([r['whole_avg'] for r in rs if 'whole_avg' in r]),
-            'whole_max': max([r['whole_max'] for r in rs if 'whole_max' in r], default=None),
-            'whole_avg_skill': rs[0].get('whole_avg_skill'),
+            # 整次＝招本身＋自动追加的。几个种子的样本并在一起选一招，均值、最高都是这一招的；最高只作参考，不当常规
+            **pool_whole(rs),
+            'cap_peak_median': median_or_none([r['cap_peak'] for r in rs if 'cap_peak' in r]),
+            'cap_skill': rs[0].get('cap_skill'),
+            'cap_learned': rs[0].get('cap_learned'),
+            'base_from': sorted({r['base_from'] for r in rs if 'base_from' in r}),
             'role': roles.get(aid),
             'peak_with_echo_wan': to_wan(median_or_none(pwe_vals)),
             'contaminated': ('A', f'actor:{aid}') in contaminated,
@@ -506,8 +529,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             mates = role_peaks[(t, info['role'])]
             rmed = median_or_none(mates)
             info['ratio_to_role'] = round(pk / rmed, 3)
-            if pk < rmed * LOW_ROLE:
-                role_low.append({'actor': info['actor'], 'tier': t, 'role': info['role'], 'peak_wan': pk_wan, 'role_median_wan': to_wan(rmed), 'n_role': len(mates), 'ratio': info['ratio_to_role'],
+            if len(mates) >= ROLE_MIN and pk < rmed * LOW_ROLE:
+                role_low.append({'actor': info['actor'], 'tier': t, 'role': info['role'], 'peak_wan': pk_wan, 'role_median_wan': to_wan(rmed), 'n_role': len(mates), 'small': len(mates) == ROLE_MIN, 'ratio': info['ratio_to_role'],
                                  'best_skill': info['best_skill'], 'peak_seeds': info['peak_seeds'], 'contaminated': info['contaminated']})
         if not by_role and pk_wan is not None and (pk_wan < lo_w * LOW_BAND or (tmed and pk < tmed * LOW_REL)):
             very_low.append({'actor': info['actor'], 'tier': t, 'peak_wan': pk_wan, 'peak_seeds': info['peak_seeds'], 'best_skill': info['best_skill'],
@@ -561,9 +584,14 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
     borderline_a.sort(key=lambda x: x['actor'])
     very_low.sort(key=lambda x: x['x_band_low'])
     role_low.sort(key=lambda x: x['ratio'])
-    whole_rows = sorted(({'actor': i['actor'], 'tier': i['tier'], 'peak_wan': i['peak_wan'], 'whole_avg_wan': to_wan(i['whole_avg']), 'whole_max_wan': to_wan(i['whole_max']), 'whole_avg_skill': i['whole_avg_skill'],
+    whole_rows = sorted(({'actor': i['actor'], 'tier': i['tier'], 'peak_wan': i['peak_wan'], 'whole_avg_wan': to_wan(i['whole_avg']), 'whole_max_wan': to_wan(i['whole_max']), 'whole_skill': i['whole_skill'], 'whole_name': i['whole_name'], 'whole_n': i['whole_n'], 'whole_wins': i['whole_wins'],
                           'x_avg': round(i['whole_avg'] / i['peak_median'], 2), 'x_max': round(i['whole_max'] / i['peak_median'], 2)}
                          for i in actors_summary.values() if i['whole_avg'] and i['peak_median'] and i['whole_max'] > i['peak_max'] * 1.05), key=lambda x: -x['x_avg'])
+
+    # 理论上限：不管学没学、放不放得出硬量的最高招。比基线高出三成以上的列出来给人看，不进判线
+    cap_rows = sorted(({'actor': i['actor'], 'tier': i['tier'], 'peak_wan': i['peak_wan'], 'cap_wan': to_wan(i['cap_peak_median']), 'x_cap': round(i['cap_peak_median'] / i['peak_median'], 2),
+                        'cap_skill': i['cap_skill'], 'cap_learned': i['cap_learned'], 'base_from': i['base_from']}
+                       for i in actors_summary.values() if i['cap_peak_median'] and i['peak_median'] and (i['cap_peak_median'] > i['peak_median'] * 1.3 or 'learned' in i['base_from'])), key=lambda x: -x['x_cap'])
 
     # 单列重点角色表（P3-1）
     spotlight_rows = []
@@ -834,8 +862,10 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         'super_to_weak_ratio': super_to_weak,
         'very_low': very_low,
         'role_low': role_low,
-        'role_alone': sorted(i['actor'] for i in actors_summary.values() if len(role_peaks.get((i['tier'], i['role']), [])) == 1 and not i['support']),
+        'role_few': sorted(({'actor': i['actor'], 'tier': i['tier'], 'role': i['role'], 'peak_wan': i['peak_wan'], 'n_role': len(role_peaks[(i['tier'], i['role'])])} for i in actors_summary.values()
+                            if 0 < len(role_peaks.get((i['tier'], i['role']), [])) < ROLE_MIN and not i['support']), key=lambda x: x['actor']),
         'whole_cast': whole_rows,
+        'cap_rows': cap_rows,
         'support_actors': support_rows,
         'outliers': outliers_relative,
         'outliers_relative': outliers_relative,
@@ -950,19 +980,30 @@ def render_md(s):
         lines.append('| 角色ID | 档位 | 定位 | 等效万 | 同档同定位中位(万) | 参与比的人数 | 倍数 | 最高那招 | 异常标记 |')
         lines.append('|---:|---|---|---:|---:|---:|---:|---:|---|')
         for o in s['role_low']:
-            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['role']} | {o['peak_wan']}万 | {o['role_median_wan']}万 | {o['n_role']} | {o['ratio']}× | {o['best_skill']} | {'有缺陷' if o['contaminated'] else '正常'} |")
-    if s['role_alone']:
-        lines.append('- 同档同定位只有本人、没法比的：' + '、'.join(map(str, s['role_alone'])) + '。要人看，不等于没问题。')
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['role']} | {o['peak_wan']}万 | {o['role_median_wan']}万 | {o['n_role']}{'（小样本）' if o['small'] else ''} | {o['ratio']}× | {o['best_skill']} | {'有缺陷' if o['contaminated'] else '正常'} |")
+    if s['role_few']:
+        lines.append('- 同档同定位不足 %d 人、不判只列数：' % ROLE_MIN + '、'.join('%d（%s%s共 %d 人，%s 万）' % (o['actor'], TIER_LABEL[o['tier']], o['role'], o['n_role'], o['peak_wan']) for o in s['role_few']) + '。要人看，不等于没问题。')
     lines.append('')
     lines.append('### 4.2.2 整次（招本身＋自动追加的招；只列最高比单招高 5% 以上的人）')
-    lines.append('- 判线、判离群只看单招。期望按追击几率算；最高是采样里抽中最多的一次，只作参考，不当常规。')
+    lines.append('- 判线、判离群只看单招。均值、最高、招名都是选定那一招的；最高是采样里抽中最多的一次，只作参考，不当常规。')
     if not s['whole_cast']:
         lines.append('- 无，或这批没有整次两栏。')
     else:
-        lines.append('| 角色ID | 档位 | 单招等效万 | 整次期望(万) | ÷单招 | 整次最高(万) | ÷单招 | 期望最高的招 |')
-        lines.append('|---:|---|---:|---:|---:|---:|---:|---:|')
+        lines.append('| 角色ID | 档位 | 单招等效万 | 整次均值(万) | ÷单招 | 整次最高(万) | ÷单招 | 选定的招 | 样本数 | 各种子选了谁 |')
+        lines.append('|---:|---|---:|---:|---:|---:|---:|---|---:|---|')
         for o in s['whole_cast']:
-            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']} | {o['whole_avg_wan']} | {o['x_avg']}× | {o['whole_max_wan']} | {o['x_max']}× | {o['whole_avg_skill']} |")
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']} | {o['whole_avg_wan']} | {o['x_avg']}× | {o['whole_max_wan']} | {o['x_max']}× | {o['whole_skill']} {o['whole_name']} | {o['whole_n']} | {'、'.join(f'{k}×{v}' for k, v in o['whole_wins'].items())} |")
+    lines.append('')
+
+    lines.append('### 4.2.3 理论上限（不管学没学、开场放不放得出，硬量的最高招；只列比基线高三成以上的，不进判线）')
+    lines.append('- 学会了的：要攒资源、进形态才放得出，看实战。没学会的：是另一条路线，不能和这套配装算在一起。')
+    if not s['cap_rows']:
+        lines.append('- 无，或这批没有这一栏。')
+    else:
+        lines.append('| 角色ID | 档位 | 基线等效万 | 上限(万) | ÷基线 | 上限那招 | 学会了没 | 基线怎么来的 |')
+        lines.append('|---:|---|---:|---:|---:|---:|---|---|')
+        for o in s['cap_rows']:
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']} | {o['cap_wan']} | {o['x_cap']}× | {o['cap_skill']} | {'学会了' if o['cap_learned'] else '没学'} | {'、'.join(BASE_FROM[k] for k in o['base_from'])} |")
     lines.append('')
 
     lines.append('### 4.3 无直伤技（纯奶、纯辅；不进档位中位、不判线、不判离群，看治疗、护盾、增益）')

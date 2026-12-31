@@ -12,7 +12,7 @@ spec.loader.exec_module(m)
 
 def doc(f, d='jianxian', seed=1, h=100, e=1000, kit='snapshot', **over):
     row = {'floor': f, 'diff': d, 'seed': seed, 'team_idx': 0, 'H': h, 'E': e, 'G': {'2': 150, '3': 180, '4': 200, '5': 220}, 'A': {'atk': 50, 'mat': 60}, 'S': 10, 'L': 5, 'a_fill': '',
-           'team': [{'id': seed}], 'split_ok': True, 'stand': {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False}, 'per_foes': {'1': {'read_hp': 0, 'dot': 0}}}
+           'team': [{'id': seed}], 'split_ok': True, 'stand': {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, 'lv': 10, 'gear_lv': 1, 'prog': f, 'squad': 'first'}, 'per_foes': {'1': {'read_hp': 0, 'dot': 0}}}
     row.update(over)
     return '%d-%s-%d' % (f, d, seed), {'freeze': {'K': 0.5, 'kit': kit}, 'errors': [], 'rows': [row]}
 

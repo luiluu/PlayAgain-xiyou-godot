@@ -96,7 +96,7 @@ def bundle():
 
 
 def stand(f, **kw):
-    return {'f': f, 'place': f, 'map': SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'zhongyan']], 'grow': True, 'goods': 'off', 'given': False, 'lead': 'on', **kw}
+    return {'f': f, 'place': f, 'map': SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'zhongyan']], 'grow': True, 'goods': 'off', 'given': False, 'lead': 'on', 'lv': SPEC.level_cap(f), 'gear_lv': SPEC.level_cap(f), 'prog': f, 'squad': 'first', **kw}
 
 
 def stood(docs):
@@ -214,6 +214,8 @@ BAD = [
     ('A 抗性按别的层', 'bad_values', '抗性按 30 层算', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, resist=30, lead='off')), (1,))),
     ('B 点名别的图', 'bad_values', '不该自己点名图', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, map=9999, given=True)), (1,))),
     ('B 异化没写', 'bad_values', '站位缺了 alien', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={k: v for k, v in stand(28).items() if k != 'alien'}), (1,))),
+    ('B 等级越过这层上限', 'bad_values', '超过进度 28 层的上限 70', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lv=75)), (1,))),
+    ('B 毕业队混进首次到层', 'bad_values', '首次到层和毕业队混了', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lv=81, prog=36, squad='grad')), (1,))),
     ('C 光环站错层', 'bad_values', '实际站在 28 层', lambda d: each(d, 'C', 'rows', case('nanoha_aura'), put(stand=stand(28)), (1,))),
     ('B 旧站法的对照数', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'legacy': True}), (1,))),
     ('A 回响是 null', 'bad_values', 'echo_phys_pct', lambda d: each(d, 'A', 'rows', actor(9), put(echo_phys_pct=None))),

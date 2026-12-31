@@ -104,13 +104,9 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
-## 严格按 XTianqiSummit.level_cap 口径：31～33 层 Lv75，34～35 层 Lv80，36 层 Lv81
+## 首次打到第 f 层的等级上限，和正式建档器同一个（T1017 返修前 30 层以下一律当 75 级）
 static func floor_level_cap(f: int) -> int:
-	if f >= 36:
-		return 81
-	if f >= 34:
-		return 80
-	return 75
+	return load("res://tests/virtual_player/ladder_build.gd").cap_level(f)
 
 
 static func template_diff(tpl: String) -> String:
@@ -132,9 +128,11 @@ static func template_label(tpl: String) -> String:
 	return tpl
 
 
-## 本场景自己跑才用正式建档器；子类沿用旧配装，免得改动它们已经核过的数。只能 load：建档器 preload 了本文件
+var grad := false   # 毕业队回头打：照 36 层毕业装建档，站到要打的那层
+var use_ladder := false   # 重量台子 B、C 组写 true：首次到层的队也走正式建档器
+## 本场景自己跑、use_ladder 的才用正式建档器；别的子类沿用旧配装，免得改动它们已经核过的数。只能 load：建档器 preload 了本文件
 func _ladder() -> GDScript:
-	return load("res://tests/virtual_player/ladder_build.gd") if (get_script() as Script).resource_path == "res://tests/virtual_player/t438_d271_benchmark.gd" else null
+	return load("res://tests/virtual_player/ladder_build.gd") if use_ladder or (get_script() as Script).resource_path == "res://tests/virtual_player/t438_d271_benchmark.gd" else null
 
 
 func _ladder_teams(tpl: String, diff: String) -> Array:
@@ -512,6 +510,10 @@ static func _pick_one(list: Array, used: Dictionary, rng: RandomNumberGenerator)
 # ---- 2. 状态、严格 req_level 装备、神器成长构造 ----
 
 func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
+	if grad:
+		var g := _build_d271_state(tpl, diff, tinfo, 36, floor_level_cap(36), ln, sd, {})
+		RF.stand(g.state, f)
+		return g
 	var LB := _ladder()
 	if LB != null:
 		var b: Dictionary = LB.build(f, diff, diff, tinfo.field, int(tinfo.helper), sd, ln)

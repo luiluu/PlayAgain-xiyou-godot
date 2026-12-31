@@ -75,6 +75,7 @@ func _ready() -> void:
 			seed_num = int(a.substr(7))
 		elif a.begins_with("--turns="):
 			c_turns = int(a.substr(8))
+	use_ladder = true
 	super()
 
 
@@ -454,7 +455,7 @@ func _run_b3b(crown: String) -> Array:
 			var bs := 20261222 + fl * 100 + seed_num
 			for on in [false, true]:
 				_reset_crown_file(crown)
-				var built := _build_state("B", "jiusi", {"field": [int(aid)] + T911B.MATES, "roles": T911B.ROLES, "helper": 71}, fl, 75, "war", bs)
+				var built := _build_state("B", "jiusi", {"field": [int(aid)] + T911B.MATES, "roles": T911B.ROLES, "helper": 71}, fl, floor_level_cap(fl), "war", bs)
 				for a in built.state.battle_members():
 					if int(a.actor_id) == int(aid):
 						P3B.dress(a, on, "book")

@@ -47,7 +47,7 @@ D_SUITES = ['abyss28', 't928', 't941', 't943', 't946', 't960', 't962', 'special'
 # 拆片和时限都从这里算：单条本机不超过 JOB_LIMIT，时限留本机的 TIMEOUT_X 倍。改了台子的回合数、人数要重量一次。
 COST = {
     ('A', 'roster'): 65, ('A', 'tanjiro'): 217, ('A', 'fukong'): 136, ('A', 'nanoha2x2'): 347, ('A', 't898'): 196, ('A', 'realm5777'): 159,
-    ('B', 'rep'): 214, ('B', 't945'): 880, ('B', 'shield'): 957, ('B', 'nanoha2x2'): 859,
+    ('B', 'rep'): 214, ('B', 'grad'): 214, ('B', 't945'): 880, ('B', 'shield'): 957, ('B', 'nanoha2x2'): 859,
     ('C', 'ally'): 172, ('C', 'b3b'): 696, ('C', 'abyss6'): 201, ('C', 'aoe3'): 278,
     ('D', 'abyss28'): 272, ('D', 't928'): 191, ('D', 't941'): 107, ('D', 't943'): 150, ('D', 't946'): 75, ('D', 't960'): 128, ('D', 't962'): 142, ('D', 'special'): 302,
 }
@@ -80,7 +80,7 @@ SMOKE = [
 ]
 TOOL_REL = '03_再刷重制_Godot/07_开发环境/重量台子.py'
 SUM_REL = '03_再刷重制_Godot/07_开发环境/重量汇总.py'
-B_FLOORS = {'rep': [28, 31, 36], 'shield': [28, 31, 36], 'nanoha2x2': [28, 31]}
+B_FLOORS = {'rep': [28, 31, 36], 'grad': [28, 31], 'shield': [28, 31, 36], 'nanoha2x2': [28, 31]}
 SPECIAL_KEYS = ['pill_wandao_iv', 'pill_yaoyao_iv', 'skill_3684_dot', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue',
                 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'calamity_cap_3foe',
                 'xiaoqing_6126_1foe', 'xiaoqing_6126_3foe']
@@ -159,7 +159,7 @@ def abyss6_cases():
 
 
 def run_actors(run):
-    ids = list(run.get('actors') or (actor_tiers() if run['subs'] == ['roster'] else gd_const('t984_group_b_boss.gd', 'REP_ACTORS') if run['subs'] == ['rep'] else []))
+    ids = list(run.get('actors') or (actor_tiers() if run['subs'] == ['roster'] else gd_const('t984_group_b_boss.gd', 'REP_ACTORS') if run['subs'] in (['rep'], ['grad']) else []))
     k, n = (int(x) for x in run.get('part', '0-1').split('-'))
     return ids[k::n]  # 同台子的分法：排第 i 个的归 i % n 那一片
 
@@ -187,7 +187,7 @@ def expected_rows(run):
             add('B', ['t945|%s|t945_%s_t%d@f%d' % (diff, diff[0], t, f) for t in range(3) for diff, fs in (('jiusi', (20, 28)), ('lianyu', (26, 36))) for f in fs])
         elif g == 'B':
             floors = run.get('floors') or B_FLOORS[sub]
-            cases = {'rep': ['a%d' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'shield': ['sh%d' % a for a in ids or (176, 177)],
+            cases = {'rep': ['a%d' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'grad': ['a%d_grad' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'shield': ['sh%d' % a for a in ids or (176, 177)],
                      'nanoha2x2': ['n108_g%s_p%d' % (grow, ph) for grow in ('1400_500', '900_300') for ph in (10, 5)]}[sub]
             add('B', ['%s|lianyu|%s@f%d' % (sub, c, f) for c in cases for f in floors])
         elif sub == 'ally':
@@ -229,11 +229,11 @@ def build_manifest(runs=None):
 def split_plan(group, subs, actors):
     """返回 (片数, 最长一条本机秒数, 一个种子的本机总秒数)。按人量的子集超过 JOB_LIMIT 就按人拆，别的一个子集一条。"""
     costs = [COST[(group, s)] for s in subs]
-    if subs in (['roster'], ['rep']):
+    if subs in (['roster'], ['rep'], ['grad']):
         n = len(actors)
         parts = max(1, math.ceil(n / (JOB_LIMIT // costs[0])))
         return parts, math.ceil(n / parts) * costs[0], n * costs[0]
-    if subs[0] in ('roster', 'rep'):
+    if subs[0] in ('roster', 'rep', 'grad'):
         costs[0] *= max(1, len(actors))
     return 1, max(costs), sum(costs)
 

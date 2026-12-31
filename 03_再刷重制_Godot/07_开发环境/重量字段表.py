@@ -9,9 +9,11 @@
   范围  >0｜>=0｜1..36（含两头）｜=甲|乙（只能是这几个）
   记号  开头 ~ ＝可以没有这个字段；结尾 ? ＝可以是 null；结尾 ! ＝只有走通预览（--allow-pre-merge-preview）才可以是 null
 """
+import json
 import math
 import re
 import statistics
+from pathlib import Path
 
 CAP_EPS = 0.0005  # 倍率留三位：正好压在线上（1.150）不因浮点尾差算超线，和 t984_group_d_gear.gd 的 _row 同一个数
 PREFLIGHT_KEYS = ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')  # 门禁明细必须有的几项，同 t984_preflight.gd
@@ -25,7 +27,9 @@ A_ROSTER = {
     **ROW, 'actor': 'int>0', 'tier': TIER, 'peak': 'num>0', 'skill': 'int>0', 'input_skill': 'int>0',
     'attack_skill': 'int>0', 'attack_peak': 'num>0', 'attack_segs': 'int>0', 'attack_speed_pct': 'num>0!', 'echo_phys_pct': 'num>=0!', 'echo_magic_pct': 'num>=0!', 'peak_with_echo': 'num>0?', **PANEL,
     # 下面是父类台子带出来的，汇总不拿来算；没有伤害改写招的人（93、117）走另一条路，可能缺几个
-    '~whole_avg': 'num>0', '~whole_avg_skill': 'int>0', '~whole_max': 'num>0', '~whole_max_skill': 'int>0',   # 整次：连同自动追加的招，期望（按追击几率）和最高（T1017 起有，旧行没有）
+    'base_from': 'str=natural|form|learned', 'cap_peak': 'num>0', 'cap_skill': 'int>0', 'cap_learned': 'bool',   # peak＝基线（学会了、自己放得出来的招）；cap_*＝不管学没学、放不放得出硬量的理论上限，不进判线
+    # 整次：一次出手连同自动追加的招。选定 whole_skill 这一招，whole_by 存各招每次采样的数，均值、最高都从选定那招的样本来
+    'whole_skill': 'int>0', 'whole_name': 'str', 'whole_avg': 'num>0', 'whole_max': 'num>0', 'whole_by': 'dict>=0', 'whole_wins': 'dict>=0',
     '~peak_base': 'num>=0', '~peak_single': 'num>0', '~segments': 'list', '~segs_base': 'int>=0', '~mhp': 'num>0', '~brand_mult': 'num>0', '~cond_fac': 'num>0',
     '~variance': 'num>=0', '~lottery_count': 'int>=0', '~ledger_violations': 'int>=0', '~forced': 'bool', '~raw_fallback': 'bool', '~build': 'dict', '~lianyu': 'dict',
     '~name': 'str', '~skill_name': 'str', '~input_name': 'str', '~battle_tier': 'str',
@@ -36,7 +40,7 @@ A_ROSTER = {
 A_WEAR = {**ROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'attack_peak': 'num>0', 'attack_speed_pct': 'num>0!', **PANEL}
 GROW = {'grow_mp': 'int>0', 'grow_hp': 'int>0', 'phoenix_pct': 'int=5|10'}
 B_ROW = {
-    **ROW, 'suite': 'str=rep|t945|shield|nanoha2x2', 'case': 'str', 'focus': 'int>=0', 'diff': 'str=jiusi|lianyu', 'floor': 'int1..36', 'line': 'str=war|famine|death|plague',
+    **ROW, 'suite': 'str=rep|grad|t945|shield|nanoha2x2', 'case': 'str', 'focus': 'int>=0', 'diff': 'str=jiusi|lianyu', 'floor': 'int1..36', 'line': 'str=war|famine|death|plague',
     'won': 'bool', 'lost': 'bool', 'turns': 'int>0', 'hp0': 'num>0', 'left': 'num>=0', 'deaths': 'int>=0', 'focus_dpt': 'num>=0', 'team_dpt': 'num>0', 'heal_per_turn': 'num>=0',
     'lifesteal_per_turn': 'num>=0!', 'lifesteal_raw_per_turn': 'num>=0', 'max_shield': 'num>=0', 'max_total_shield': 'num>=0', 'shield_turns': 'int>=0', 'self_team_shield_turns': 'int>=0',
     'total_shield_turns': 'int>=0', 'native_shield_turns': 'int>=0', 'shield_sources': 'dict>=0', 'back': 'num>=0', 'acts': 'dict>=0', 'casts': 'dict>=0', 'ms': 'num>=0',
@@ -69,11 +73,22 @@ def same_text(field, build):
     return ('%s 和行里别的字段说的是同一件事' % field, lambda r: r[field] == build(r), lambda r: {field: r[field] + 'x'})
 
 
+A_NEW = ('base_from', 'cap_peak', 'cap_skill', 'cap_learned', 'whole_skill', 'whole_name', 'whole_avg', 'whole_max', 'whole_by', 'whole_wins')   # T1017 返修 1 起有；旧行只能单独收
+A_OLD = ('whole_avg', 'whole_max', 'whole_avg_skill', 'whole_max_skill')   # T1017 第一版的写法
+
+
+def old_a(r):
+    return 'whole_by' not in r
+
+
 A_LINKS = [
     ('带回响的峰值＝峰值 ×（1＋战技或魔法回响）', lambda r: r['peak_with_echo'] is None or r['echo_phys_pct'] is None or r['echo_magic_pct'] is None or any(
         abs(r['peak_with_echo'] - r['peak'] * (1 + r[k] / 100)) <= 1 + r['peak'] * 1e-4 for k in ('echo_phys_pct', 'echo_magic_pct')), lambda r: {'peak_with_echo': r['peak'] * 3}),
-    ('整次最高不低于单招峰值', lambda r: 'whole_max' not in r or r['whole_max'] >= r['peak'] - 1, lambda r: {'whole_max': r['peak'] / 2}),
-    ('整次期望和最高要一起给，期望不会比最高还高出两成五', lambda r: ('whole_avg' in r) == ('whole_max' in r) and ('whole_avg' not in r or r['whole_avg'] <= r['whole_max'] * 1.25 + 1), lambda r: {'whole_avg': r['peak'] * 9}),
+    ('整次均值＝选定那招全部样本的平均', lambda r: old_a(r) or abs(r['whole_avg'] - statistics.mean(r['whole_by'][str(r['whole_skill'])])) <= 1, lambda r: {'whole_avg': r['whole_avg'] * 1.5}),
+    ('整次最高＝选定那招样本里最高的', lambda r: old_a(r) or r['whole_max'] == max(r['whole_by'][str(r['whole_skill'])]), lambda r: {'whole_max': r['whole_max'] * 2}),
+    ('整次选的是平均最高的那招', lambda r: old_a(r) or all(not v or statistics.mean(v) <= r['whole_avg'] + 1 for v in r['whole_by'].values()), lambda r: {'whole_by': {**r['whole_by'], '999999': [r['whole_avg'] * 3]}}),
+    ('整次各招赢的次数加起来＝采样次数', lambda r: old_a(r) or set(r['whole_wins']) <= set(r['whole_by']) and sum(r['whole_wins'].values()) == max(map(len, r['whole_by'].values())), lambda r: {'whole_wins': {str(r['whole_skill']): 999}}),
+    ('理论上限不低于基线', lambda r: old_a(r) or r['cap_peak'] >= r['peak'] - 1, lambda r: {'cap_peak': r['peak'] / 2}),
     ('峰值＝各段之和', lambda r: 'segments' not in r or abs(r['peak'] - sum(r['segments'])) <= 1 + len(r['segments']), lambda r: {'segments': [r['peak'] / 10]}),
     ('单段不高于整招', lambda r: 'peak_single' not in r or r['peak_single'] <= r['peak'] + 1, lambda r: {'peak_single': r['peak'] * 2}),
 ]
@@ -241,19 +256,25 @@ def value_ok(v, kind, rng, mark, preview=False):
 
 
 # 每层守层者那场在哪张图。和台子的 real_floor.gd 各写一份，互相对得上才算数
-STAND_MAP = {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17, 11: 20, 12: 23, 13: 29, 14: 30, 15: 32, 16: 33, 17: 45, 18: 46, 19: 47, 20: 116, 21: 117, 22: 119,
+STAND_MAP = {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17, 11: 20, 12: 65, 13: 64, 14: 30, 15: 32, 16: 33, 17: 45, 18: 46, 19: 47, 20: 116, 21: 117, 22: 119,
              23: 118, 24: 120, 25: 147, 26: 155, 27: 182, 28: 145, 29: 144, 30: 146, 31: 148, 32: 156, 33: 157, 34: 158, 35: 157, 36: 158}
 HALL = 4
+LEVEL_FLOOR = json.loads((Path(__file__).resolve().parents[1] / '01_Godot工程/modes/xiyou/tianqi_data/enemy_line.json').read_text(encoding='utf-8'))['floor_by']['level_floor']
 
 
-def stand_problem(row, goods, given=False, hall=False):
+def level_cap(f):
+    """打第 f 层时的等级上限"""
+    return max([lv for at, lv in LEVEL_FLOOR if f >= at], default=0)
+
+
+def stand_problem(row, goods, given=False, hall=False, squad='first', fixed=False):
     """站位那一栏对不对：层、图、抗性按哪层算、货的口径，一项都不能缺、都要对得上。goods：'off'＝人和人比（重量台子）一律不算货，'on'＝定怪的数照真实算（那张图买不了的写 none）。
-    given＝这种行可以自己点名图（深渊、七印），别的行必须站守层者那张；hall＝心魔，站大厅。空＝没问题"""
+    given＝这种行可以自己点名图（深渊、七印），别的行必须站守层者那张；hall＝心魔，站大厅；squad＝该是首次到层（first）还是毕业队回头打（grad）；fixed＝装备对照，人是固定的，不看等级。空＝没问题"""
     st = row.get('stand')
     if not isinstance(st, dict) or not is_num(st.get('f')) or not st.get('map'):
         return '没写站在哪层哪张图'
     f = st['f']
-    gone = [k for k in ('place', 'resist', 'alien', 'grow', 'given') if k not in st]
+    gone = [k for k in ('place', 'resist', 'alien', 'grow', 'given', 'lv', 'gear_lv', 'prog', 'squad') if k not in st]
     if gone:
         return '站位缺了 %s' % '、'.join(gone)
     if hall:
@@ -270,6 +291,11 @@ def stand_problem(row, goods, given=False, hall=False):
         return '异化、成长那两栏写坏了'
     if 'floor' in row and row['floor'] != st['f']:
         return '行里写 %s 层，实际站在 %s 层' % (row['floor'], st['f'])
+    if not fixed:
+        if st['squad'] != squad or (st['prog'] > f + 1) != (squad == 'grad'):
+            return '首次到层和毕业队混了：该是 %s，写的是 %s，进度 %s 层' % (squad, st['squad'], st['prog'])
+        if not 0 < st['lv'] <= level_cap(st['prog']) or not 0 <= st['gear_lv'] <= st['lv']:
+            return '等级 %s、装备 %s 超过进度 %s 层的上限 %s' % (st['lv'], st['gear_lv'], st['prog'], level_cap(st['prog']))
     if st.get('goods') not in {'off': ('off',), 'on': ('on', 'none')}[goods]:
         return '天平货口径是 %s，这份汇总要 %s，不能混' % (st.get('goods'), goods)
     if st.get('lead', 'off') not in ('on', 'none', 'off'):  # 领袖技：单人台 off，组队台照第一位；T1025 之前的行没有这一栏
@@ -300,13 +326,14 @@ def check_row(table, row, preview=False, old=False):
         return [('suite', '字段表里没有这种行：%s' % (kind_of(table, row) or row.get('suite')))]
     schema, links = SCHEMA[(table, kind_of(table, row))]
     fields = fields_of(schema)
-    bad = [(k, '没有这个字段') for k, spec in fields.items() if k not in row and not spec[2]]
-    bad += [(k, '字段表里没有这一项') for k in row if k not in fields and not k.startswith('_')]
+    legacy_a = old and table == 'A'
+    bad = [(k, '没有这个字段') for k, spec in fields.items() if k not in row and not spec[2] and not (legacy_a and k in A_NEW)]
+    bad += [(k, '字段表里没有这一项') for k in row if k not in fields and not k.startswith('_') and not (legacy_a and k in A_OLD)]
     bad += [(k, repr(row[k])[:80]) for k, (kind, rng, _, mark) in fields.items() if k in row and not value_ok(row[k], kind, rng, mark, preview)]
     if old and 'stand' in row:
         bad.append(('stand', '新站法的行混进了旧表'))
     if not old and (not isinstance(row.get('stand'), dict) or finite(row['stand'])):
-        why = '' if row.get('err') and 'stand' not in row else stand_problem(row, 'off', table == 'D' or row.get('suite') == 'abyss6')
+        why = '' if row.get('err') and 'stand' not in row else stand_problem(row, 'off', table == 'D' or row.get('suite') == 'abyss6', squad='grad' if row.get('suite') == 'grad' else 'first', fixed=table == 'D')
         want = {'A': 36, 'ally': 31, 'aoe3': 31}.get(table if table[0] == 'A' else row.get('suite') if table == 'C' else '')   # 行里没有 floor 这一栏的，该站哪层是定死的
         if not why and want and 'floor' not in row and row['stand']['f'] != want:
             why = '该站 %s 层，实际站在 %s 层' % (want, row['stand']['f'])

@@ -19,7 +19,7 @@ FREEZE = {'kit': 'ladder_v0.3', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 
 
 def stand(f, **kw):
     """站在这一层守层者那张图、天平货照真实生效"""
-    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, **kw}
+    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, 'lv': m.SPEC.level_cap(f), 'gear_lv': 1, 'prog': f, 'squad': 'first', **kw}
 
 
 STAND = stand(22)

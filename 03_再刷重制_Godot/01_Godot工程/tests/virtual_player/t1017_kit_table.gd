@@ -40,33 +40,45 @@ func _run() -> void:
 	if args.has("--neg"):
 		bad = _neg()
 		ids = []
-	for id in ids:
+	for id in ids if not args.has("--no-ab") else []:
 		var field := [id]
 		for m in [102, 13, 120, 12]:
 			if m != id and field.size() < 4:
 				field.append(m)
 		var roles := field.map(func(x): return TB.role_of(int(x)))
-		var tries := {"A36": func(): return _lianyu_state(id), "B28": func(): return pre._build_d271_state("C", "lianyu", {"field": field, "roles": roles, "helper": 6 if id != 6 else 71}, 28, D271.floor_level_cap(28), "war", 1017, {}).state}
-		for f in _arg("ladder", "5,10,16,20,28,36").split(","):
-			tries["L" + f] = func(): return LB.build(int(f), "lianyu", "lianyu", field, 6 if id != 6 else 71, 1017).state
-		for k in tries:
-			var s: XState = tries[k].call()
-			var a := s.actor(id)
-			print("KIT|%d|%s|%s" % [id, k, "OK" if NEED.last_errors.is_empty() else " ".join(NEED.last_errors)])
-			bad += 0 if NEED.last_errors.is_empty() else 1
-			fh.store_line(JSON.stringify({"id": id, "b": k, "lv": int(a.level), "mhp": roundi(a.mhp), "atk": roundi(a.param(2)), "mat": roundi(a.param(4)), "skills": a.skill_ids, "bad": NEED.last_errors, "shared": XSkillShare.shared_ids(XPartySkills.records(s)),
-				"eq": range(a.equips.size()).filter(func(i): return a.equips[i] is Dictionary and not a.equips[i].is_empty()).map(func(i): return [int(a.equip_slots()[i]), int(a.equips[i].get("base", a.equips[i].get("id", 0))), str(a.equips[i].get("name", ""))])}))
-			fh.flush()
+		bad += _dump(fh, _lianyu_state(id), [id], "A36")
+		bad += _dump(fh, pre._build_d271_state("C", "lianyu", {"field": field, "roles": roles, "helper": 6 if id != 6 else 71}, 28, D271.floor_level_cap(28), "war", 1017, {}).state, [id], "B28")
+	for f in Array(_arg("ladder", "5,10,16,20,28,36").split(",")).filter(func(x): return x != ""):   # 五个人一队，一次核五个
+		for i in range(0, ids.size(), 5):
+			var team: Array = ids.slice(i, i + 5)
+			for m in [102, 13, 120, 12, 6]:
+				if team.size() < 5 and not team.has(m):
+					team.append(m)
+			bad += _dump(fh, LB.build(int(f), "lianyu", "lianyu", team.slice(0, 4), team[4], 1017).state, ids.slice(i, i + 5), "L" + f)
 	pre.free()
 	print("KIT_BAD %d" % bad)
 	get_tree().quit(0 if bad == 0 else 1)
+
+
+func _dump(fh: FileAccess, s: XState, who: Array, k: String) -> int:
+	var bad := 0
+	for id in who:
+		var a := s.actor(int(id))
+		var mine := NEED.last_errors.filter(func(x): var p := str(x).split(":"); return p.size() < 2 or not p[1].is_valid_int() or int(p[1]) == int(id))
+		print("KIT|%d|%s|%s" % [id, k, "OK" if mine.is_empty() else " ".join(mine)])
+		bad += 0 if mine.is_empty() else 1
+		fh.store_line(JSON.stringify({"id": id, "b": k, "lv": int(a.level), "mhp": roundi(a.mhp), "atk": roundi(a.param(2)), "mat": roundi(a.param(4)), "skills": a.skill_ids, "items": NEED.ITEMS.get(id, []).filter(func(i): return s.item_count(int(i)) > 0).map(func(i): return [i, s.item_count(int(i))]), "form": XTianqiFukong.form_of(a), "bad": mine, "shared": XSkillShare.shared_ids(XPartySkills.records(s)),
+			"eq": range(a.equips.size()).filter(func(i): return a.equips[i] is Dictionary and not a.equips[i].is_empty()).map(func(i): return [int(a.equip_slots()[i]), int(a.equips[i].get("base", a.equips[i].get("id", 0))), str(a.equips[i].get("name", ""))])}))
+	fh.flush()
+	return bad
 
 
 ## 每条：建一个配全的档，拿掉一样，自检必须报出那一样
 func _neg() -> int:
 	var cases := [
 		[99, func(s, a): a.forget_skill(8014), "skill:99:8014"], [181, func(s, _a): XTianqiFukong.set_fukong_route(s.actor(181), "base"), "route:181"],
-		[182, func(s, _a): XTianqiFukong.set_miemiezi_king(s.actor(182), false), "route:182"], [1, func(s, _a): s.gain_item(915, -99), "item:1:915"],
+		[182, func(s, _a): XTianqiFukong.set_miemiezi_king(s.actor(182), false), "route:182"], [77, func(s, _a): s.gain_item(1722, -99), "item:77:1722"],
+		[1, func(s, _a): s.gain_item(915, 99), "item_extra:1:915"], [1, func(_s, a): a.learn_skill(3632), "old_skill:1:3632"], [58, func(_s, a): a.forget_skill(6129), "skill:58:6129"], [147, func(s, _a): s.set_variable(1583, 0), "var:147:1583"],
 		[174, func(_s, a): a.equips[a.equip_slots().find(4)] = null, "robe:174"], [96, func(_s, a): a.equips[a.equip_slots().find(13)] = null, "fabao:96"],
 		[22, func(s, _a): s.set_variable(316, 0), "var:22:316"], [12, func(_s, a): a.learn_skill(318), "old_skill:12:318"],
 		[3, func(s, _a): s.party_skills = {}, "share"],

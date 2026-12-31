@@ -116,36 +116,36 @@ func _ready() -> void:
 			part = Array(a.substr(7).split("-")).map(func(x): return int(x))
 		elif a.begins_with("--seed="):
 			seed_single = int(a.substr(7))
+	use_ladder = true
+	grad = suite == "grad"
 	super()
 	if seed_single > 0:
 		seeds = [seed_single]
 
 
-func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String, f: int, lv: int, rng: RandomNumberGenerator, qstream: XRandomStream, preferred_weapon := "") -> Array:
-	var out: Array = super(s, a, tpl, diff, role, f, lv, rng, qstream, preferred_weapon)
-	if int(a.actor_id) == 147:
-		for sid in [10547, 10494, 10485, 10486, 10487, 10488, 10546, 10482, 10548]:
-			a.learn_skill(sid)
-		for v in range(1580, 1590):
-			s.set_variable(v, 1)
-	if suite == "shield" and int(a.actor_id) in [176, 177]:
-		# 13 级护盾常驻专项：把主招等级拉至 13 级
-		for sid in a.skill_ids:
-			a.mastery_levels[int(sid)] = 13
-	a.param_mark_dirty()
-	a.refresh_passive()
+## 13 级护盾常驻专项：把主招等级拉至 13 级。配装、剧情招都归 kit_need.gd，这里不补
+func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
+	var out := super(tpl, diff, tinfo, f, lv, ln, sd)
+	if suite == "shield":
+		for a in out.state.battle_members():
+			if int(a.actor_id) in [176, 177]:
+				for sid in a.skill_ids:
+					a.mastery_levels[int(sid)] = 13
+				a.param_mark_dirty()
+				a.refresh_passive()
+				a.recover_all()
 	return out
 
 
 func _build_cases() -> Array:
 	var cases := []
-	if suite == "rep":
+	if suite in ["rep", "grad"]:
 		var list: Array = actors_arg if not actors_arg.is_empty() else REP_ACTORS.duplicate()
 		list = range(list.size()).filter(func(i): return i % int(part[1]) == int(part[0])).map(func(i): return list[i])
 		for id in list:
 			var mates := MATES.map(func(m): return m if m != int(id) else 12)
 			var helper := HELPER if int(id) != HELPER else 12
-			cases.append({"case": "a%d" % int(id), "focus": int(id), "diff": "lianyu", "tpl": "C", "floors": floors, "tinfo": {"field": [int(id)] + mates, "roles": ROLES, "helper": helper}})
+			cases.append({"case": ("a%d_grad" if grad else "a%d") % int(id), "focus": int(id), "diff": "lianyu", "tpl": "C", "floors": floors, "tinfo": {"field": [int(id)] + mates, "roles": ROLES, "helper": helper}})
 	elif suite == "t945":
 		var t_list: Array = teams_arg if not teams_arg.is_empty() else [0, 1, 2]
 		for ti in t_list:
