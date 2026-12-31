@@ -1386,7 +1386,7 @@ REWORK_FIELDS = {
         'hit_type', 'hp_equalize', 'hp_free_with', 'kill_grow', 'kill_tp', 'kind', 'mode', 'mp', 'mp_back', 'mp_drain', 'mp_pct', 'name', 'nanoha',
         'need_var', 'no_recast', 'note_add', 'note_remove', 'note_sub', 'pierce', 'prep', 'repeats', 'scope', 'seg_elements_of', 'self_heal',
         'self_hp_to', 'self_mp', 'self_states', 'self_states_on_hit', 'seq', 'setup_seq', 'shield', 'tags', 'terminal', 'terminal_hits', 'tp',
-        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'var_add', 'variance', 'variants',
+        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'tp_once', 'var_add', 'variance', 'variants',
     )),
     'states': frozenset((
         'auto', 'battle_end', 'cast_grant', 'dot', 'dot_remove', 'effect_floor_hp_gain', 'effect_nums', 'effects_remove', 'end_down', 'end_on_act',
@@ -3255,7 +3255,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
               isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
               list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
         if isinstance(pov, dict):
-            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'attach_t1021', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
             bad_pov = []
             for k, v in pov.items():
                 if not isinstance(v, dict):
@@ -3269,7 +3269,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 if 'rows' in v and not (isinstance(v['rows'], list) and v['rows'] and all(
                         isinstance(r, dict) and set(r) == {'label', 'text'} and len(r['label']) == 2 and r['text'] for r in v['rows'])):
                     bad_pov.append((k, 'rows', '每行要有两字名目和正文'))
-                for lst_k in ('attach', 'cond'):
+                for lst_k in ('attach', 'attach_t1021', 'cond'):
                     for line in v.get(lst_k, []):
                         if not isinstance(line, str) or len(line) > 30:
                             bad_pov.append((k, lst_k, line))
