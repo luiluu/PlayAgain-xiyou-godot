@@ -560,7 +560,12 @@
    "note_add": "\n<Element Amplify 8: +20%>"
   },
   "833": {
-   "note_add": "\n<Element Amplify 8: +25%>"
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:神圣祷告\\(神圣伤害\\+25%\\) *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
   },
   "843": {
    "note_sub": [
@@ -1152,7 +1157,12 @@
    ]
   },
   "4381": {
-   "note_add": "\n<Element Amplify 1: +45%>"
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:畸变\\(物理伤害\\+45%\\) *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
   },
   "7997": {
    "note_sub": [

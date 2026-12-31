@@ -7143,6 +7143,7 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
                         bad.append('%s tier＝%d 与 req_level＝%d 不对齐（应在 %d～%d）' % (gkey, t, lv, lo_lv, hi_lv))
                 # P3-1 备忘：此处先套 abyss_rec 再算 eff_lo，W1833（tier 4）物理 +12% 靠 abyss_gear.json 的 Element Amplify 1: +12% 满足有效下限；后续勿借 abyss_gear 绕过高档武器下限
                 orig_ea = {str(int(x)): v for x, v in ((rec.get('yep') or {}).get('elementAmplify') or {}).items()}  # T952：4553、4555 原备注写成 01～09
+                orig_ea.update({ek: n / 100 for ek, n in v.get('orig', {}).items()})  # T1032：原版只写了字、没给标签的，字上的百分数当原值
                 for ek, val in amp.items():
                     if str(ek).isdigit() and str(ek) != str(int(ek)):
                         bad.append('%s.amp[%s] 元素号带前导 0，结算查不到' % (gkey, ek))
@@ -7257,6 +7258,9 @@ def card_elem_view(sec: str, k: str, raw: dict, table: dict, rework: dict, abyss
     for e, v in re.findall(r'(?i)<Element Amplify (\d+): ([+-]\d+)[%％]>', note):
         amp[int(e)] = amp.get(int(e), 0) + int(v)
     row = (table.get(sec) or {}).get(k)
+    if isinstance(row, dict) and 'tune' in row:  # T1032：卡面那句由同名 tune 层放回来
+        for pat, to in rework['tune'][row['tune']]['gear']['%s:%s' % (sec[:-1], k)]['note_sub']:
+            note = re.sub(pat, lambda m, t=to: t.replace('$1', m.group(1)), note)
     if isinstance(row, dict):
         use = row.get('final', row) if sec == 'armors' else row
         for pair in use.get('subs') or []:
