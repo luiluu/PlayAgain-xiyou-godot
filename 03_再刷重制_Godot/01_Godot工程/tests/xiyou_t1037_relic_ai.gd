@@ -1,0 +1,254 @@
+extends "res://tests/xiyou_t1028_relic_fx.gd"
+## T1037 自动战斗跟上专属法宝（XTianqiRelicFx.ai_*、XSmartAI、XTianqiAutoPlan）。台子沿用 T1028。
+## 伤害：同一招估多少、真打多少（平均 REPS 次，连同队友法宝补的那一下）；TP、冷却：往后排几动的账和真放一遍逐招对；移时、逐浪：该放才放。
+## 只跑其中几件：-- --only=82,101；0＝开关、西游档、异常值
+
+const REPS := 24
+const LINE := 0.15
+
+
+func _run() -> void:
+	WHO = {74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 96: 4558, 101: 4560, 104: 3550, 127: 4562}
+	XMessageBox.auto = true
+	var kit := Kit.new("xiyou_t1037_relic_ai")
+	seed(20261231)
+	var only := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = Array(a.trim_prefix("--only=").split(",")).map(func(x): return int(x))
+	XTianqiSkills.reload_table()
+	for id in [101, 104, 96, 127, 109, 122, 148, 149, 82, 0]:
+		if only.is_empty() or only.has(id):
+			call("_a%d" % id)
+			Fx.AI = true
+			Dice.crit = -1.0
+			_sw(true)
+	kit.teardown()
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		print(("PASS " if r.passed else "FAIL "), r.name, " ", JSON.stringify(r.detail))
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1037_relic_ai", "passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+## 同一招估的和真打的：[补上后估／实, 补之前估／实]。prep(lg)＝每次出手前把条件摆好
+func _ratio2(lg: XBattleLogic, u, sid: int, prep: Callable) -> Array:
+	var est := [0.0, 0.0]
+	var real := 0.0
+	for i in REPS:
+		lg.turn = 10 + i * 10
+		lg.current_order.clear()
+		if lg.has_meta("relic_fx"):
+			Fx.fx(lg).clear()
+		for e in lg.enemies:
+			e.hp = e.mhp
+			e.remove_state(1067)
+		u.cooldowns.clear()
+		u.mp = u.mmp
+		u.tp = 100.0
+		prep.call(lg)
+		for k in 2:
+			Fx.AI = k == 0
+			est[k] += XSmartAI.new(lg, u).total_damage(_sk(sid), lg.alive(lg.enemies))
+		Fx.AI = true
+		var was: float = lg.enemies.reduce(func(s, e): return s + e.hp, 0.0)
+		lg.act(u, _sk(sid), lg.enemies[0])
+		real += was - lg.enemies.reduce(func(s, e): return s + e.hp, 0.0)
+	return [snappedf(est[0] / maxf(1.0, real), 0.01), snappedf(est[1] / maxf(1.0, real), 0.01), int(real / REPS)]
+
+
+## 戴着误差在线内、补之前确实估漏；没戴时开不开都一样
+func _est(name: String, wearer: int, who: int, sid: int, learn: Array, prep: Callable, more := []) -> void:
+	for troop in [2, BOSS_TROOP]:
+		var v := {}
+		for m in ["on", "bare"]:
+			var lg := _fight(wearer, m, learn, troop, more)
+			v[m] = _ratio2(lg, lg.state.actor(who), sid, prep)
+		_check("%s_%d" % [name, troop], absf(v.on[0] - 1.0) <= LINE and v.on[1] <= 0.9 and v.bare[0] == v.bare[1], v)
+
+
+func _a101() -> void:
+	_est("101_twin", 101, 101, 5576, [5576, 5577, 5579], func(_lg): pass)
+	var lg := _fight(101, "on", [5576, 5577, 5579])
+	var u = lg.state.actor(101)
+	var count := func() -> int: return Fx.ai_casts(lg, u, _sk(5576), lg.enemies[0], lg.enemies, func(_r): return 4.0).size()
+	lg.turn = 5
+	var out := [count.call()]
+	Dice.crit = 1.0
+	_act(lg, u, 5576, lg.enemies[0])
+	for t in [5, 7, 8]:
+		lg.turn = t
+		out.append(count.call())
+	_check("101_gap", out == [1, 0, 0, 1], out)
+
+
+func _a104() -> void:
+	for sid in [7485, 7508]:
+		_est("104_chain_%d" % sid, 104, 104, sid, [7485, 7508], func(lg): lg.state.set_variable(1165, 10))
+
+
+func _a127() -> void:
+	_est("127_fox", 127, 13, 1, [5724, 5725, 5735], func(lg):
+		for e in lg.enemies:
+			if not e.state_ids.has(1527):
+				e.state_ids.append(1527)
+			e.state_turns[1527] = 9)
+
+
+func _a96() -> void:
+	WHO[96] = 3834
+	_est("96_song", 96, 149, 9954, [8150, 8152], func(lg):
+		for a in lg.actors:
+			if not a.is_state_affected(1121):
+				a.add_state(1121)
+			a.state_turns[1121] = 9, [149])
+	WHO[96] = 4558
+	# 逐浪：没开泳池会开，开着不重复；补之前从不主动放
+	for troop in [2, BOSS_TROOP]:
+		var lg := _fight(96, "on", [8150, 8152], troop)
+		var u = lg.state.actor(96)
+		var out := []
+		for step in ["dry", "old", "pool"]:
+			Fx.AI = step != "old"
+			for a in lg.actors:
+				a.hp = a.mhp
+				a.mp = a.mmp
+				if step == "pool":
+					lg._state_add(a, 1121)
+			u.cooldowns.clear()
+			lg.turn += 1
+			out.append(int(XSmartAI.choose(lg, u, false, false).get("skill", {}).get("id", 0)))
+		_check("96_tide_%d" % troop, out[0] == 8152 and out[1] != 8152 and out[2] != 8152, out)
+
+
+## 账和真放一遍逐招对：每一步的 [实花 TP, 比不戴多回的 TP]
+func _book(name: String, id: int, learn: Array, seq: Array) -> void:
+	var rows := {}
+	for m in ["on", "bare"]:
+		var lg := _fight(id, m, learn)
+		var u = lg.state.actor(id)
+		rows[m] = seq.map(func(sid):
+			u.cooldowns.clear()
+			u.mp = u.mmp
+			u.tp = 0.0
+			var cost := _tp_of(lg, u, sid)
+			u.tp = float(cost)
+			lg.act(u, _sk(sid), lg.enemies[0])
+			return [cost, u.tp])
+	var lg2 := _fight(id, "on", learn)
+	var a = lg2.state.actor(id)
+	var book: Array = Fx.ai_book(lg2, a)
+	var st = book[1]
+	var bad := []
+	for i in seq.size():
+		var rec := _sk(seq[i])
+		var act := {"id": seq[i], "c": Fx.ai_full_tp(lg2, a, rec), "deal": int(rec.damage.type) in [1, 5], "atk": a.is_attack(rec), "big": Fx.ai_big(a, rec)}
+		var s: Array = Fx.ai_step(book[0], st, act)
+		st = s[0]
+		var real := [float(rows.on[i][0]), snappedf(rows.on[i][1] - rows.bare[i][1], 1.0)]
+		if absf(real[0] - s[1]) > 0.5 or absf(real[1] - s[2]) > 0.5:
+			bad.append([i, seq[i], "真", real, "账", s])
+	_check(name, bad.is_empty() and rows.on != rows.bare, bad if not bad.is_empty() else rows)
+	var bare := _fight(id, "bare", learn)
+	_check(name + "_bare", Fx.ai_book(bare, bare.state.actor(id)).is_empty())
+
+
+func _a109() -> void:
+	_book("109_chain", 109, [5762, 5763, 5764], [5762, 5762, 5764, 5762, 5762, 5763, 5762, 5762, 1, 5762])
+
+
+func _a122() -> void:
+	_book("122_free", 122, [6021, 6022, 6023, 6024, 6025, 6026, 6027], [6022, 6023, 6022, 6023, 6024, 1, 6022, 6025, 6025, 6023, 6024, 6027, 6022])
+	# 免费只免一次：账里免掉这一招，往后照付
+	var lg := _fight(122, "on", [6022, 6023, 6024, 6025])
+	var u = lg.state.actor(122)
+	for sid in [6022, 6023, 6024]:
+		_act(lg, u, sid, lg.enemies[0])
+	_check("122_full_tp", _tp_of(lg, u, 6025) == 0 and Fx.ai_full_tp(lg, u, _sk(6025)) > 0.0 and _tp_of(lg, u, 6025) == 0, Fx.ai_full_tp(lg, u, _sk(6025)))
+
+
+func _a148() -> void:
+	_book("148_fang", 148, [10551, 10540, 10528, 10539], [10551, 10540, 10540, 10551, 10551, 10528, 10551, 10551, 10551, 10551, 10539, 10540])
+
+
+func _a149() -> void:
+	var lg := _fight(149, "on", [9954, 9956, 9957, 9959, 9960, 9961])
+	var u = lg.state.actor(149)
+	var book: Array = Fx.ai_book(lg, u)
+	var st = book[1]
+	var bad := []
+	for sid in [9954, 9954, 9956, 9957, 1, 9961, 9956, 9956, 9954]:
+		u.cooldowns.clear()
+		u.cooldowns[9959] = 6.0
+		u.mp = u.mmp
+		lg.act(u, _sk(sid), lg.enemies[0])
+		var s: Array = Fx.ai_step(book[0], st, {"id": sid, "c": 0.0, "deal": true, "atk": sid == 1, "big": false})
+		st = s[0]
+		if 6 - u.cooldown_left(9959) != s[3]:
+			bad.append([sid, u.cooldown_left(9959), s])
+	_check("149_swap", bad.is_empty(), bad)
+
+
+## 移时：借各层守层者的弱抗表，下一季更克的才换，更不克的不换；换完接着放换过的那一招
+func _a82() -> void:
+	var lg := _fight(82, "on", [4938])
+	var u = lg.state.actor(82)
+	var e = lg.enemies[0]
+	for o in lg.enemies.slice(1):
+		o.hp = 0.0
+		o.add_state(1)
+	var seen := {"up": 0, "down": 0}
+	var bad := []
+	for hp in [1.0, 0.7, 0.4, 0.2]:
+		for f in range(1, 34):
+			e.spar_floor = f
+			lg.turn += 1
+			lg.current_order.clear()
+			u.cooldowns.clear()
+			u.hp = u.mhp * hp
+			u.mp = u.mmp
+			var now := int(lg.change_to(u, _sk(4938)).id)
+			var next: int = Fx.SEASONS[(Fx.SEASONS.find(now) + 1) % 4]
+			var rate := func(id: int) -> float: return float(XTianqiElements.element_rate_for(e, int(_sk(id).damage.elementId), false, lg, {"preview": true}).rate)
+			var r := [rate.call(now), rate.call(next)]
+			var pick := XSmartAI.choose(lg, u, false, false)
+			var id := int(pick.get("skill", {}).get("id", 0))
+			if r[0] == r[1] and id != 11715:
+				continue
+			if r[1] > r[0]:
+				seen.up += 1
+				lg.act(u, pick.skill, pick.target)
+				var again := int(XSmartAI.choose(lg, u, false, false).get("skill", {}).get("id", 0))
+				if id != 11715 or again != 4938 or int(lg.change_to(u, _sk(4938)).id) != next:
+					bad.append([hp, f, r, id, again])
+			elif r[1] < r[0]:
+				seen.down += 1
+				if id == 11715:
+					bad.append([hp, f, r, id])
+	_check("82_shift", bad.is_empty() and seen.up > 5 and seen.down > 5, [seen, bad.slice(0, 6)])
+	e.spar_floor = 0
+	for m in ["bare", "off"]:
+		var l2 := _fight(82, m, [4938])
+		_check("82_%s" % m, int(XSmartAI.choose(l2, l2.state.actor(82), false, false).get("skill", {}).get("id", 0)) != 11715)
+	# 估的是真放出去的那一季，问一遍不留痕迹
+	var had = Fx.fx(lg).get("season")
+	Fx.ai_free(lg, u, _sk(11715), func(_r): return 1.0)
+	_check("82_no_trace", Fx.fx(lg).get("season") == had and not (had == null and Fx.fx(lg).has("season")), had)
+
+
+func _a0() -> void:
+	# 异常值：没有敌人、不认识的招、负的和超大的账
+	var lg := _fight(101, "on", [5576])
+	var u = lg.state.actor(101)
+	_check("odd_casts", Fx.ai_casts(lg, u, _sk(5576), null, [], func(_r): return 4.0).is_empty() and Fx.ai_casts(lg, u, {}, null, lg.enemies, func(_r): return 0.0).is_empty())
+	_check("odd_least", Fx._at_least(0, 3, 1.0) == 0.0 and Fx._at_least(4, 3, 0.0) == 0.0 and is_equal_approx(Fx._at_least(4, 3, 1.0), 1.0) and is_equal_approx(Fx._at_least(4, 3, 0.75), 0.73828125), [Fx._at_least(0, 3, 1.0), Fx._at_least(4, 3, 0.75)])
+	_check("odd_step", Fx.ai_step("chain", 99, {"id": 5762, "c": 0.0, "deal": true, "atk": false, "big": false})[2] == 20 and Fx.ai_step("fang", 9, {"id": 10540, "c": 50.0, "deal": true, "atk": false, "big": false})[1] == 0.0 and Fx.ai_step("", null, {"id": 1, "c": 3.0}) == [null, 3.0, 0, 0])
+	# 开关关掉：没有账、没有追加、不问移时
+	Fx.AI = false
+	_check("switch", Fx.ai_casts(lg, u, _sk(5576), lg.enemies[0], lg.enemies, func(_r): return 4.0).is_empty() and Fx.ai_book(lg, u).is_empty() and Fx.ai_free(lg, u, _sk(11715), func(_r): return 1.0) == 0.0)
+	Fx.AI = true
+	# 看血量换招的估真放出去的那一招，不动随机；有随机条件的原样
+	var l2 := _fight(82, "bare", [4938])
+	var a = l2.state.actor(82)
+	a.hp = a.mhp * 0.2
+	_check("change_fixed", int(l2.change_to_fixed(a, _sk(4938)).id) == 4941 and int(XSmartAI.new(l2, a).valued(_sk(4938), false).id) == 4941)

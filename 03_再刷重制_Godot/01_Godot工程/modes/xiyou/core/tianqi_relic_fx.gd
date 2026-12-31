@@ -747,7 +747,7 @@ static func _ready(logic, key: String, gap: int) -> bool:
 	return not logic.has_meta("relic_fx") or int(logic.turn) - int(fx(logic).get(key, -gap)) >= gap
 
 
-## 这一招打完会带出来的追加：[{by 谁放, cast 哪招, weight 打几成（含几率）, main 单体招打谁}]。hits(rec)＝每人几段；main＝主目标
+## 这一招打完会带出来的追加：[{by 谁放, cast 哪招, weight 打几成（含几率）, main 单体招打谁, all 单体招也打全体}]。hits(rec)＝每人几段；main＝主目标
 static func ai_casts(logic, u, rec: Dictionary, main, foes: Array, hits: Callable) -> Array:
 	var out := []
 	if not ai_on(logic) or foes.is_empty():
@@ -762,7 +762,7 @@ static func ai_casts(logic, u, rec: Dictionary, main, foes: Array, hits: Callabl
 		out.append({"by": u, "cast": XDB.rec("Skills", TWIN), "weight": half * (1.0 - none), "main": main})
 	if FIRE_STEP.has(id) and float(logic.state.variable(VAR_SWORD)) >= SWORD_FULL and worn(u, 104):
 		for k in FIRE_CHAIN:
-			out.append({"by": u, "cast": XDB.rec("Skills", k), "weight": half, "main": main})
+			out.append({"by": u, "cast": XDB.rec("Skills", k), "weight": half, "main": main, "all": k == FIRE_CHAIN[1]})
 	if not _deals(rec):
 		return out
 	for m in logic.actors:  # 队友的法宝跟着这一招补一下，功劳算给引出来的人

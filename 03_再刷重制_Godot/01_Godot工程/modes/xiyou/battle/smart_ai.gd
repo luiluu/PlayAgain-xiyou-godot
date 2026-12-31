@@ -1522,7 +1522,7 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 			if chaser != null:
 				out[f] = float(out.get(f, 0.0)) + expected_damage(chaser, f, XDB.rec("Skills", XZhenhuo.CHASE)) * XZhenhuo.scale_of(chaser)
 	for x in XTianqiRelicFx.ai_casts(logic, actor, rec, main, foes, func(r): return tq_hits(actor, r)):  # T1037：专属法宝带出来的追加（自己的、队友跟着补的）
-		_accum_follow_cast(out, x.cast, x.main, foes, x.weight, false, x.by, rec)
+		_accum_follow_cast(out, x.cast, x.main, foes, x.weight, x.get("all", false), x.by, rec)
 	var xtqs = logic.get_meta("xtqs", {})
 	var follow_used := xtqs is Dictionary and int(xtqs.get("used", {}).get(actor, -1)) == int(logic.turn)
 	if not follow_used and int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
@@ -1567,6 +1567,8 @@ func _accum_follow_cast(out: Dictionary, cast: Dictionary, main: XBattler, foes:
 		return
 	by = actor if by == null else by
 	var sc := 2 if force_all else scope_of(cast)
+	if force_all and not lead.is_empty():
+		weight *= 1.0 + seq_all_ratio(by, cast) * (foes.size() - 1)  # 对每个人各跑一遍序列，里面打全体的那一段人人都再挨一次
 	if sc == 2:
 		if XTianqiSkills.splits(cast):
 			var best_t: XBattler = main if main != null and foes.has(main) else foes[0]
@@ -2126,7 +2128,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		if not plan.is_empty():
 			best = plan
 		else:
-			for s in pool:  # T1037：不占行动的招（移时）：放完以后最好的一手比现在强才先放，放完马上再选一次
+			for s in XTianqiSkills.battle_extra(actor):  # T1037：法宝给的、不占行动的招（移时）：放完以后最好的一手比现在强才先放，放完马上再选一次
 				if bool(XTianqiSkills.spec(int(s.id)).get("free_action", false)) and legal(s, false) \
 						and XTianqiRelicFx.ai_free(logic, actor, s, func(r): return float(score_candidate(valued(r, false), false, context, directed(r, false)).score) if legal(r, false) else 0.0) > best_score + 1.0:
 					return {"skill": s, "target": actor}
