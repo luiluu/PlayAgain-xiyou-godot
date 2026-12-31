@@ -26,6 +26,7 @@ from 重量字段表 import is_num
 
 TIER_LABEL = {'super': '超强者', 'strong': '强者', 'weak': '弱者'}
 EQUIV_WAN_DIV = 4000.0
+IMMUNE_FILE = Path(__file__).resolve().parent.parent / '01_Godot工程/tests/virtual_player/t984_b3b_immune.json'  # t984_immune_export.tscn 导出
 OUTLIER_HI = 1.35
 OUTLIER_LO = 0.65
 # T867 / D148 三档等效万区间（原始数 ÷ 4000），除掉了当时表里的我方伤害系数；用的时候乘清单带来的那一版系数，表改了区间跟着走
@@ -185,7 +186,14 @@ def unwrap_inputs(paths):
     return docs, job_anomalies
 
 
-def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
+def load_immune(path):
+    """批 3B 首领免疫表；没有就是空表，两边都是 0 的行一律照旧报坏值。"""
+    return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else {}
+
+
+def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immune_facts=None):
+    immune_facts = load_immune(IMMUNE_FILE) if immune_facts is None else immune_facts
+    immune_rows = []  # 首领正好免疫本人全部出招属性：戴不戴都是 0，不可比，单列不进中位
     anomalies = {
         'failed_jobs': [x for x in job_anomalies if x.get('kind') not in ('empty_job', 'duplicate_job')],
         'empty_jobs': [x for x in job_anomalies if x.get('kind') == 'empty_job'],
@@ -254,7 +262,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         for row in rows:
             rid, sd = id_fn(row), row.get('seed')
             where = {'table': name, 'id': rid, 'seed': sd if SPEC.is_num(sd) else str(sd), 'source': row['_source']}
-            problems = SPEC.check_row(name, row, allow_pre_merge_preview)
+            blocked = SPEC.immune_zero(row, immune_facts) if name == 'C' else []
+            # 真免疫的行只放过「0÷0」这一处，别的字段照旧核
+            problems = SPEC.check_row(name, {**row, 'on_dpt': 1, 'off_dpt': 1, 'ratio': 1.0} if blocked else row, allow_pre_merge_preview)
             for field, value in problems:
                 anomalies['bad_values'].append({**where, 'field': field, 'value': value})
             seed_ok = isinstance(sd, int) and not isinstance(sd, bool) and sd > 0
@@ -269,7 +279,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 got[rid][sd] = row
             if problems or dup or row.get('aborted') or row.get('err'):
                 contaminated.add((name, rid))
-            if problems or dup:
+            if blocked and not problems and not dup:
+                immune_rows.append({**where, 'actor': row['actor'], 'immune': blocked})
+            elif problems or dup:
                 n_excluded += 1
             else:
                 good.append(row)
@@ -751,6 +763,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         'realm_5777': group_a_realm5777,
         'shield_special': shield_special_summary,
         'group_c_summary': group_c_summary,
+        'immune_rows': immune_rows,
         'group_c_rows': group_c_rows,
         'borderline_need_more_seeds': {'group_a': borderline_a, 'group_b': borderline_b, 'group_c': borderline_c, 'group_d': borderline_d},
         'refill_commands': refill_commands,
@@ -888,6 +901,11 @@ def render_md(s):
         for r in s['group_c_summary']:
             lines.append(f"| {r['suite']} | `{r['case']}` | {'治疗' if r['metric'] == 'heal' else '伤害'} | {r['n_seeds']} | {fmt_val_err(r['ratio_median'], r['ratio_err_95'], '×')} | "
                          f"{dash(r['team_ratio'], '×')} | {dash(r['taken_ratio'], '×')} | {dash(r['triggers_median'])} | `{r['ratio_seeds']}` | {'有缺陷' if r['contaminated'] else '正常'} | {'能' if r['net_gain'] else '不能，见下'} |")
+        for cid in sorted({x['id'] for x in s['immune_rows']}):
+            xs = [x for x in s['immune_rows'] if x['id'] == cid]
+            left = next((r['n_seeds'] for r in s['group_c_summary'] if 'b3b:' + r['case'] == cid), 0)
+            seeds = '、'.join('%d（免疫属性 %s）' % (x['seed'], '、'.join(map(str, x['immune']))) for x in sorted(xs, key=lambda x: x['seed']))
+            lines += ['', f"- **属性全免疫，不可比**：{xs[0]['actor']} 号 `{cid}`，种子 {seeds}。首领免疫他这几场放出来的每一招伤害，戴不戴都是 0。这一格只剩 {left} 个有效种子，中位只用这 {left} 个。"]
         for r in s['group_c_summary']:
             if r['reading']:
                 more = f"；攒着戴 ÷ 照常不戴 {fmt_val_err(r['vs_std_median'], r['vs_std_err_95'], '×')}" if 'vs_std_median' in r else ''
@@ -937,6 +955,7 @@ def main(argv=None):
     ap.add_argument('files', nargs='+', help='组 A/B/C/D 的 JSON 或云端 merged.json')
     ap.add_argument('--plan', default='', help='重量台子.py plan --out-json 导出的核对清单（不给就按内置全量清单核）')
     ap.add_argument('--allow-pre-merge-preview', action='store_true', help='只用来走通：放过「带放行参数」和前置字段缺失')
+    ap.add_argument('--immune', default=str(IMMUNE_FILE), help='批 3B 首领免疫表（t984_immune_export.tscn 导出）')
     ap.add_argument('--out-md', default='')
     ap.add_argument('--out-json', default='')
     a = ap.parse_args(argv)
@@ -948,7 +967,7 @@ def main(argv=None):
         manifest = 重量台子.build_manifest()
 
     docs, job_anomalies = unwrap_inputs(a.files)
-    summary = aggregate(docs, job_anomalies, manifest, a.allow_pre_merge_preview)
+    summary = aggregate(docs, job_anomalies, manifest, a.allow_pre_merge_preview, load_immune(a.immune))
     md = render_md(summary)
 
     if a.out_md:

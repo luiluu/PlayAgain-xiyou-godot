@@ -225,6 +225,21 @@ def value_ok(v, kind, rng, mark, preview=False):
     return not rng or v in rng[1:].split('|')
 
 
+def immune_zero(row, facts):
+    """批 3B 戴和不戴都是 0，而且这个种子的首领确实免疫本人这场放出来的每一招伤害：返回免疫的属性；别的一律返回空，照旧报坏值。
+    facts＝t984_b3b_immune.json（t984_immune_export.gd 从游戏代码重新算的，不是从这一行推的）；表里查不到的招、没有属性的招都不放行。"""
+    try:
+        if row['suite'] != 'b3b' or row['metric'] != 'dpt' or row['err'] or row['floor'] != facts['floor']:
+            return []
+        if any(is_num(row[k]) is False or row[k] != 0 for k in ('on_dpt', 'off_dpt', 'ratio')):
+            return []
+        immune, by_skill = facts['immune'][str(row['seed'])], facts['elements'][str(row['actor'])]
+        hits = [by_skill[k] for k in set(row['on_casts']) | set(row['off_casts'])]
+    except (KeyError, TypeError):
+        return []
+    return list(immune) if immune and hits and all(es and set(es) <= set(immune) for es in hits) else []
+
+
 def check_row(table, row, preview=False):
     """返回 [(字段, 值或哪里不对)]，空＝没问题。"""
     if (table, kind_of(table, row)) not in SCHEMA:

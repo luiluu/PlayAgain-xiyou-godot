@@ -242,6 +242,38 @@ BAD = [
 ]
 
 
+def test_immune_zero():
+    """两边都是 0：首领真免疫才单列、不进中位；没免疫、招式查不到、只有一边是 0、别的字段坏了，都照旧报。"""
+    zero = put(on_dpt=0, off_dpt=0, ratio=0.0, on_casts={'7001': 4}, off_casts={'7001': 4, '7002': 8})
+    facts = {'floor': 28, 'immune': {'1': [8], '2': [5]}, 'elements': {'54': {'7001': [8], '7002': [8], '1': []}}}
+
+    def go(facts, fn=lambda row: row, sd=1):
+        docs = bundle()
+        each(docs, 'C', 'rows', case('b3b_54_std'), lambda row: fn(zero(row)), (sd,))
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'i.json').write_text(json.dumps(facts))
+            return run(docs, extra=('--immune', str(Path(tmp) / 'i.json')))
+    rc, res, md = go(facts)
+    got = next(r for r in res['group_c_summary'] if r['case'] == 'b3b_54_std')
+    assert rc == 0 and [(x['actor'], x['seed'], x['immune']) for x in res['immune_rows']] == [(54, 1, [8])], res['anomalies']['bad_values']
+    assert got['n_seeds'] == 1 and got['ratio_seeds'] == [1.3] and '属性全免疫，不可比' in md and '只剩 1 个有效种子' in md
+    bad = [
+        ('两边都是 0 但没免疫', facts, lambda row: row, 2),
+        ('一边 0 一边不是 0', facts, put(on_dpt=300), 1),
+        ('另一边 0', facts, put(off_dpt=300), 1),
+        ('免疫表没有', {}, lambda row: row, 1),
+        ('放过的招查不到属性', facts, put(on_casts={'7003': 4}), 1),
+        ('放过没有属性的招', facts, put(on_casts={'1': 4}), 1),
+        ('一招都没放', facts, put(on_casts={}, off_casts={}), 1),
+        ('楼层对不上', {**facts, 'floor': 31}, lambda row: row, 1),
+        ('真免疫但别的字段坏了', facts, put(team_ratio=-1.5), 1),
+    ]
+    for name, f, fn, sd in bad:
+        rc, res, _ = go(f, fn, sd)
+        assert rc == 1 and not res['immune_rows'] and 'b3b_54_std' in json.dumps(res['anomalies']['bad_values']), name + '：放行了'
+    print('PASS 属性全免疫单列，%d 种像免疫的坏行照报' % len(bad))
+
+
 def test_bad_data():
     for name, key, word, fn in BAD:
         docs = bundle()
@@ -596,6 +628,7 @@ def test_split():
 if __name__ == '__main__':
     test_clean()
     test_bad_data()
+    test_immune_zero()
     test_jobs()
     test_table_scale()
     test_low_and_support()
