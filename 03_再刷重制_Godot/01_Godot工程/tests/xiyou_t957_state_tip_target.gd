@@ -80,6 +80,9 @@ func _open_detail_hit(det: XSkinGearDetail, sid: int) -> Dictionary:
 
 func _run() -> void:
 	var kit := Kit.new("t957_state_tip_target")
+	# T1023 起极光剑一的天之帝王挂自己；本场考的是「挂给敌人」这类提示，关掉开关取旧数据当样例
+	XTianqiBase.TUNE_T1023 = false
+	XTianqiSkills.reload_table()
 	var s := Kit.new_game()
 	s.map_id = 4
 	var lg := XBattleLogic.new()
@@ -116,6 +119,8 @@ func _run() -> void:
 	_test_xiyou_unchanged()
 
 	host.queue_free()
+	XTianqiBase.TUNE_T1023 = true
+	XTianqiSkills.reload_table()
 	kit.teardown()
 	print('TEST_RESULT={"passed":%d,"total":%d}' % [passed, total])
 	get_tree().quit.call_deferred(0 if passed == total else 1)

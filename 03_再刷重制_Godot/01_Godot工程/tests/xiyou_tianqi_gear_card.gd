@@ -650,7 +650,13 @@ func _t938_review_fixes(_s: XState) -> void:
 	_check("T938 P3-8 我方状态元素承伤相加 +30%", w1843_38.contains("自然承伤 +30%") and not w1843_38.contains("32.25%") and w4002_38.contains("自然承伤 +30%") and not w4002_38.contains("32.25%"), [w1843_38, w4002_38])
 	# P3-9：W:4002 目标附加「天之帝王」超敌方暴击上限改写「暴击率提高到上限」（对照组 A:4329 50% 不超保留）
 	var a4329_39: String = flat_txt.call("armor", 4329)
-	_check("T938 P3-9 敌方超暴击上限写提高到上限、未超保留", w4002_38.contains("目标附加「天之帝王」\u3000暴击率提高到上限，3 回合") and not w4002_38.contains("+150%") and a4329_39.contains("暴击率 +50%"), [w4002_38, a4329_39])
+	# T1023 起极光剑一的天之帝王挂自己；这条考的是「挂给敌人超上限」的写法，关掉开关取旧数据当样例
+	XTianqiBase.TUNE_T1023 = false
+	XTianqiSkills.reload_table()
+	var w4002_foe: String = flat_txt.call("weapon", 4002)
+	XTianqiBase.TUNE_T1023 = true
+	XTianqiSkills.reload_table()
+	_check("T938 P3-9 敌方超暴击上限写提高到上限、未超保留", w4002_foe.contains("目标附加「天之帝王」\u3000暴击率提高到上限，3 回合") and not w4002_foe.contains("+150%") and w4002_38.contains("自身附加「天之帝王」\u3000暴击率 +150%") and a4329_39.contains("暴击率 +50%"), [w4002_foe, w4002_38, a4329_39])
 	# P3-10：W:1238、A:4105 极度冰寒补写「吸血 ×0.6」
 	var w1238_310: String = flat_txt.call("weapon", 1238)
 	var a4105_310: String = flat_txt.call("armor", 4105)
