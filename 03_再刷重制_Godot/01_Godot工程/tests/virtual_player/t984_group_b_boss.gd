@@ -46,7 +46,7 @@ class BossBench extends Bench:
 	var back := 0.0
 	var focus_actor: XActor = null
 	var rune_kind := ""      # 符文之语配对：这条加的是哪类招
-	var rune_casts := 0      # 本人放了几次这类招；0＝这条的数段在这位身上没用上，比值不能当它的强弱
+	var rune_casts := 0      # 本人放了几次这类招（追加、再动都算；守类记敌人出手几次）；0＝这条的数段在这位身上没用上，比值不能当它的强弱
 	var rune_fired := {}     # 招牌真触发的次数（XTianqiRunewordSigs.stats）
 	var phoenix := false     # 奈叶 2×2：开战就挂凤霞姿态（智能选招不会主动放 5689，不挂的话 10%／5% 两格逐位相同）
 	var phoenix_turns := 0   # 回合开始时姿态还在身上的回合数，要等于总回合数
@@ -107,11 +107,23 @@ class BossBench extends Bench:
 			rune_fired = XTianqiRunewordSigs.stats(self)
 		super(outcome)
 
+	## 普攻类符文之语：智能选招几乎不放普攻，配对的两场本人都只放普攻，量的是「当普攻手用」时值多少
+	func decide(b: XBattler) -> Array:
+		var cmd: Array = super(b)
+		if rune_kind == "basic" and b == focus_actor and cmd[0] is Dictionary:
+			return [b.attack_skill(), alive(enemies)[0]]
+		return cmd
+
+	func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
+		if rune_kind == "guard":
+			rune_casts += int(u is XEnemy)
+		elif rune_kind != "" and u == focus_actor and XTianqiRunewords.matches_skill(rune_kind, skill, u):
+			rune_casts += 1
+		return super(u, skill, chosen, forcing, stream_root)
+
 	func act(u: XBattler, skill, target) -> Array:
 		if Split.log_on and rune_kind != "" and u == focus_actor and skill is Dictionary:
 			print("SPLIT_RUNE|%s|%s|tier=%s|role=%s|scope=%s|hit=%s" % [rune_kind, skill.get("id"), XTianqiSkillCategory.tier_of(u, int(skill.get("id", 0))), XTianqiSkillCategory.role_of(u, int(skill.get("id", 0))), XTianqiSkillCategory.actual_scope(skill, u), XTianqiRunewords.matches_skill(rune_kind, skill, u)])
-		if rune_kind != "" and u == focus_actor and skill is Dictionary and XTianqiRunewords.matches_skill(rune_kind, skill, u):
-			rune_casts += 1
 		var enemy_hp0 := float(u.hp) if u is XEnemy else 0.0
 		var self_hp0 := float(u.hp) if (u is XActor and int(u.actor_id) == focus) else 0.0
 		var is_offense := skill is Dictionary and XSmartAI.for_opponent(skill) and int(skill.get("damage", {}).get("type", 0)) in [1, 5]
