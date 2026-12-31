@@ -682,7 +682,7 @@ func _test_ui_views() -> void:
 	# 旧说明卡：抬头纯净，末尾有独立随机词条段
 	var hc := XHelpCard.content(r1, "armor")
 	var hc_texts: Array = hc.map(func(row): return str(row[0]))
-	_check("ui.help_card_has_affix_header", hc_texts.any(func(t): return t.contains("随机词条（7条·四阶")), hc_texts)
+	_check("ui.help_card_has_affix_header", hc_texts.any(func(t): return t.contains("随机词条（7 条·四阶")), hc_texts)
 
 	# 装备对比：普通盔甲 → 天衣
 	var plain := XGear.create("armor", 4282, s)

@@ -163,7 +163,7 @@ func _test_cards() -> void:
 	card.size = Vector2(520, 1200)
 	card.fold = false
 	add_child(card)
-	for c in [[164, "眩晕", 30], [2358, "眩晕", 234], [10006, "眩晕", 10896], [10007, "趴下", 10826], [10008, "眩晕", 10896]]:
+	for c in [[164, "眩晕", 30], [2358, "眩晕", 234], [10006, "眩晕", 10896], [10007, "眩晕", 10826], [10008, "眩晕", 10896]]:
 		var got := await _tap(card, c[0], c[1])
 		_check("card_%d" % c[0], got.get("id") == c[2] and got.get("target") == "self" and got.get("净化") == "不可净化", got)
 	for c in [449, 3926]:

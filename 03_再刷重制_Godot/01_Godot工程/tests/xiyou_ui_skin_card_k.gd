@@ -196,10 +196,12 @@ func orb_result_card_matches(tree: XSkinMenuTreePage) -> bool:
 	var rank := int(spec.rank)
 	var tier := str(XOrbs.config().tiers[rank - 1])
 	var color := XUiSkin.quality_color(rank)
+	var has_inlay := tree.card.sections.any(func(sec): return str(sec.get("tag", "")) == "inlay" and not (sec.get("kv_rows", []) as Array).is_empty())
 	return tree.card.title == str(rec.name) and tree.card.icon == XUiSkin.icon(int(rec.iconIndex)) \
 		and tree.card.title_color == color and tree.card.subtitle == "宝珠 · " + tier \
 		and tree.card.subtitle_spans == [["宝珠 · ", XUiSkin.TEXT_2], [tier, color]] \
-		and tree.card.desc == str(rec.description) and tree.card.buttons == [{"text": "确定", "primary": true}]
+		and tree.card.desc == str(rec.description).get_slice("\n", 0).get_slice("（镶", 0) and has_inlay \
+		and tree.card.buttons == [{"text": "确定", "primary": true}]
 
 
 func orb_tree_mismatch(tree: XSkinMenuTreePage) -> String:
