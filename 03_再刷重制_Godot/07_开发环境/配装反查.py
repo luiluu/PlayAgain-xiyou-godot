@@ -18,7 +18,11 @@ G = Path(__file__).resolve().parents[1] / '01_Godot工程/modes/xiyou'
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '03_转换工具/启封调怪'))
 DB = G / 'generated/db'
 # 逐条看过、确实该这样的：(角色, 招) → 原因
-KNOWN = {}
+KNOWN = {
+    (177, 10340): '璇的星谱初值，开局就有（tusu_xuan.gd 的 CHART）',
+    (177, 10343): '同上',
+    (177, 10346): '同上',
+}
 
 
 def load(p):
@@ -46,9 +50,12 @@ def tables():
         if a:
             for r in (classes[a['classId']] or {}).get('learnings', []):
                 level[a['id']][r['skillId']] = min(r['level'], level[a['id']].get(r['skillId'], 999))
+    after = {}
     for a, rows in load(G / 'tianqi_data/skill_rework.json')['learn'].items():
         for lv, sid in rows:
-            level[int(a)][sid] = min(lv if isinstance(lv, int) else 1, level[int(a)].get(sid, 999))   # 's123'＝会了 123 就学会，只查有没有
+            level[int(a)][sid] = min(lv if isinstance(lv, int) else 1, level[int(a)].get(sid, 999))
+            if not isinstance(lv, int):
+                after[(int(a), sid)] = int(lv[1:])   # 's123'＝会了 123 才学会
     adv = load(DB / 'Plugins.json')['Star_ActorAdvanced']
     rise = collections.defaultdict(dict)   # 进阶给的：要材料，养成比例没到就是没有，只查多给
     gone = collections.defaultdict(set)   # 会被换掉、忘掉的
@@ -90,11 +97,13 @@ def tables():
                 worn.add(i)
     worn |= {int(x) for x in re.findall(r'\b\d{4,5}\b', (G / 'tianqi_data/secret_books.json').read_text(encoding='utf-8'))}   # 心法秘籍
     worn |= {int(x) for x in re.findall(r'"LeadSkiId":"(\d+)"', ''.join(map(str, load(DB / 'Plugins.json')['Star_LeadActor'].values())))}   # 领袖技
-    return level, rise, gone, ev, books | worn, code, names
+    worn |= {int(x) for n in ('Weapons', 'Armors') for r in load(DB / (n + '.json')) if r for x in re.findall(r'<ShareLearnSkill:(\d+)>', r['note'])}   # 穿上就共享的
+    ranked = {i for i, s in enumerate(load(DB / 'Skills.json')) if s and '<CodexUnlockRank:' in s['note']}   # 还要进阶次数，养成比例没到就是没有
+    return level, rise, gone, ev, books | worn, code, names, after, ranked
 
 
 def main(paths):
-    level, rise, gone, ev, books, code, title_of = tables()
+    level, rise, gone, ev, books, code, title_of, after, ranked = tables()
     names = load(DB / 'Actors.json')
     over, less, look, people = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list), set()
     data = [json.loads(ln) for path in paths for ln in Path(path).read_text(encoding='utf-8').split('\n') if ln]
@@ -111,6 +120,9 @@ def main(paths):
         has = set(r['skills'])
         for sid in has - set(r['shared']) - common:
             src = ev.get((a, sid), [])
+            if (a, sid) in after and after[(a, sid)] not in has | gone[a]:
+                over[(a, sid, '前置的 %d 没学' % after[(a, sid)])].append(f)
+                continue
             if min(level[a].get(sid, 999), rise[a].get(sid, 999)) <= lv or sid in books and (a, sid) not in ev and sid not in level[a]:
                 continue
             if any(x is not None and x < f for x, _, _ in src):
@@ -124,6 +136,8 @@ def main(paths):
             else:
                 over[(a, sid, '哪里都没有来源')].append(f)
         for sid, need in level[a].items():
+            if sid in ranked or after.get((a, sid)) not in has | {None}:
+                continue
             if need <= lv and sid not in has | gone[a]:
                 less[(a, sid, '%s 级学' % need)].append(f)
         for (who, sid), src in ev.items():
