@@ -322,10 +322,11 @@ func _switches() -> void:
 	a.change_level(80)
 	var horse := XGear.template("armor", HORSE)
 	_wear(a, horse)
-	_check("switch_mount_off", not XTianqiGear.plain_mount(horse) and a.trait_objects().any(func(o): return is_same(o, horse))
+	var is_horse := func(o): return int(o.get("base", o.get("id", 0))) == HORSE and int(o.get("etypeId", 0)) == XTianqiGear.MOUNT
+	_check("switch_mount_off", not XTianqiGear.plain_mount(horse) and a.trait_objects().any(is_horse)
 		and XTianqiGear.mount_preempt(s) == 0.0)
 	XTianqiGear.MOUNT_STATS = true
-	_check("switch_mount_on", XTianqiGear.plain_mount(horse) and not a.trait_objects().any(func(o): return is_same(o, horse)))
+	_check("switch_mount_on", XTianqiGear.plain_mount(horse) and not a.trait_objects().any(is_horse))
 	XTianqiGear.ARTIFACT_CAP = false
 	var n15 := XHeartsteel.stage_need(15)
 	var heart := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)

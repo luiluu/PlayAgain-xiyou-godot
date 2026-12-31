@@ -99,7 +99,7 @@ static func pool(actor_id: int) -> Array:
 	if not XTianqiSkillLevel.attack_apart(actor_id):
 		out.append([ATTACK, heavy])
 	for g in XTianqiSkillLevel.actor_groups(actor_id):
-		if bool(g.get("only_sub", false)) or g.has("source") or bool(g.get("forced", false)) or XSkillMastery.note_max(int(g.root)) <= 0:
+		if bool(g.get("only_sub", false)) or g.has("source") or bool(g.get("forced", false)) or XSkillMastery.note_max(int(g.root)) <= 0 or bool(XTianqiSkills.spec(int(g.root)).get("free_action", false)):
 			continue
 		out.append([int(g.root), heavy if main.has(str(g.type)) else 1])
 	_pools[actor_id] = out
