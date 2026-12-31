@@ -797,7 +797,13 @@ static var _fight := {}
 ## BattleLogic.setup 里（各线预设异化认完之后、按段异化之前）：固定层表的图上，D505／D506 另定了层的场次记下那一层
 static func fight_begin(logic, s: XState) -> void:
 	_fight = {}
-	if s == null or not XTianqi.active(s) or fixed_floor(int(s.map_id)) <= 0:
+	if s == null or not XTianqi.active(s):
+		return
+	var top := XTianqiSummit.battle_floor(logic, s)  # T1016：鸿钧、影子、决战、生存战按这一场是谁定层，不看人在哪张图
+	if top > 0:
+		_fight = {"map": int(s.map_id), "floor": top}
+		return
+	if fixed_floor(int(s.map_id)) <= 0:
 		return
 	var fi := floor_info(logic, s)
 	if str(fi.src) in ["troop", "level", "trial", "preset", "seal", "xinmo"] and int(fi.floor) > 0:

@@ -192,6 +192,9 @@ static func parse_floor(text: String) -> int:
 
 ## Z.mapFloor：MapInfos 的地图名，其次地图显示名
 static func map_floor(map_id: int) -> int:
+	var run := XTianqiSummit.floor_on(map_id)  # 34～36 层和开场生存战的借图（T1016），同 XDungeon.map_floor
+	if run >= 0:
+		return run
 	var fixed := XTianqiEnemyLine.fixed_floor(map_id)  # 启封的固定层表（D509，T928），同 XDungeon.map_floor
 	if fixed > 0:
 		return fixed
