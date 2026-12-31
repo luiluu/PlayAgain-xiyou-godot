@@ -82,6 +82,8 @@ var _hits_cache := {}
 var _view := 0  # 铺垫后的角色视图序号（原版每个视图是新对象，伤害缓存各记各的）；0＝本人
 var _views := 0
 var scored := []  # 这次选招打过分的候选 [{c, r}]，攒大招（XTianqiAutoPlan）直接取用
+var tp_costs := {}  # 这次选招问过的 TP 费用 {技能号: 数}，同上
+var pool := []    # 这次选招看过的全部技能（放不放得了都在），同上
 var _allow_items := true  # 本次选招放不放背包消耗品（_choose 记下，T703 试算下一动照用）
 
 
@@ -1977,7 +1979,8 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		if not first.is_empty():
 			return {"skill": first, "target": actor}
 	var candidates := []
-	for s in skill_list():
+	pool = skill_list()
+	for s in pool:
 		if legal(s, false) and int(s.id) != 5692:
 			candidates.append({"rec": s, "item": false, "eval": valued(s, false), "dir": directed(s, false)})
 	if not cannon_only and legal(attack, false) and not candidates.any(func(c): return int(c.rec.id) == int(attack.id)):

@@ -3,19 +3,21 @@ extends RefCounted
 ## 【cc·未经审查】T1018：启封自动战斗「攒大招」。智能选招只看眼前这一动，TP 一够小招就花掉，贵的招永远攒不出来。
 ## 选完之后再看往后几动：按 估伤／耗 TP／回 TP／冷却 排到这场打完（最多 HORIZON 动），明显更划算才换。五条悟另按苍印、赫印排，米拉攒变身。
 ## 只换「打敌人的伤害招」：原来选的是治疗、护盾、增益、道具、防御时不动；队里有人残血、这一下能打死人、敌人快倒时不动；坦克、辅助不动。
-## 估伤和目标直接用 _choose 打过分的那些（ai.scored），只有缺 TP、在冷却的招另算；不改角色身上的数，不作废只读窗口。
+## 估伤和目标直接用 _choose 打过分的那些（ai.scored）；缺 TP、在冷却的招一动最多新估 FRESH 个，其余按上次估的数折算；不改角色身上的数，不作废只读窗口。
 ## 只在启封（XSmartAI.tq_on）；手动操作不经过这里。回退：ON = false
 
 static var ON := true
 static var swapped := 0     # 换过几次招（只给测试和量数台子看）
-const HORIZON := 8        # 最多往后看几动
+const HORIZON := 6        # 最多往后看几动
 const KEEP := 0.9         # 每往后一动打的折：TP 会被首领抽走、下一动可能被封，越远越不作数
 const WAIT := 3           # 只等这么多动以内攒得到、冷却好的招
 const MARGIN := 0.1       # 多出来的总伤至少占原来这一动的比例才换
 const WOUNDED := 0.5      # 队友血量（含护盾）低于这个比例就不攒
 const SHORT := 3          # 估计剩不到这么多动就不铺垫
 const MAX_OPTS := 8       # 一起往后排的招最多几个
-const MAX_BLOCKED := 5    # 其中现在放不了、要另外估伤的最多几个
+const MAX_BLOCKED := 3    # 其中现在放不了的最多几个
+const FRESH := 1          # 一动最多给几个现在放不了的招从头估伤（一次要几毫秒），别的用这场里打过分、估过的数折算
+const STALE := 6          # 折算的数过这么多回合就轮着重估
 const RECENT := 3         # 看最近几回合的实际得失
 
 
@@ -80,7 +82,7 @@ static func watch(ai: XSmartAI) -> void:
 ## 选定之后：记下这一动该有的 TP 进出
 static func chosen(ai: XSmartAI, skill) -> void:
 	if ON and XSmartAI.tq_on() and ai.logic.auto_seen.has(ai.actor) and skill is Dictionary and not skill.is_empty() and not XSmartAI.is_item(skill):
-		ai.logic.auto_seen[ai.actor].net += _gain(ai, skill) - float(ai.logic.skill_cost(ai.actor, skill).tp)
+		ai.logic.auto_seen[ai.actor].net += _gain(ai, skill) - _tp(ai, skill)
 
 
 static func _recent(ai: XSmartAI, key: String) -> float:
@@ -104,6 +106,12 @@ static func _hurts(ai: XSmartAI, rec: Dictionary) -> bool:
 
 static func _est(ai: XSmartAI, rec: Dictionary, foes: Array) -> float:
 	return ai.total_damage(ai.valued(rec, false), foes, ai.directed(rec, false))
+
+
+static func _tp(ai: XSmartAI, rec: Dictionary) -> float:
+	if not ai.tp_costs.has(int(rec.id)):
+		ai.tp_costs[int(rec.id)] = float(ai.logic.skill_cost(ai.actor, rec).tp)
+	return ai.tp_costs[int(rec.id)]
 
 
 ## 放一次这招回多少 TP（每段各回一次，加上放完固定回的；tp_once 的整招只回一次）
@@ -161,34 +169,67 @@ static func _wait(cost: float, tp: float, net: float) -> int:
 # ---- 通用：往后排几动 ----
 
 static func _row(ai: XSmartAI, rec: Dictionary, d: float) -> Dictionary:
-	return {"rec": rec, "id": int(rec.id), "d": d, "c": float(ai.logic.skill_cost(ai.actor, rec).tp), "g": _gain(ai, rec), "cd": ai.actor.cooldown_left(int(rec.id)), "turns": _turns(ai.actor, rec)}
+	return {"rec": rec, "id": int(rec.id), "d": d, "c": _tp(ai, rec), "g": _gain(ai, rec), "cd": ai.actor.cooldown_left(int(rec.id)), "turns": _turns(ai.actor, rec)}
+
+
+## 现在放不了的招估多少伤：[招, 伤害]。这场里放得了的时候打过分、或者前几动估过的，按普攻伤害的变化折算；没估过的、最旧的一动只重估 FRESH 个
+static func _known(ai: XSmartAI, waits: Array, foes: Array, ready: Dictionary, atk: Dictionary) -> Array:
+	var seen: Dictionary = ai.logic.auto_seen.get(ai.actor, {}).get_or_add("est", {})
+	var turn := int(ai.logic.turn)
+	var side := foes.size() * 100000  # 敌人个数变了，全体招和单体招的比例就变了，分开记
+	var base := _est(ai, atk, foes) if ready.has(int(atk.id)) else 0.0
+	for o in ready.values():
+		seen[side + int(o.rec.id)] = [_est(ai, o.rec, foes), base, turn]
+	var age := func(s): return turn - int(seen[side + int(s.id)][2]) if seen.has(side + int(s.id)) else 999
+	var old := waits.filter(func(s): return age.call(s) >= STALE)
+	old.sort_custom(func(x, y): return age.call(x) > age.call(y))  # 都没估过的按原来的次序：贵的在前
+	for s in old.slice(0, FRESH):
+		seen[side + int(s.id)] = [_est(ai, s, foes), base, turn]
+	return waits.filter(func(s): return seen.has(side + int(s.id))).map(func(s):
+		var e: Array = seen[side + int(s.id)]
+		return [s, e[0] * (base / e[1] if base > 0.0 and e[1] > 0.0 else 1.0)])
 
 
 static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: int, ready: Dictionary) -> Dictionary:
 	var a := ai.actor
 	var tp0 := float(a.tp)
 	var leak := _recent(ai, "leak")
-	var waits := []
-	for s in ai.skill_list() + [XTianqiReid.command_attack(ai.logic, a)]:
-		if ready.has(int(s.id)) or not _hurts(ai, s) or int(s.get("occasion", 0)) > 1 or a.cooldown_left(int(s.id)) > mini(WAIT, n - 1):
-			continue
-		if a.cooldown_left(int(s.id)) > 0 or float(ai.logic.skill_cost(a, s).tp) > tp0:
-			waits.append(s)
-	var all := ready.values().map(func(o): return _row(ai, o.rec, now if int(o.rec.id) == int(skill.id) else _est(ai, o.rec, foes)))
-	if waits.is_empty() and all.any(func(o): return o.c > 0.0):  # 没有要等的招、又有耗 TP 的招：照原来的选。伤害招都不耗 TP 的人（金狐）没有攒的事，直接比估伤
-		return {}
+	var atk := XTianqiReid.command_attack(ai.logic, a)
+	var far := mini(WAIT, n - 1)
 	var free := {}  # 净回 TP 最多的
-	for o in all:
-		if free.is_empty() or o.g - o.c > free.g - free.c:
-			free = o
-	var net: float = free.g - free.c - leak
-	waits = waits.filter(func(s): return _wait(float(ai.logic.skill_cost(a, s).tp), tp0, net) <= mini(WAIT, n - 1) and XBattleLogic.skill_hp_cost(a, s) <= XBattleLogic.skill_hp_cost(a, skill) and XTianqiSkills.prep_phase(ai.logic, a, s) == "" and _legal_if_full(ai, s))
-	if waits.is_empty() and all.any(func(o): return o.c > 0.0):
+	var paid := false
+	for o in ready.values():
+		var c := _tp(ai, o.rec)
+		paid = paid or c > 0.0
+		var v := _gain(ai, o.rec) - c
+		if free.is_empty() or v > free.v:
+			free = {"id": int(o.rec.id), "v": v}
+	var net: float = free.v - leak
+	var blood := XBattleLogic.skill_hp_cost(a, skill)
+	var waits := []  # [招, 耗 TP]
+	for s in ai.pool + [atk]:
+		if ready.has(int(s.id)) or not int(s.get("damage", {}).get("type", 0)) in [1, 5] or int(s.get("occasion", 0)) > 1:
+			continue
+		var cd := a.cooldown_left(int(s.id))
+		var c := _tp(ai, s)
+		if cd > far or (cd <= 0 and c <= tp0) or _wait(c, tp0, net) > far:
+			continue
+		waits.append([s, c])
+	waits.sort_custom(func(x, y): return x[1] > y[1])  # 贵的在前；问「TP 够了能不能放」要走一整串条件，问够 MAX_BLOCKED 个就停
+	var asked := waits
+	waits = []
+	for w in asked:
+		if waits.size() < MAX_BLOCKED and _hurts(ai, w[0]) and XBattleLogic.skill_hp_cost(a, w[0]) <= blood and XTianqiSkills.prep_phase(ai.logic, a, w[0]) == "" and _legal_if_full(ai, w[0]):
+			waits.append(w)
+	if waits.is_empty() and paid:  # 没有要等的招、又有耗 TP 的招：照原来的选。伤害招都不耗 TP 的人（金狐）没有攒的事，直接比估伤
 		return {}
-	waits.sort_custom(func(x, y): return float(ai.logic.skill_cost(a, x).tp) > float(ai.logic.skill_cost(a, y).tp))
-	all.append_array(waits.slice(0, MAX_BLOCKED).map(func(s): return _row(ai, s, _est(ai, s, foes))))
+	var known := _known(ai, waits.map(func(w): return w[0]), foes, ready, atk)
+	if known.is_empty() and paid:
+		return {}
+	var all := ready.values().map(func(o): return _row(ai, o.rec, now if int(o.rec.id) == int(skill.id) else _est(ai, o.rec, foes)))
+	all.append_array(known.map(func(w): return _row(ai, w[0], w[1])))
 	all.sort_custom(func(x, y): return x.d > y.d)
-	var opts := all.filter(func(o): return o.id == int(skill.id) or is_same(o, free))
+	var opts := all.filter(func(o): return o.id == int(skill.id) or o.id == free.id)
 	for o in all:
 		if opts.size() >= MAX_OPTS:
 			break
@@ -227,7 +268,9 @@ static func _after(opts: Array, cds: Array, i: int) -> Array:
 static func _walk(env: Dictionary, cds: Array, tp: float, n: int) -> float:
 	if n <= 0:
 		return 0.0
-	var key := "%d|%d|%s" % [n, int(tp), str(cds)]
+	var key := int(tp) * 16 + n
+	for x in cds:
+		key = key * 16 + mini(x, n)  # 冷却比剩的动数还长都一样
 	if env.memo.has(key):
 		return env.memo[key]
 	var best := 0.0
@@ -253,11 +296,11 @@ static func _save_for(ai: XSmartAI, skill: Dictionary, foes: Array, big: int, re
 	var free := {}
 	var top := [-INF, 0.0]
 	for o in ready.values():
-		var v := [_gain(ai, o.rec) - float(ai.logic.skill_cost(a, o.rec).tp), _est(ai, o.rec, foes)]
+		var v := [_gain(ai, o.rec) - _tp(ai, o.rec), _est(ai, o.rec, foes)]
 		if v > top:
 			top = v
 			free = o
-	if free.is_empty() or int(free.rec.id) == int(skill.id) or _wait(float(ai.logic.skill_cost(a, rec).tp), float(a.tp), top[0] - _recent(ai, "leak")) > WAIT or not _legal_if_full(ai, rec):
+	if free.is_empty() or int(free.rec.id) == int(skill.id) or _wait(_tp(ai, rec), float(a.tp), top[0] - _recent(ai, "leak")) > WAIT or not _legal_if_full(ai, rec):
 		return {}
 	return _use(free)
 
