@@ -448,5 +448,6 @@
   "XTianqiGearCard.real_delta": "0",
   "XTianqiAffixText.grade_fill": "0.0",
   "XTianqiRunewords.top_floor": "1",
-  "XTianqiRunewords.unlock_floor": "6"
+  "XTianqiRunewords.unlock_floor": "6",
+  "XTianqiWeakB3A.keeps": "false"
 }
