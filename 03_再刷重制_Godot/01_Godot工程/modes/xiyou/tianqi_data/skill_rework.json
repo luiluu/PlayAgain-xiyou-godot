@@ -468,7 +468,7 @@
   "3230": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},
   "3231": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+", "passiveAPLUS"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},
   "3232": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},
-  "3233": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},
+  "3233": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+"], "desc": ["效果：物品掉落率 +5%", "效果：精魂掉落率 +10%"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},
   "3234": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},
   "3235": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},
   "3236": {"name": "Boss血脉", "kind": "血脉", "note_remove": ["SkillPass\\d+"], "_note": "斯盖的血脉加成改在 actors/12 按种数算"},

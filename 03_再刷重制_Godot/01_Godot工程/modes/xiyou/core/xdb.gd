@@ -430,6 +430,9 @@ static func img_path(folder: String, name: String) -> String:
 		var fk_char := XTianqiFukong.walk_path(name)  # T914 芙空／咩咩子行走图（仅启封角色记录用这两个名字）
 		if fk_char != "":
 			return fk_char
+		var knight_char := XTianqiHorsemenArt.walk_path(name)  # T1015 四骑士行走图（仅启封 content/tianqi）
+		if knight_char != "":
+			return knight_char
 	if folder == "faces":
 		var fk_face := XTianqiFukong.face_path(name)  # T934 芙空／咩咩子专属头像（仅启封用这两个名字）
 		if fk_face != "":

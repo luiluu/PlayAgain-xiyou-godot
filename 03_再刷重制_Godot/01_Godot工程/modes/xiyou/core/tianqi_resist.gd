@@ -262,11 +262,16 @@ static func setup(logic, s: XState) -> void:
 		level_foe(logic, e)
 
 
+## 四骑士三种场次各按几层（resist_base.json 的 horsemen）
+static func horseman_floor(mode: String) -> int:
+	return int(data().get("horsemen", {}).get(mode, FLOOR_MAX))
+
+
 ## 这场算第几层。和调怪（T879）同一份口径：XTianqiEnemyLine.floor_info（七印、守层者、心魔、敌群、角色挑战、神兵试炼、剧情战、地图）。
 ## 它不管的三种先认：四骑士三种场次、小猫试炼的龙按 36 层，马老师切磋按切磋对手的层，五条悟试炼按他的等级
 static func battle_floor(logic, s: XState) -> int:
 	if XTianqiHorsemen.active(logic):
-		return int(data().get("horsemen", {}).get(XTianqiHorsemen.mode_of(logic), FLOOR_MAX))
+		return horseman_floor(XTianqiHorsemen.mode_of(logic))
 	for e in logic.enemies:
 		if str(e.horseman.get("rec", {}).get("_ref", "")) == "dragon":
 			return FLOOR_MAX

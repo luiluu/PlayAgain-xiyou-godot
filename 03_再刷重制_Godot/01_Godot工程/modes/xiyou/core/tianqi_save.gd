@@ -362,6 +362,7 @@ static func reset_runtime_caches() -> void:
 	XTianqiBrand.pending_event = {}
 	XTianqi._pending = []
 	XTianqiEnemyLine.fight_end()
+	XTianqiEnemyLine._last_fight = {}
 	XTianqiGojoTrial._pending = 0
 	XTianqiHorsemen._pending = ""
 	XTianqiHorsemen._pending_mode = "body"
@@ -371,7 +372,7 @@ static func reset_runtime_caches() -> void:
 	XTianqiDeathAlien._pending = ""
 	XTianqiQiyinRule._pending = {}
 	XTianqiQiyinDragonRun._pending = {}
-	XTianqiSummit._pending = ""
+	XTianqiSummit.reset()
 	XTianqiUnlock.fight = {}
 	XTianqiZhengdaoWipe._pending = {}
 	XTianqiWeakClear._tracking = false
@@ -391,6 +392,8 @@ static func snapshot_battle_context() -> Dictionary:
 		"ai_user": XTianqiEnemyAI._decided_user,
 		"ai_skill": XTianqiEnemyAI._decided_skill_id,
 		"enemy_line": XTianqiEnemyLine._fight.duplicate(true),
+		"enemy_line_last": XTianqiEnemyLine._last_fight.duplicate(true),
+		"summit": [XTianqiSummit._at, XTianqiSummit._pending, XTianqiSummit._rechallenge, XTianqiSummit._last],
 		"unlock_fight": XTianqiUnlock.fight.duplicate(true),
 		"weak_tracking": XTianqiWeakClear._tracking,
 		"weak_seen": XTianqiWeakClear._seen.duplicate(),
@@ -415,6 +418,12 @@ static func restore_battle_context(ctx: Dictionary) -> void:
 	XTianqiEnemyAI._decided_user = ctx.get("ai_user")
 	XTianqiEnemyAI._decided_skill_id = int(ctx.get("ai_skill", -1))
 	XTianqiEnemyLine._fight = ctx.get("enemy_line", {})
+	XTianqiEnemyLine._last_fight = ctx.get("enemy_line_last", {})
+	var sm: Array = ctx.get("summit", [0, "", 0, ""])
+	XTianqiSummit.enter(int(sm[0]))
+	XTianqiSummit._pending = str(sm[1])
+	XTianqiSummit._rechallenge = int(sm[2])
+	XTianqiSummit._last = str(sm[3])
 	XTianqiUnlock.fight = ctx.get("unlock_fight", {})
 	XTianqiWeakClear._tracking = bool(ctx.get("weak_tracking", false))
 	XTianqiWeakClear._seen = ctx.get("weak_seen", {})

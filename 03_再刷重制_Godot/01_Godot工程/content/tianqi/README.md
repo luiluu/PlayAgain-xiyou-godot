@@ -21,3 +21,7 @@
 
 `abyss_icons/NN.png`，32×32 透明，原样拷自设计仓 `重制设定/美术定妆图/深渊武器图标_T940/32px/`（Kyo 12-26 定可用），接在 `XTianqiAbyssWeapons`（图标号 380001～380006，`tianqi_data/abyss_weapons.json` 的 `icon`）。
 01 袭击者、02 圣咏木槌、03 铁卫长戟、04 不归、05 沉锚、06 蛰雷长矛。发行预设照 `content/tianqi/*` 排除。
+
+## horsemen_walk（T1015 四骑士地图行走图）
+
+四张 `$Tianqi_Horsemen_{Death,War,Famine,Plague}_Walk.png`（勇者、莉co、做题家、混子），144×192、3 列×4 行、每格 48，行序下左右上，中列停步。源：私密设计仓 `重制设定/角色美术重制/四骑士/行走图/换皮成图/`（成图提交 04e3857c，逐字节一致）；导出用 `03_转换工具/天启四骑士美术导出.py`。取图入口 `XTianqiHorsemenArt.walk_name(线)`；只在第 36 层决战路上摆本线那一位（Kyo 12-31）。
