@@ -94,6 +94,64 @@ func _total(s: XState, n: int, high: bool, no_armor: bool) -> float:
 	return sum
 
 
+## 协调定的 4 件数据：卡面数值和实战读数，开关各自回退
+func _data(s: XState) -> void:
+	var has := func(i: int, name: String, num: String) -> bool:
+		return XTianqiGearCard.build(XGear.template("armor", i)).nums.any(func(n): return str(n.name) == name and (num == "" or str(n.num) == num))
+	var shown := func(i: int) -> Array: return XTianqiGearCard.build(XGear.template("armor", i)).nums.map(func(n): return [n.num, n.name])
+	_check("data.833.card", has.call(833, "神圣伤害", "+2%"), shown.call(833))
+	_check("data.4381.card", has.call(4381, "物理伤害", "+2%"), shown.call(4381))
+	_check("data.1094.card", has.call(1094, "每段承伤", "−600"), shown.call(1094))
+	_check("data.4336.card", has.call(4336, "爆伤", ""), shown.call(4336))
+	print("CHECK data card4336=", shown.call(4336))
+	s.map_id = 48  # 17 层（45 级那一档）
+	s.party.clear()
+	s.battle_slots.clear()
+	s.add_actor(4)
+	var a: XActor = s.actor(4)
+	a.change_level(50)
+	var logic := XBattleLogic.new()
+	logic.setup(194, s, XBattleRandom.create("0000000000001032"))
+	var foe: XEnemy = logic.enemies[0]
+	var sk := XDB.rec("Skills", 4029)
+	var wear := func(i: int, on: bool) -> void:
+		XTianqiBase.TUNE_T1032 = on
+		XTianqiSkills.reload_table()
+		var it := XGear.template("armor", i)
+		var slot: int = a.equip_slots().find(int(it.etypeId))
+		for k in a.equips.size():
+			a.equips[k] = null
+		a.equips[slot] = it
+	var cache := func(i: int, on: bool) -> Array:  # [物理固定减伤, 爆伤加成]
+		wear.call(i, on)
+		a.refresh_passive()
+		var c: Dictionary = a.passive_cache()
+		return [float(c.harmRe.get(1, 0.0)), float(c.critHarmRi)]
+	var taken := func(i: int, on: bool) -> float:  # 走完整结算（含确认后扣的固定减伤）
+		wear.call(i, on)
+		a.hp = a.mhp
+		var row: Dictionary = XDamage.calculate(sk, foe, a, {"variance": false, "critical": false, "vars": logic.vars(), "battleRound": 1, "tianqi_logic": logic})
+		return float(row.get("value", 0))
+	var re := [cache.call(1094, false), cache.call(1094, true)]
+	_check("data.1094.battle", is_equal_approx(re[1][0] - re[0][0], 600.0), re)
+	var cri := [cache.call(4336, false), cache.call(4336, true)]
+	_check("data.4336.battle", cri[1][1] > cri[0][1], cri)
+	print("CHECK data hit=", [taken.call(1094, false), taken.call(1094, true)])
+	var holy := [XDamage.own_bonus(a, 8)]
+	wear.call(833, true)
+	holy.append(XDamage.own_bonus(a, 8))
+	_check("data.833.battle", is_equal_approx(holy[1] - holy[0], 0.02), holy)
+	wear.call(4381, true)
+	var phys: float = XDamage.own_bonus(a, 1) - holy[0]
+	_check("data.4381.battle", is_equal_approx(XDamage.own_bonus(a, 1), 0.02), XDamage.own_bonus(a, 1))
+	print("CHECK data 1094=", re, " 4336=", cri, " 833=", holy, " phys=", phys)
+	XTianqiBase.TUNE_T1032 = false
+	XTianqiSkills.reload_table()
+	_check("data.off", not has.call(1094, "每段承伤", "") and not has.call(4336, "爆伤", ""), [shown.call(1094), shown.call(4336)])
+	XTianqiBase.TUNE_T1032 = true
+	XTianqiSkills.reload_table()
+
+
 func _mid(x: Array) -> float:
 	var v := x.duplicate()
 	v.sort()
@@ -134,6 +192,8 @@ func _ready() -> void:
 	_check("resist.earth", res.procs > 0 and res.states == 0, [res.procs, res.states])
 	var bare := _run(s, 100, false, false, false)
 	_check("bare.none", bare.procs == 0 and bare.states == 0, [bare.procs, bare.states])
+
+	_data(s)
 
 	XTianqiGearBookFx.BONE_CRUSH = false
 	var off := _run(s, 100)

@@ -6584,6 +6584,19 @@
    "actors": {
     "172": {"conds": [{"if": "always", "mult": 1.2, "need_skill": 10239, "_note": "诅咒之王：+20%"}, {"if": "always", "mult": 1.05, "need_skill": 10247, "skills": [10229, 10230, 10231, 10232, 10233, 10236, 10237, 10238], "_note": "术式精研：+5%"}, {"if": "always", "mult": 1.05, "need_skill": 10248, "skills": [10229, 10230, 10231, 10232, 10233, 10236, 10237, 10238], "_note": "术式精研：+5%"}, {"if": "always", "mult": 1.05, "need_skill": 10249, "skills": [10229, 10230, 10231, 10232, 10233, 10236, 10237, 10238], "_note": "术式精研：+5%"}]}
    }
+  },
+ "T1032": {
+  "_note": "T1032：原版只写了说明、没给引擎能读的标签的两件（承伤固定值、爆伤）",
+  "gear": {
+   "armor:1094": {
+    "_note": "受到的所有伤害 −600：照同类圆盾 1085 的标签补",
+    "note_add": "\n<passiveHarmRe01:600>\n<passiveHarmRe02:600>\n<passiveHarmRe03:600>\n<passiveHarmRe04:600>\n<passiveHarmRe05:600>\n<passiveHarmRe06:600>\n<passiveHarmRe07:600>\n<passiveHarmRe08:600>\n<passiveHarmRe09:600>"
+   },
+   "armor:4336": {
+    "_note": "爆伤 +50% 补标签；邪光领域照 T941 保持删掉",
+    "note_add": "\n<passiveCrHarmRi:50>"
+   }
   }
+ }
  }
 }
