@@ -4827,10 +4827,14 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 		t.param_mark_dirty()  # krz 包了 addBuff／removeBuff，没包 addDebuff
 
 
+## 能力下降挂上的总几率：rate（1＝必定，启封里不看幸运）× 减益有效度 × 幸运差 × 不染境底（T514）× 曜岳异常抗性（T764）
+func debuff_chance(u: XBattler, t: XBattler, pid: int, rate := 1.0) -> float:
+	return rate * t.debuff_rate(pid) * _luk_rate(u, t, rate >= 1.0) * XTianqiBrandRealm.debuff_rate(t) * XTianqiOrbSets.debuff_rate(t)
+
+
 ## Game_Action.itemEffectAddDebuff：减益有效度 × 幸运差掷一次，中了才加减益
-## certain：没写几率的（效果 32 都是）启封里不看幸运；自己先掷过几率的（心魔特点战颤）传 false
-func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dictionary = {}, certain := true) -> bool:
-	var base_rate := t.debuff_rate(pid) * _luk_rate(u, t, certain) * XTianqiBrandRealm.debuff_rate(t) * XTianqiOrbSets.debuff_rate(t)  # 天启篇不染境底（T514）＋T764 曜岳异常抗性
+func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dictionary = {}) -> bool:
+	var base_rate := debuff_chance(u, t, pid)
 	var rate := base_rate
 	var rw_add := 0.0
 	if u is XActor and t is XEnemy and base_rate > 0.0 and not item.is_empty():
