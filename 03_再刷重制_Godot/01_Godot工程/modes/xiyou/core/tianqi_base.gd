@@ -342,7 +342,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 			changed = true
 		out = buf + out.substr(pos)
 	# D. A、B各×M(%)
-	var re_each := RegEx.create_from_string("(" + _FOLD_NPAT + "(?:、" + _FOLD_NPAT + ")+)各×(\\d+(?:\\.\\d+)?)(%?)")
+	var re_each := RegEx.create_from_string("(" + _FOLD_NPAT + "(?:、" + _FOLD_NPAT + ")+)各\\s*×(\\d+(?:\\.\\d+)?)(%?)")
 	var md_all := re_each.search_all(out)
 	if not md_all.is_empty():
 		var buf := ""
@@ -414,7 +414,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 		out = buf + out.substr(pos)
 	# G. 独立 属性×M(%)
 	if not changed:
-		var re_s := RegEx.create_from_string("(" + _FOLD_NPAT + ")×(\\d+(?:\\.\\d+)?)(%?)")
+		var re_s := RegEx.create_from_string("(" + _FOLD_NPAT + ")\\s*×(\\d+(?:\\.\\d+)?)(%?)")
 		var ms_all := re_s.search_all(out)
 		if not ms_all.is_empty():
 			var buf := ""
