@@ -2,6 +2,7 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 ## 【cc·T1018】攒大招前后对照：同一队、同一种子，只切换被量那个人的规则（队友两边都用新规则），只读量数。
 ## 先跑新规则；整场一次都没换过招就不再跑旧的（两边必然一样）。坦克、辅助不进规划，不跑。
 ##   --cost=12 只量前 12 回合本人每次出手的单次选招耗时（攒／不攒各选 7 遍取中位；要单独跑）
+##   --by-skill 逐招对账：估伤和实打差多少
 ##   --part=k-n 按人分片  --actors=1,95  --floors=12,21,28,36  --seed=3（或 --seeds=1-5）  --out=<json>
 ## 结果 rows：{a, f, s, sw 换招次数, n 出手次数, us 单次选招最久微秒, new: [个人每回合, 队伍每回合, 回合], old: 同}
 
@@ -12,6 +13,10 @@ class ABLogic extends BossBench:
 	var acts_n := 0
 	var us := 0
 	var cost := 0            # 还量几次出手的耗时（--cost=次数）
+	var by := {}             # --by-skill：{招: [次数, 实打合计, 估伤合计]}，实打＝这次选招到本人下次选招之间多出来的伤害
+	var by_last := 0
+	var by_dmg := 0.0
+	var by_on := false
 	var cost_ms := []        # 每次出手 [不攒, 攒] 毫秒（各试 7 遍取中位，只算不放）
 
 	func decide(u) -> Array:
@@ -38,10 +43,25 @@ class ABLogic extends BossBench:
 		var t0 := Time.get_ticks_usec()
 		var out: Array = super(u)
 		us = maxi(us, Time.get_ticks_usec() - t0)
+		if by_on:
+			settle()
+			var sk: Dictionary = out[0] if out.size() > 0 and out[0] is Dictionary else {}
+			by_last = int(sk.get("id", 0))
+			by_dmg = float(dmg.get(focus, 0.0))
+			var ai := XSmartAI.new(self, u)
+			ai.context = {"friends": actors, "foes": alive(enemies)}
+			var row: Array = by.get_or_add(by_last, [0, 0.0, 0.0])
+			row[0] += 1
+			row[2] += XTianqiAutoPlan._est(ai, sk, alive(enemies)) if not sk.is_empty() and not XSmartAI.is_item(sk) else 0.0
 		acts_n += 1
 		sw += XTianqiAutoPlan.swapped - was
 		XTianqiAutoPlan.ON = true
 		return out
+
+	func settle() -> void:
+		mark()
+		if by.has(by_last):
+			by[by_last][1] += float(dmg.get(focus, 0.0)) - by_dmg
 
 
 func _run() -> void:
@@ -83,10 +103,14 @@ func _run() -> void:
 					L.focus = int(c.focus)
 					L.focus_actor = s.actor(L.focus)
 					L.on = on
+					L.by_on = "--by-skill" in OS.get_cmdline_user_args()
 					L.cost = cost_n
 					var r := _fight_d271_floor(s, int(fl), ln, bs, L)
 					var turns := maxi(1, int(r.turns))
-					L.mark()
+					L.settle()
+					for id in L.by:
+						var b: Array = L.by[id]
+						print("BY|%d|f%d|s%d|%s|%d|次数%d|实打%d|估%d|实打/估=%.2f" % [row.a, row.f, row.s, "新" if on else "旧", id, b[0], b[1] / b[0], b[2] / b[0], b[1] / maxf(1.0, b[2])])
 					row["new" if on else "old"] = [roundi(float(L.dmg.get(L.focus, 0.0)) / turns), roundi(L.total() / turns), int(r.turns)]
 					if on:
 						row["sw"] = L.sw

@@ -136,6 +136,61 @@ func _test_limits() -> void:
 	# 试算不留痕：冷却、TP、标记都没变
 	_check("no_side_effect", env.actor.tp == 50.0 and env.actor.cooldowns == {7110: 1.0} and not env.logic.plan_full, [env.actor.tp, env.actor.cooldowns])
 	env.logic.end_battle(0)
+	# 中间手动打过一回合（花了 50 TP）再切回自动：不当成被敌人抽走，照样会攒
+	for manual in [true, false]:
+		env = _setup_tq(93, 1, 11, sk, false, 5e8)
+		var who: XActor = env.actor
+		who.tp = 100.0
+		XSmartAI.choose(env.logic, who, false, false)
+		env.logic.auto_seen[who].net = 0.0  # 这一回合的招没真放出去
+		env.logic.turn += 1
+		if manual:
+			env.logic.pay_skill_cost(who, XDB.rec("Skills", 7110))
+		env.logic.turn += 1
+		who.tp = 20.0
+		who.mp = who.mmp
+		who.cooldowns = {}
+		var id2 := _pick(env)
+		var leak: float = XTianqiAutoPlan._recent(XSmartAI.new(env.logic, who), "leak")
+		_check("manual_turn_%s" % manual, (id2 == 7097 and leak == 0.0) if manual else (leak > 0.0 and id2 == 7102), [id2, leak])
+		env.logic.end_battle(0)
+	# 一点 TP 都没有、魔法被抽空：照样有招可出，不会空过
+	env = _setup_tq(93, 1, 11, sk, false, 5e8)
+	env.actor.tp = 0.0
+	env.actor.mp = 0.0
+	p = _old_new(env)
+	_check("empty_acts", p[1] > 0 and p[1] == p[0], p)
+	# 差 1 点不够放，和刚好够
+	env.actor.mp = env.actor.mmp
+	env.actor.tp = 49.0
+	p = _old_new(env)
+	_check("one_short", p[1] == 7097, p)
+	env.actor.tp = 50.0
+	_check("just_enough", _pick(env) == 7110, _pick(env))
+	env.logic.end_battle(0)
+	# 混乱（一半几率打自己人）时大招先收着，改普攻；愤怒（只会打敌人）照放；清醒了马上放
+	env = _setup_tq(93, 1, 11, sk, false, 5e8)
+	env.actor.tp = 50.0
+	env.actor.add_state(124)
+	p = _old_new(env)
+	_check("confused_holds", p == [7110, env.actor.attack_skill_id()], p)
+	env.actor.remove_state(124)
+	env.actor.add_state(7)
+	p = _old_new(env)
+	_check("rage_same", p == [7110, 7110], p)
+	env.actor.remove_state(7)
+	_check("sober_big", _pick(env) == 7110, _pick(env))
+	env.logic.end_battle(0)
+	# 至尊宝：带「三昧真火」的敌人吃火焰招会多挨一次半伤的横扫千军，估伤要算上；没标记、不是火焰招的不加
+	env = _setup_tq(36, 1, 11, [1089, 1083, 3589], false, 5e8)
+	var est := func(id: int) -> float: return XSmartAI.new(env.logic, env.actor).total_damage(XDB.rec("Skills", id), env.foes)
+	var ahead := XTianqiAutoPlan._est(XSmartAI.new(env.logic, env.actor), XDB.rec("Skills", 1083), env.foes)
+	var plain := [est.call(1083), est.call(3589)]
+	XZhenhuo.mark(env.logic, env.foes[0])
+	var marked := [est.call(1083), est.call(3589)]
+	_check("chase_counted", absf(marked[0] - plain[0] - est.call(1090) * 0.5) < 1.0 and marked[0] > plain[0] * 1.5 and marked[1] == plain[1], [plain, marked, est.call(1090)])
+	_check("mark_ahead", absf(ahead - marked[0]) < 1.0, [ahead, marked[0]])  # 还没标记时，往后排按「下一次有追击」算
+	env.logic.end_battle(0)
 	# 米拉：被抽到攒不出解放时不一直普攻
 	env = _setup_tq(168, 1, 11, [], true, 5e8)
 	env.actor.tp = 20.0

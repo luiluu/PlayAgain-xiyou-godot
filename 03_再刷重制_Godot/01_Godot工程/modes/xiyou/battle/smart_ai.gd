@@ -1497,6 +1497,11 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 		var mm_add := XTianqiMiemiezi.ai_derived(logic, actor, rec, main, foes, Callable(self, "_preview_raw_hit"))
 		for o in mm_add:
 			out[o] = float(out.get(o, 0.0)) + float(mm_add[o])
+	if int(rec.get("damage", {}).get("type", 0)) in [1, 5]:  # T1018：至尊宝真火印记，火焰招打中带印记的目标必追一次横扫千军（原来没算，真火连击被估低一半）
+		for f in (foes if for_all(directed(rec, false)) else [main]):
+			var chaser = XZhenhuo.chase_owner(logic, actor, rec, f)
+			if chaser != null:
+				out[f] = float(out.get(f, 0.0)) + expected_damage(chaser, f, XDB.rec("Skills", XZhenhuo.CHASE)) * XZhenhuo.scale_of(chaser)
 	var xtqs = logic.get_meta("xtqs", {})
 	var follow_used := xtqs is Dictionary and int(xtqs.get("used", {}).get(actor, -1)) == int(logic.turn)
 	if not follow_used and int(rec.get("damage", {}).get("type", 0)) in [1, 5]:

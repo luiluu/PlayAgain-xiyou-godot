@@ -3065,6 +3065,8 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 			else:
 				u.mp -= c.mp
 			u.tp -= c.tp
+			if c.tp > 0 and auto_seen.has(u) and int(auto_seen[u].turn) != int(turn):
+				auto_seen[u].turn = -1  # T1018：这一回合是玩家手动放的，没记进攒大招的账；作废，免得下次自动时当成「被敌人抽走的 TP」
 			XTianqiBreaker.note_paid_cost(self, u, skill, _mp_before_tq, float(c.mp), float(c.tp))  # T773 C2（破城／万象残页／清净杖实付消耗记录）
 			pay_hp(u, skill)  # YEP_SkillCore paySkillCost：MP／TP 之后扣 HP 费用
 			pay_items(u, skill)  # YEP_X_SkillCostItems paySkillCost：再扣物品

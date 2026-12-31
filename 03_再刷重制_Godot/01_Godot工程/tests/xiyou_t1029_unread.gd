@@ -81,6 +81,12 @@ func _immune() -> void:
 			_check("immune_%d_%s" % [row[1], on], _left(a, row[2]).size() == (0 if on else row[2].size()) and a.state_ids.has(row[3]), _left(a, row[2] + [row[3]]))
 			lg.end_battle(0)
 	_switch(true)
+	# 不走敌人技能、直接挂上来的（持续效果、事件、机制）也挡得住
+	var d := _setup(46, [2026], "")
+	d[1].remove_state(99)
+	d[0]._state_add(d[1], 99)
+	_check("immune_direct", not d[1].state_ids.has(99), d[1].state_ids)
+	d[0].end_battle(0)
 	# 装备卡没写的免疫不生效
 	var r := _setup(1, [], "")
 	r[1].equips[1] = XGear.template("armor", 2939)
@@ -152,6 +158,17 @@ func _encore() -> void:
 		ended = _end(lg)
 		_check("encore_mute_%s" % on, _user_acts(ended, a, 5930) == 0)
 		a.remove_state(6)
+		# 防御着但没挨打：补唱按平时那一档（3%），不按防御 5%
+		m.hp = m.mhp * 0.5
+		a.guarding = true
+		ended = _end(lg)
+		_check("encore_guard_%s" % on, absf((m.hp / m.mhp - 0.5) * 100.0 - (3.0 if on else 0.0)) < 0.2, m.hp / m.mhp)
+		# 虎姐倒下了不唱
+		_fell(lg, a)
+		ended = _end(lg)
+		_check("encore_fallen_%s" % on, _user_acts(ended, a, 5930) == 0, _acts(ended))
+		a.remove_state(1)
+		a.hp = a.mhp
 		# 敌人都倒了不唱
 		for e in lg.enemies:
 			_fell(lg, e)
