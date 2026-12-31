@@ -132,7 +132,7 @@ func _door34() -> void:
 	host.answers = [0, 1]
 	await XTianqiSummit.run_door(host, s)
 	_check("floor34_back", host.battles.is_empty() and host.moves.map(func(m): return int(m[0])) == [158, 4] and int(s.variable(20)) == 34, host.moves)
-	_check("floor34_name", host.names[0] == "34层 太清天" and host.names[1] == "原名", host.names)
+	_check("floor34_name", host.names[0] == "34 层 太清天" and host.names[1] == "原名", host.names)
 	_check("floor34_said", _has(host, "太清天"))
 	# 输了：层数不变、回大厅
 	host = FakeHost.new()
@@ -171,7 +171,7 @@ func _door35() -> void:
 	host.results = [0]
 	await XTianqiSummit.run_door(host, s)
 	_check("shadow_battle", host.battles.size() == 1 and host.battles[0].knight == "war" and host.battles[0].mode == "shadow" and host.battles[0].troop == 30, host.battles)
-	_check("shadow_map", host.moves.map(func(m): return int(m[0])) == [157, 4] and host.names[0] == "35层 玉清天", [host.moves, host.names])
+	_check("shadow_map", host.moves.map(func(m): return int(m[0])) == [157, 4] and host.names[0] == "35 层 玉清天", [host.moves, host.names])
 	_check("shadow_win", int(s.variable(20)) == 36 and _has(host, "裂缝还在") and _has(host, "第 35 层"))
 	_check("shadow_level_81", s.max_level() == 81 and _has(host, "等级上限开放至：81"), [s.max_level(), host.said])
 	# 输了：不变
@@ -242,7 +242,7 @@ func _door36() -> void:
 	host.answers = [0, 0]
 	host.results = [0]
 	await XTianqiSummit.run_door(host, s)
-	_check("final_map", host.moves.map(func(m): return int(m[0])) == [158, 4] and host.names[0] == "36层 天外天", [host.moves, host.names])
+	_check("final_map", host.moves.map(func(m): return int(m[0])) == [158, 4] and host.names[0] == "36 层 天外天", [host.moves, host.names])
 	_check("final_win", XTianqiSummit.top_cleared(s) and bool(XTianqiWarLine.progress(s).cleared) and bool(s.flags.tianqi.reincarnate)
 		and int(s.variable(20)) == 36 and _has(host, "彼岸未允"))
 	# 打完：门上说空了，不再进

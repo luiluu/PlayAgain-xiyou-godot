@@ -356,9 +356,9 @@ func _swap() -> void:
 		if not XTianqiGear.deleted_armor(id) or rec.is_empty() or not (_wearable(rec) if to[0] == "armor" else _usable(s, int(to[1]))):
 			bad.append([id, to, str(rec.get("name", ""))])
 	_check("swap_table_usable", bad.is_empty(), bad)
-	# 检查本身要能报红：宝物专用精华液、没有强化数据的 269、删掉栏位的宝物都算用不上
-	var useless := [270, 271, 272, 273, 455, 269].filter(func(i): return _usable(s, i))
-	_check("usable_check_rejects", useless.is_empty() and not _wearable(XDB.rec("Armors", 978)), useless)
+	# 检查本身要能报红：宝物专用精华液、删掉栏位的宝物都算用不上；T1013 已修好 269 古代护甲片，现应判可用
+	var useless := [270, 271, 272, 273, 455].filter(func(i): return _usable(s, i))
+	_check("usable_check_rejects", useless.is_empty() and _usable(s, 269) and not _wearable(XDB.rec("Armors", 978)), [useless, _usable(s, 269)])
 	var over := uses.keys().filter(func(k): return uses[k] > 2)
 	_check("swap_at_most_twice", over.is_empty(), over)
 	await _event_gain(s, 978)

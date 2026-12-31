@@ -120,7 +120,7 @@ func _soft_bound() -> void:
 	molei.refresh_passive()  # learn_skill 不刷被动缓存（调用处刷，同原版事件学技能后 refresh）
 	_check("molei_awaken_passive", molei.skill_ids.has(6242), molei.skill_ids)
 	var view = molei.skills().filter(func(k): return int(k.id) == 6242)
-	_check("molei_passive_view", view.size() == 1 and str(view[0].name) == "嘤雄" and str(view[0].note).contains("三段"), view.map(func(k): return k.name))
+	_check("molei_passive_view", view.size() == 1 and str(view[0].name) == "嘤雄" and str(view[0].note).contains("追加 3 段"), view.map(func(k): return k.name))
 	var mpass: Dictionary = molei.passive_cache().skillPass
 	_check("molei_passive_works", [3518, 4774, 4775].all(func(id): return mpass.has(id) and float(mpass[id].rate) >= 1.0), mpass)
 	var itachi := s.actor(XTianqiGear.ITACHI)

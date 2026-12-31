@@ -100,8 +100,8 @@ func _run() -> void:
 	boss.buff_turns[3] = 5
 	var rows := XBossStatus.entries(boss)
 	var got := rows.map(func(r): return [r.kind, r.name, r.stack, r.turns])
-	check("entries_order", got == [["Debuff", "黑暗", "", "4回合"], ["Debuff", "睡眠", "", "4回合"], ["Debuff", "物防弱化", "1层", "5回合"],
-		["Debuff", "中毒", "", "本场战斗"], ["Buff", "物攻强化", "1层", "5回合"]], got)
+	check("entries_order", got == [["Debuff", "黑暗", "", "4 回合"], ["Debuff", "睡眠", "", "4 回合"], ["Debuff", "物防弱化", "1 层", "5 回合"],
+		["Debuff", "中毒", "", "本场战斗"], ["Buff", "物攻强化", "1 层", "5 回合"]], got)
 	check("buff_description", rows[2].description == "物防-" + str(absf(snappedf((boss.param_buff_rate(3) - 1.0) * 100.0, 0.1))).trim_suffix(".0") + "%"
 		or rows[2].description.begins_with("物防"), rows[2].description)
 	check("state_id1_hidden", not XBossStatus.entries(boss).any(func(r): return str(r.id) == "1"))

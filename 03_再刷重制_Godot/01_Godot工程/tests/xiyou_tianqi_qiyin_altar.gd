@@ -298,6 +298,59 @@ func _no_key_and_offering() -> void:
 	_check("offer_part_asked", h2.asked.any(func(o): return o.has("护手")))
 	var bad := await XTianqiQiyin.run_dungeon(FakeHost.new(), s, "bai", false, {"kind": "shards", "part": "head"}) if XTianqiQiyin.shards(s) < 5 else -1
 	_check("offer_needs_shards", bad == -1)
+	# 双分支回归（1231a）：同菜单同时有「献祭印屑」与「献祭本印毕业武器」时，两项分别进各自分支、消耗与获得均准确
+	var shard_re := RegEx.create_from_string("获得印屑 ×(\\d+)")
+	var parse_gained := func(said: Array) -> int:
+		var total := 0
+		for t in said:
+			var m := shard_re.search(str(t))
+			if m != null:
+				total += int(m.get_string(1))
+		return total
+	var sd := _state(32)
+	sd.flags.tianqi["difficulty"] = "zhengdao"
+	XTianqiQiyin.sync(sd)
+	var pd := XTianqiQiyin.progress(sd)
+	pd.keys = 5
+	pd.shards = 10
+	pd.drop["set_miss"]["bai"] = 99  # 保底必出常规套装件，验证首件必为所献部位且印屑真扣不退
+	var rng := XRandomStream.create("1231010000000000", "qiyin_altar_dual")
+	var w := XTianqiQiyinEquip.give(sd, XTianqiQiyinEquip.make({"kind": "weapon", "seal": "bai", "wtype": "暗器", "true_seal": false, "grades": ["putong", "putong", "putong"]}, "jianxian", rng))
+	var bag0 := (pd.bag as Array).size()
+	var hd_shards := FakeHost.new()
+	hd_shards.answers = [0, 1, 2, 1]  # 选 bai → 献祭印屑（索引 1）→ 护手 → 先收着
+	var r_sh: int = await XTianqiQiyin.choose_and_run(hd_shards, sd)
+	var sh_gained: int = parse_gained.call(hd_shards.said)
+	var sh_drop_ok := (pd.bag as Array).size() > bag0 and str((pd.bag as Array)[bag0].get("part", "")) == "hands"
+	_check("offer_dual_shards_branch",
+		r_sh == 0 and hd_shards.battles.size() == 3
+		and hd_shards.asked.any(func(o): return o.has("护手"))
+		and not hd_shards.said.any(func(t): return str(t).contains("选择献祭武器"))
+		and sd.gear.any(func(e): return is_same(e, w))
+		and XTianqiQiyin.shards(sd) == 10 - 5 + sh_gained and sh_drop_ok,
+		[r_sh, XTianqiQiyin.shards(sd), sh_gained, sh_drop_ok, pd.bag])
+	var sd2 := _state(32)
+	sd2.flags.tianqi["difficulty"] = "zhengdao"
+	XTianqiQiyin.sync(sd2)
+	var pd2 := XTianqiQiyin.progress(sd2)
+	pd2.keys = 5
+	pd2.shards = 10
+	pd2.drop["weapon_miss"]["bai"] = 99  # 保底必出毕业武器，验证所出武器与所献同类型「暗器」
+	var w2 := XTianqiQiyinEquip.give(sd2, XTianqiQiyinEquip.make({"kind": "weapon", "seal": "bai", "wtype": "暗器", "true_seal": false, "grades": ["putong", "putong", "putong"]}, "jianxian", rng))
+	var bag2 := (pd2.bag as Array).size()
+	var hd_wpn := FakeHost.new()
+	hd_wpn.answers = [0, 2, 0, 1]  # 选 bai → 献祭本印毕业武器（索引 2）→ 选第 1 把武器 → 先收着
+	var r_wpn: int = await XTianqiQiyin.choose_and_run(hd_wpn, sd2)
+	var wpn_gained: int = parse_gained.call(hd_wpn.said)
+	var wpn_drop_ok := (pd2.bag as Array).slice(bag2).any(func(it): return str(it.get("kind", "")) == "weapon" and str(it.get("wtype", "")) == "暗器")
+	_check("offer_dual_weapon_branch",
+		r_wpn == 0 and hd_wpn.battles.size() == 3
+		and not hd_wpn.asked.any(func(o): return o.has("护手"))
+		and hd_wpn.said.any(func(t): return str(t).contains("选择献祭武器"))
+		and not sd2.gear.any(func(e): return is_same(e, w2))
+		and XTianqiQiyin.shards(sd2) == 10 + wpn_gained
+		and wpn_drop_ok,
+		[r_wpn, XTianqiQiyin.shards(sd2), wpn_gained, wpn_drop_ok, pd2.bag])
 
 
 # ---- 六、揭开 ----

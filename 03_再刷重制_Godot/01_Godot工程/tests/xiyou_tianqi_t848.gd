@@ -377,7 +377,7 @@ func _review1() -> void:
 	var za: XActor = zen.actors[0]
 	_check("zen.on", za.state_ids.has(10854) and is_equal_approx(za.trg, 0.1), [za.state_ids, za.trg])
 	_check("zen.self_only", not zen.actors.slice(1).any(func(x): return x.state_ids.has(10854)))
-	_check("zen.card", str(XDB.rec("Skills", 8031).note).contains("每回合回复10 TP"), XDB.rec("Skills", 8031).note)
+	_check("zen.card", str(XDB.rec("Skills", 8031).note).contains("每回合回复 10 TP"), XDB.rec("Skills", 8031).note)
 	za.tp = 0.0
 	zen._regenerate(za, [])
 	_check("zen.tp", za.tp == 10.0, za.tp)
