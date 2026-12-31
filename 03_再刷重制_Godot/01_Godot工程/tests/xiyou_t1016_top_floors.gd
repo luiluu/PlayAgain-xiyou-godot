@@ -4,7 +4,10 @@ extends Node
 ## 二、大厅再挑战：人在 Map004，这一场仍按 34／35／36 层。
 ## 三、1～33 层抽 5 层：开着和关掉（XTianqiSummit.ENABLED）逐项一样。
 ## 四、21～33 层逐层：守层者本人（化形、终焉）结算读到的弱、抗、免等于本层牌组；同层的稀有异化怪仍只有免疫。
-## 五、大厅买的天平进 34～36 层还在；跑完、换存档不留层号；西游档照旧认图名。
+## 五、谁发哪副牌（XTianqiElements.enemy_profile 的身份表）：七印 7 位首领、深渊首领、塔外首领、守层者变身后，化形也留整副；七印精英场里不算首领的化形只有免疫。
+## 六、34～36 层中途读档、回标题、读坏档：层号不带进别的存档；战斗快照带着层号还原。
+## 七、野外印钥按实际层号；大厅再挑战全灭写对层；借来的图不给每层元素牌组。
+## 八、大厅买的天平进 34～36 层还在；跑完、换存档不留层号；西游档照旧认图名。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const LINES := ["war", "death", "famine", "plague"]
@@ -17,6 +20,7 @@ class Host extends RefCounted:
 	var probe: Callable
 	var seen := []
 	var on_map := []
+	var summary := []
 	func show_text(_f: String, _i: int, _l: Array) -> void:
 		pass
 	func show_text_with_choices(_f: String, _i: int, _l: Array, _o: Array, _c: int) -> int:
@@ -31,6 +35,7 @@ class Host extends RefCounted:
 		XHonghuang.battle_started(s, troop)
 		seen.append(probe.call(s, logic, troop))
 		logic.end_battle(2)
+		summary = XSkin2C.gameover_summary(s, troop)
 		return 2
 
 
@@ -87,6 +92,10 @@ func _run() -> void:
 		await _survival(line)
 	_low()
 	_guardians()
+	_bosses()
+	_reload()
+	_field_keys()
+	await _wiped()
 	_scale()
 	_edges()
 	kit.teardown()
@@ -218,6 +227,145 @@ func _guardians() -> void:
 		_same_deck("rare.%d" % f, rare, logic, s, [], [], deck.immune)
 		meta.units.erase(rare)
 		logic.end_battle(2)
+
+
+## 换成化形异化怪（本线异化账里记一笔），返回撤掉用的账
+func _huaxing(logic, e: XEnemy) -> Dictionary:
+	var meta: Dictionary = logic.get_meta(XTianqiWarAlien.META, {"units": {}})
+	meta.units[e] = {"tier": "huaxing"}
+	logic.set_meta(XTianqiWarAlien.META, meta)
+	return meta
+
+
+func _own_deck(tag: String, e: XEnemy, logic, s: XState, key: String) -> void:
+	var d: Dictionary = XTianqiElements.fixed_deal(s, key)
+	_check(tag + ".sizes", d.weak.size() == 2 and d.resist.size() == 2 and d.immune.size() <= 1, d)
+	_check(tag + ".source", XTianqiElements.enemy_profile(e, logic, s).source == "dungeon_boss", XTianqiElements.enemy_profile(e, logic, s))
+	_same_deck(tag, e, logic, s, d.weak, d.resist, d.immune)
+
+
+func _bosses() -> void:
+	var s := _state("war", 33)
+	XTianqiElements.ensure_deck(s, 1016)
+	# 七印：首领用自己的牌（五位借 1～19 层守层者的敌人号），化形也一样；精英没有，化形只有免疫
+	for key in XTianqiQiyin.data().seals:
+		var info := XTianqiQiyin.seal_info(key)
+		s.map_id = int(info.map)
+		for boss in [true, false]:
+			XTianqiQiyin.set_current(key)
+			XTianqiQiyinRule.prepare(key, boss)
+			var logic := XBattleLogic.new()
+			logic.setup(int(info.troops[-1 if boss else 0]), s, XBattleRandom.create(XRandomStream.hex64(1016)))
+			for e in logic.enemies:
+				var is_b := XTianqiElements.is_boss_enemy(e)  # 前两场里在原版血条表上的稀有怪（白、殉、震印各一只）也算首领
+				var tag := "qiyin.%s.%s.%d" % [key, "boss" if is_b else "elite", e.enemy_id]
+				if is_b:
+					_own_deck(tag, e, logic, s, "dungeon_boss:qiyin_%d" % e.enemy_id)
+				_huaxing(logic, e)
+				if is_b:
+					_own_deck(tag + ".huaxing", e, logic, s, "dungeon_boss:qiyin_%d" % e.enemy_id)
+				else:
+					_same_deck(tag + ".huaxing", e, logic, s, [], [], XTianqiElements.floor_deck(s, XTianqiElements._active_floor(logic, s)).immune)
+			_check("qiyin.%s.%s.has_boss" % [key, boss], logic.enemies.any(func(e): return bool(e.horseman.rec.get("_qiyin_boss", false))) == boss)
+			logic.end_battle(2)
+			XTianqiQiyin.set_current("")
+	# 深渊首领真开战就是化形；塔外【首领】补一笔化形
+	for row in [[107, 344], [113, 383], [184, 640], [211, 717], [_map_of(28), 145], [_map_of(28), 146], [_map_of(28), 20]]:
+		s.map_id = int(row[0])
+		var logic := XBattleLogic.new()
+		logic.setup(int(row[1]), s, XBattleRandom.create(XRandomStream.hex64(1016)))
+		var e: XEnemy = logic.enemies[0]
+		if int(row[1]) == 20:
+			_huaxing(logic, e)
+		var tag := "outer.%d" % int(row[1])
+		_check(tag + ".alien", XTianqiAlienGear.alien_units(logic).any(func(u): return is_same(u.enemy, e) and u.level == "huaxing"))
+		_own_deck(tag, e, logic, s, "dungeon_boss:%d" % e.enemy_id)
+		logic.end_battle(2)
+	# 守层者残血变身后：还是本层那副
+	for row in [[30, 538], [31, 929], [32, 929], [33, 930]]:
+		var f: int = row[0]
+		s.map_id = _map_of(f)
+		var logic := XBattleLogic.new()
+		logic.setup(int(XGuardianRework.TROOPS[f]), s, XBattleRandom.create(XRandomStream.hex64(1016)))
+		logic.enemy_transform(0, int(row[1]))
+		var e: XEnemy = logic.enemies[0]
+		_huaxing(logic, e)
+		var d: Dictionary = XTianqiElements.floor_deck(s, f)
+		_check("transform.%d.id" % f, e.enemy_id == int(row[1]), e.enemy_id)
+		_same_deck("transform.%d" % f, e, logic, s, d.weak, d.resist, d.immune)
+		logic.end_battle(2)
+
+
+## 真写盘、真读档：34～36 层跑到一半，读回停在借图上的另一份存档
+func _reload() -> void:
+	for row in [[35, 157, 33, true, 33], [36, 158, 6, false, 6], [34, 158, 6, false, 6], [36, 158, 0, true, 36]]:
+		var s := _state("war", int(row[4]), bool(row[3]))
+		s.map_id = int(row[1])
+		_check("reload.%s.saved" % str(row), kit.save())
+		var running := _state("war", int(row[0]))
+		running.map_id = int(row[1])
+		XTianqiSummit.enter(int(row[0]))
+		XTianqiSummit._rechallenge = int(row[0])
+		XTianqiSummit._last = "hongjun"
+		XTianqiEnemyLine._last_fight = {"map": int(row[1]), "floor": int(row[0])}
+		var back := XSave.load_slot(Kit.SLOT)
+		var now := XState.current
+		var tag := "reload.%d.%d.%d" % [row[0], row[1], row[2]]
+		_check(tag + ".loaded", back and now.map_id == int(row[1]), back)
+		_check(tag + ".clean", [XTianqiSummit._at, XTianqiSummit._rechallenge, XTianqiSummit._last, XTianqiSummit._pending] == [0, 0, "", ""] and XTianqiEnemyLine._last_fight.is_empty())
+		_check(tag + ".floor", XDungeon.map_floor(now.map_id) == int(row[2]) and XZhenqi.map_floor(now.map_id) == int(row[2]), XDungeon.map_floor(now.map_id))
+		_check(tag + ".name", XTianqiSummit.map_name(now, now.map_id, "原名") == "原名")
+		_check(tag + ".hud", XTianqiElements.shown_floor(now.map_id) == (33 if row[2] == 33 else 0))
+		_check(tag + ".scroll", not XTianqiQiyinRule.scroll_exempt(XBattleLogic.new()))
+	# 读坏档：退回原来那份，层号也退回
+	var s := _state("war", 35)
+	s.map_id = 157
+	XTianqiSummit.enter(35)
+	var bad := s.to_dict()
+	bad["actors"] = {"1": 5}
+	_check("reload.bad", XState.from_dict(bad) == null and XState.current == s and XDungeon.map_floor(157) == 35, XTianqiSummit._at)
+	# 战斗快照：中间插播一场、清干净，再还原
+	XTianqiSummit._last = "hongjun"
+	XTianqiEnemyLine._last_fight = {"map": 157, "floor": 35}
+	var ctx := XTianqiSave.snapshot_battle_context()
+	XState.reset_save_caches()
+	_check("snapshot.cleared", XTianqiSummit._at == 0 and XTianqiSummit._last == "")
+	XTianqiSave.restore_battle_context(ctx)
+	_check("snapshot.restored", XTianqiSummit._at == 35 and XTianqiSummit._last == "hongjun" and XTianqiEnemyLine._last_fight.floor == 35 and XDungeon.map_floor(157) == 35)
+	XState._become_current(null)
+	_check("title.clean", XTianqiSummit._at == 0 and XTianqiSummit._last == "")
+
+
+## 真打赢一场（精英敌群必掉），看野外印钥给不给
+func _field_keys() -> void:
+	for row in [[0, 148, 1], [0, 156, 1], [0, 157, 1], [34, 158, 1], [35, 157, 1], [36, 158, 0], [0, 158, 0], [-1, 158, 0], [0, 4, 0], [0, 234, 0]]:
+		var s := _state("war", 36, int(row[0]) >= 0)
+		s.map_id = int(row[1])
+		XTianqiSummit.enter(maxi(0, int(row[0])))
+		var logic := XBattleLogic.new()
+		logic.setup(216, s)  # 【精英】龙人禁卫军*3
+		var k0 := XTianqiQiyin.keys(s)
+		logic.end_battle(0)
+		_check("key.%d.%d" % [row[0], row[1]], XTianqiQiyin.keys(s) - k0 == int(row[2]), XTianqiQiyin.keys(s) - k0)
+	XTianqiSummit.enter(0)
+
+
+func _wiped() -> void:
+	XSkin2C.GAMEOVER_SUMMARY = true
+	for n in [34, 35, 36]:
+		var s := _state("war", 36)
+		var h := Host.new()
+		h.probe = probe
+		await XTianqiSummit.rechallenge(h, s, n)
+		_check("wiped.%d" % n, not h.summary.is_empty() and str(h.summary[0]).begins_with("第 %d 层" % n), h.summary)
+	# 下一场在别处打：不沿用上一场的层
+	var s := _state("war", 20)
+	s.map_id = _map_of(11)
+	var logic := XBattleLogic.new()
+	logic.setup(20, s)
+	logic.end_battle(2)
+	_check("wiped.next", str(XSkin2C.gameover_summary(s, 20)[0]).begins_with("第 11 层"), XSkin2C.gameover_summary(s, 20))
+	XSkin2C.GAMEOVER_SUMMARY = false
 
 
 ## 档案和逐系结算倍率都要对上

@@ -715,9 +715,13 @@ static func equip_ready() -> bool:
 
 # ---- 野外印钥（XTianqiQiyinRule.end 调） ----
 
-## 31～35 层的一场普通战斗打赢：精英、守护者、守层者必掉，别的 field_chance。返回掉了几把
+## 31～35 层的一场普通战斗打赢：精英、守护者、守层者必掉，别的 field_chance。返回掉了几把。
+## 图在 field_maps 里，还要正在打的是 31～35 层：158 也借给 36 层和开场生存战，157 也借给 35 层（T1016）
 static func field_drop(s: XState, map_id: int, troop_name: String, rng: XRandomStream = null) -> int:
 	if not allowed(s) or _at != "" or not data().keys.field_maps.any(func(m): return int(m) == map_id):
+		return 0
+	var f := XDungeon.map_floor(map_id)
+	if f < 31 or f > 35:
 		return 0
 	var n := 0
 	for tag in data().keys.sure_tags:

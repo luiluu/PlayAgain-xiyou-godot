@@ -524,10 +524,10 @@ static func _state_of(logic) -> XState:
 ## | 顺序 | 身份 | 用哪副牌 | source |
 ## | 1 | 骑士：影子（35 层）／决战（36 层，三阶段）／生存战 | yingzi／knight:阶段／没有 | yingzi／knight／survival |
 ## | 2 | 鸿钧（34 层） | hongjun | hongjun |
-## | 3 | 七印里副本首领 | dungeon_boss:qiyin_敌人号 | dungeon_boss |
+## | 3 | 七印里副本首领（前两场里在原版血条表上的稀有怪也算） | dungeon_boss:qiyin_敌人号 | dungeon_boss |
 ## | 4 | 1～33 层守层者本人、变身后的守层者、切磋里的马老师 | 本层牌组 | guardian |
 ## | 5 | 深渊首领、塔外首领、心魔、七首之龙（XTianqiCombat.is_boss 认的其余首领） | dungeon_boss:敌人号 | dungeon_boss |
-## | 6 | 其余的怪（小怪、稀有、七印精英、骑士援军）长到化形、终焉 | 只有本层无效 | alien |
+## | 6 | 其余的怪（小怪、稀有、七印里其余的怪、骑士援军）长到化形、终焉 | 只有本层无效 | alien |
 ## | 7 | 其余的怪没到化形 | 没有 | 空 |
 ## 合成怪（horseman 非空）的敌人号只是借来的外观，不拿它查守层表（七印有五位首领借 1～19 层守层者的号，T1016）
 static func enemy_profile(e, logic = null, s = null) -> Dictionary:
@@ -1302,11 +1302,17 @@ static func hud_floor_line(s: XState) -> String:
 	return "  %d层%s" % [f, format_profile_line(floor_deck(s, f))]
 
 
+## 这张图该不该写每层元素牌组，写第几层的（队伍页、传送提示）：1～33 层；34～36 层和开场生存战借的图没有每层牌组，给 0（T1016）
+static func shown_floor(map_id: int) -> int:
+	var f := XDungeon.map_floor(map_id)
+	return f if f <= 33 and XTianqiSummit.floor_on(map_id) < 0 else 0
+
+
 static func transfer_floor_line(s: XState, target_map_id: int) -> String:
 	if s == null or not deck_on(s) or target_map_id <= 0:
 		return ""
-	var f := XDungeon.map_floor(target_map_id)
-	if f < 1 or f > 33:
+	var f := shown_floor(target_map_id)
+	if f < 1:
 		return ""
 	return "第%d层元素  %s" % [f, format_profile_line(floor_deck(s, f))]
 

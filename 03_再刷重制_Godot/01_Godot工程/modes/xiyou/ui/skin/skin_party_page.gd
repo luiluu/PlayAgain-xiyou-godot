@@ -185,8 +185,8 @@ func deck_line() -> String:
 	var s := XState.current
 	if not XTianqiElements.deck_on(s):
 		return ""
-	var fl := XDungeon.map_floor(s.map_id)
-	if fl < 1 or fl > 33:
+	var fl := XTianqiElements.shown_floor(s.map_id)
+	if fl < 1:
 		return ""
 	var prof := XTianqiElements.floor_deck(s, fl)
 	var cov := XTianqiElements.party_coverage(s, prof)
