@@ -78,8 +78,12 @@ var logic: XBattleLogic
 var actor: XActor
 var context := {}
 var _damage_cache := {}
+var _hits_cache := {}
 var _view := 0  # 铺垫后的角色视图序号（原版每个视图是新对象，伤害缓存各记各的）；0＝本人
 var _views := 0
+var scored := []  # 这次选招打过分的候选 [{c, r}]，攒大招（XTianqiAutoPlan）直接取用
+var tp_costs := {}  # 这次选招问过的 TP 费用 {技能号: 数}，同上
+var pool := []    # 这次选招看过的全部技能（放不放得了都在），同上
 var _allow_items := true  # 本次选招放不放背包消耗品（_choose 记下，T703 试算下一动照用）
 
 
@@ -809,6 +813,13 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 ## 普攻按攻击速度折（XTianqiAttackLine.effective），再 × 行动序列 ACTION EFFECT 条数（seq_hits）；甚尔游云收成单目标、按 XToji 记的段数（5＋追加＋觉醒）。
 ## 不调会写状态的 begin_action（XYomiJingliu／XLiuying／XTianqiQiyinEffects.repeats 都记行动帧）；被动再释放（AgainUse）是概率，不算
 func tq_hits(a: XBattler, rec: Dictionary) -> float:
+	var key := "%d|%d|%f|%f|%f|%d" % [a.get_instance_id(), int(rec.get("id", 0)), a.hp, a.mp, a.tp, _view]  # T1018：一次选招里同一招要问很多遍，和估伤缓存同一套键
+	if not _hits_cache.has(key):
+		_hits_cache[key] = _tq_hits(a, rec)
+	return _hits_cache[key]
+
+
+func _tq_hits(a: XBattler, rec: Dictionary) -> float:
 	rec = XRaven.project(a, rec)
 	var id := int(rec.get("id", 0))
 	var tp := XToji.ai_profile(a, rec)
@@ -1489,6 +1500,11 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 		var mm_add := XTianqiMiemiezi.ai_derived(logic, actor, rec, main, foes, Callable(self, "_preview_raw_hit"))
 		for o in mm_add:
 			out[o] = float(out.get(o, 0.0)) + float(mm_add[o])
+	if int(rec.get("damage", {}).get("type", 0)) in [1, 5]:  # T1018：至尊宝真火印记，火焰招打中带印记的目标必追一次横扫千军（原来没算，真火连击被估低一半）
+		for f in (foes if for_all(directed(rec, false)) else [main]):
+			var chaser = XZhenhuo.chase_owner(logic, actor, rec, f)
+			if chaser != null:
+				out[f] = float(out.get(f, 0.0)) + expected_damage(chaser, f, XDB.rec("Skills", XZhenhuo.CHASE)) * XZhenhuo.scale_of(chaser)
 	var xtqs = logic.get_meta("xtqs", {})
 	var follow_used := xtqs is Dictionary and int(xtqs.get("used", {}).get(actor, -1)) == int(logic.turn)
 	if not follow_used and int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
@@ -1508,7 +1524,7 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 			var rate := clampf(float(c[1]), 0.0, 1.0)
 			var prob := rem * rate
 			rem *= (1.0 - rate)
-			if prob <= 0.0:
+			if prob <= 0.0 or (c.size() > 5 and c[5]):  # T1029：打倒了才追的不算进预计伤害
 				continue
 			var cast: Dictionary = XTianqiWeakB2A.follow_form(logic, actor, c[0])
 			var scale := float(c[2])
@@ -1971,7 +1987,8 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		if not first.is_empty():
 			return {"skill": first, "target": actor}
 	var candidates := []
-	for s in skill_list():
+	pool = skill_list()
+	for s in pool:
 		if legal(s, false) and int(s.id) != 5692:
 			candidates.append({"rec": s, "item": false, "eval": valued(s, false), "dir": directed(s, false)})
 	if not cannon_only and legal(attack, false) and not candidates.any(func(c): return int(c.rec.id) == int(attack.id)):
@@ -1984,8 +2001,10 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	var hold := XTianqiWeakB5A.ai_hold(logic, actor)  # T900：陈手里两份凝神、升龙霸放得出来时，醉拳先不放（会把两份一起用掉）
 	if hold > 0 and candidates.any(func(c): return not c.item and int(c.rec.id) == XTianqiWeakB5A.dragon()):
 		candidates = candidates.filter(func(c): return c.item or int(c.rec.id) != hold)
-	var urgent := friends.any(func(t): return t.is_dead() or (t.hp + shield_points(t)) / maxf(1.0, t.mhp) < 0.25)
-	context = {"friends": friends, "foes": foes, "urgent": urgent, "longFight": false, "damageScale": 0.0}
+	var rates := friends.map(func(t): return 0.0 if t.is_dead() else (t.hp + shield_points(t)) / maxf(1.0, t.mhp))
+	var worst: float = rates.min() if not rates.is_empty() else 1.0  # 血量（含护盾）比例最低的队友，倒下的算 0
+	var urgent := worst < 0.25
+	context = {"friends": friends, "foes": foes, "urgent": urgent, "worst": worst, "longFight": false, "damageScale": 0.0}
 	var scale := 0.0
 	var big_first := eval_core().big_first()
 	for c in candidates:
@@ -2030,7 +2049,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		return_skill = XToji.SWITCH[logic.toji_previous_shape]
 	var w48_hold := XTianqiWeakB5B.ai_hold(logic, actor, candidates, bool(context.longFight), self)  # T910：莉娜「燃血」按先裂焱→炎帝→凡技蓄焰→裂焱引爆选招（含收尾与 30% 血线保护）
 	var w48_has_alt := not w48_hold.is_empty() and candidates.any(func(c): return not c.item and not w48_hold.has(int(c.rec.id)) and int(c.rec.id) != int(attack.id))
-	var scored := []
+	scored = []
 	var best_revive := 0.0
 	for c in candidates:
 		var r := score_candidate(c.eval, c.item, context, c.dir)
@@ -2074,6 +2093,12 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		var guard := XDB.rec("Skills", XBattleLogic.GUARD_SKILL)
 		if can_use(guard):
 			best = {"skill": guard, "target": actor}
+	if not dry and not cannon_only and not best.is_empty():  # T1018：启封里再往后看几动（攒大招、凑条件），更划算就换
+		XTianqiAutoPlan.watch(self)
+		var plan := XTianqiAutoPlan.pick(self, best)
+		if not plan.is_empty():
+			best = plan
+		XTianqiAutoPlan.chosen(self, best.get("skill"))
 	if not dry and best.get("prepare", Callable()).is_valid():
 		XActor.read_touch()  # 记下选中的候选是写入：前后都作废（CHOOSE_WINDOW）
 		best.prepare.call()

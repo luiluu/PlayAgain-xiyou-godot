@@ -1484,8 +1484,28 @@ const TOJI := 171
 const TOJI_MAIN := [10216, 10217, 10218, 10219]
 const TOJI_SHAPES := [2630, 2631, 2632, 2633]
 
-## 甚尔（installNativeTojiRuntime）：普攻是当前形态的主技能（没有形态状态算第一形态）；宿傩（installNativeSukunaRuntime）恒为 10238
+## T1018 回退：false＝普攻被换成技能的人，被封战技／封魔法时连攻击都放不出
+static var SEALED_ATTACK_BACK := true
+
+## T1018：启封里普攻被换成技能、那招又正被封着放不出时，退回普通「攻击」；封印一解除就恢复。手动指令、自动战斗、is_attack 都读这里
 func attack_skill_id() -> int:
+	var id := _own_attack_id()
+	return ATTACK_SKILL_ID if id != ATTACK_SKILL_ID and SEALED_ATTACK_BACK and not state_ids.is_empty() and _attack_sealed(id) else id
+
+
+## 封印的判法同 XBattleLogic.can_use 的两条（技能类型、单个技能）；屠苏武具态的「归形」不算普攻，不管
+func _attack_sealed(id: int) -> bool:
+	if not XTianqiSkills.cards_on() or XTusu.bound_tusu(self):
+		return false
+	if traits_set(XBattler.TRAIT_SKILL_SEAL).has(id):
+		return true
+	var rec := XDB.rec("Skills", id)
+	var stype := int(rec.get("stypeId", 0))
+	return stype > 0 and traits_set(XBattler.TRAIT_STYPE_SEAL).has(stype) and not XAlienBattle.silence_bypass(self, rec)
+
+
+## 甚尔（installNativeTojiRuntime）：普攻是当前形态的主技能（没有形态状态算第一形态）；宿傩（installNativeSukunaRuntime）恒为 10238
+func _own_attack_id() -> int:
 	if actor_id == TOJI:
 		for i in TOJI_SHAPES.size():
 			if is_state_affected(TOJI_SHAPES[i]):
@@ -1584,6 +1604,9 @@ func _traits_set_now(code: int) -> Array:
 	var out := super.traits_set(code)
 	if code == TRAIT_STATE_RESIST:
 		for id in passive_state_resists():
+			if not out.has(id):
+				out.append(id)
+		for id in XTianqiBuffType.resists(self):  # T1029：启封按类型免疫（<ImmunityBuff>）
 			if not out.has(id):
 				out.append(id)
 	return out
@@ -1914,6 +1937,7 @@ var _pm_base := {}
 var _pm_notes: Array = []
 var _pm_meta := PackedInt64Array()
 var _pm_fix := true
+var _pm_book := []  # T1018：建表时「转换书优先」开没开、是不是启封
 
 ## T774（奈叶进阶开场卡，仅西游档生效）：不带任何被动备注或被动 meta 的状态（如领域 1792～1799、1769～1778 等）
 ## 对 _refresh_passive_now 基础表贡献恒为 0，在 PASSIVE_MEMO 中跳过以免每次加减状态整表重扫。false 回退。
@@ -1962,6 +1986,9 @@ func refresh_passive() -> void:
 	_passive_pending = false
 	_refresh_passive_now()
 
+## T1018 回退：false＝后读到的属性转换盖掉先读到的（原样）
+static var BOOK_ELEMENT_FIRST := true
+
 func _refresh_passive_now() -> void:
 	var c := {"harmRe": {}, "penetrateFixed": {}, "penetratePercent": {}, "skillPass": {}, "skillTypeDvup": {},
 		"SkETypeHarmRi": {}, "globalHarmRi": 0.0, "critHarmRi": 0.0, "itemRateUp": 0.0,
@@ -1973,6 +2000,7 @@ func _refresh_passive_now() -> void:
 	if PASSIVE_SKIP_EMPTY_STATE and not XTianqi.active(XState.current) and not XTianqiLedger.bucketing():
 		st_list = st_list.filter(func(st): return _state_has_passive(st))
 	var objs := stat_equips() + skills() + st_list
+	var by_book := false
 	# O-396：装备、技能、状态的备注与标签和上次一模一样时，直接用上次算好的表（给副本）。
 	# 备注逐段全文比对，标签表比哈希（标签是从备注解析出来的；就地改过的装备哈希会变）。
 	var sig_notes := []
@@ -1985,7 +2013,7 @@ func _refresh_passive_now() -> void:
 			# R2：账本逐孔行记装备实例／底板／栏位，同底板同镶嵌的两件换装也要失效
 			sig_meta.append(hash([o.get("yep", {}), o.get("upgrades", []), o.get("instanceId", ""), o.get("base", o.get("id", 0)), o.get("etypeId", 0)]))
 		sig_meta.append(XTianqiLedger.state_origin_sig(self).hash())  # T530 P2-6：状态施加者变了不能用旧分桶
-		if not _pm_base.is_empty() and _pm_fix == FIX_CRIT_PUSH and _pm_meta == sig_meta and _pm_notes == sig_notes and _pm_base.has("bySource") == XTianqiLedger.bucketing():
+		if not _pm_base.is_empty() and _pm_fix == FIX_CRIT_PUSH and _pm_book == [BOOK_ELEMENT_FIRST, XTianqiSkills.cards_on()] and _pm_meta == sig_meta and _pm_notes == sig_notes and _pm_base.has("bySource") == XTianqiLedger.bucketing():
 			var memo: Dictionary = _pm_base.duplicate(true)
 			if READ_VERIFY:
 				PASSIVE_MEMO = false
@@ -2046,8 +2074,12 @@ func _refresh_passive_now() -> void:
 					if one.strip_edges().is_valid_int():
 						c.certainHit.bySkill[int(one.strip_edges())] = true
 		# dsPassiveSkill <DamageElements: N>：覆盖所有伤害技能的属性（摇光的圣光体：任何伤害都转神圣）；后读到的覆盖先读到的
+		# T1018：启封里学了元素转换书的以书为准，圣光体、星鹫赤羽、阿莫斯之弓这类自带的转换盖不掉它
 		if meta.has("DamageElements") and str(meta.DamageElements).strip_edges().is_valid_int():
-			c.damageElement = int(str(meta.DamageElements).strip_edges())
+			var from_book: bool = BOOK_ELEMENT_FIRST and o.has("stypeId") and XTianqiElements.CONVERSION_SKILLS.has(int(o.get("id", 0))) and XTianqiSkills.cards_on()
+			if from_book or not by_book:
+				c.damageElement = int(str(meta.DamageElements).strip_edges())
+			by_book = by_book or from_book
 		if meta.has("passiveIRUP"):
 			c.itemRateUp += _num(meta.passiveIRUP)
 		# 伤害／治疗时挂状态（dsPassiveSkill 7～9 节）：状态号 parseInt、% 可省、概率只认整数（<PushsubState0742: 0.2%> 认不出）
@@ -2088,6 +2120,7 @@ func _refresh_passive_now() -> void:
 		_pm_notes = sig_notes
 		_pm_meta = sig_meta
 		_pm_fix = FIX_CRIT_PUSH
+		_pm_book = [BOOK_ELEMENT_FIRST, XTianqiSkills.cards_on()]
 	XActorModules.passive_cache(self, c)  # 专属角色模块的 initPassiveCache 包装（渡鸦魂海刻度的暴伤／终伤池）
 	_passive_cache = c
 	_passive_states_sig = _passive_states_signature()

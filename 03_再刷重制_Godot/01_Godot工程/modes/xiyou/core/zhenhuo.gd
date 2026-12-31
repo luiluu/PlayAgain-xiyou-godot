@@ -142,6 +142,21 @@ static func apply_end(logic, u, skill: Dictionary, t, slot, r: Dictionary) -> vo
 	last = {"owner": owner.actor_id, "target": index, "scale": scale_of(owner)}
 
 
+## T1018：智能选招估伤用——这一招打 t 会不会带出追击：带出来返回由谁放（印记来源），否则 null。条件同 apply_end
+static func chase_owner(logic, u, skill: Dictionary, t):
+	if not (u is XActor) or t == null or int(skill.get("id", 0)) == CHASE or not t.is_state_affected(MARK) or not _fire(skill, u):
+		return null
+	var origin = t.state_origins.get(MARK)
+	origin = origin.get_ref() if origin is WeakRef else origin
+	var owner = origin if is_owner(origin) else u if is_owner(u) else null
+	return null if owner == null or XTianqiWeakB1C.masks_mark(logic, owner) else owner
+
+
+## T1018：来源放独特技能会给没标记的 t 挂上印记，下一次火焰招就有追击（攒大招往后排几动时算进这一招里）
+static func marks_new(logic, u, skill: Dictionary, t) -> bool:
+	return is_owner(u) and UNIQUE.has(int(skill.get("id", 0))) and not t.is_state_affected(MARK) and _fire(skill, u) and not XTianqiWeakB1C.masks_mark(logic, u)
+
+
 ## makeDamageValue 包装（最外层）：来源放 1090 时 ×(0.6＋1%×等级)，round、至少 1
 static func scale(u, skill: Dictionary, value: float) -> float:
 	if int(skill.get("id", 0)) == CHASE and is_owner(u):

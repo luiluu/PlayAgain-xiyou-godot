@@ -976,6 +976,11 @@ func pay_hp(u: XBattler, skill: Dictionary) -> void:
 		u.hp -= cost
 		XTianqiRelicFx.paid_hp(u, skill, was - u.hp)  # T1022 碎音冷瑶
 
+## T1018：自动战斗往后排几动时问「TP 攒满、冷却好了能不能放」，只在 XTianqiAutoPlan 问的那一下开
+var plan_full := false
+## T1018：自动战斗最近几回合的 TP 进出和敌人总血 {XActor: {turn, tp, net, foe_sum, leak, drop}}
+var auto_seen := {}
+
 func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if skill.is_empty():
 		return false
@@ -989,7 +994,7 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if XTianqiQiyinEffects.silenced(self, a) and not a.is_attack(skill) and int(skill.id) != GUARD_SKILL:
 		return false  # 天启篇默印 5 件：沉默中只能普攻、防御、用物品
 	# 云裳九曲回针 meetsSkillConditions：醒着的针眼每回合一次不看冷却（原版临时把冷却设 0 再判，预热照判）
-	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
+	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not plan_full and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
 		return false
 	if XTianqiRelicFx.shift_done(self, skill):  # T1028 移时：每回合 1 次
 		return false
@@ -1075,7 +1080,7 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 func can_pay_mp_tp(a: XBattler, skill: Dictionary) -> bool:
 	var c := skill_cost(a, skill)
 	var mp = XAlienBattle.glutton_mp(a)  # 异化饕餮 canPaySkillCost：MP 费用看饥饿储备
-	return (a.mp if mp == null else float(mp)) >= c.mp and a.tp >= c.tp
+	return (a.mp if mp == null else float(mp)) >= c.mp and (a.tp >= c.tp or (plan_full and c.tp <= a.max_tp()))
 
 ## Game_Actor.isSkillWtypeOk：技能没有武器类型要求，或装着其中一种（敌人恒真）。
 ## isWtypeEquipped 经 dsPassiveSkill 改写：被动 <SkETypeAll: t> 装着任一列出类型的武器时全部类型都算装着；
@@ -2051,6 +2056,8 @@ func _end_turn_body() -> Array:
 	logs.append_array(XPetCapture.end_turn(self))  # Star_PetSystem 的 endTurn 包装：第 5 回合可捕捉的敌人逃跑
 	if aud:
 		ahp = _audit_step("pre_other", ahp)
+	XTianqiWeakAffix.turn_last(self)  # T1029：虎姐补唱。在状态减回合之前：这回合被控、被沉默到最后的唱不了，唱出来的增益和受击时唱的一样长
+	logs.append_array(XTianqiWeakB3B.take_logs(self))
 	for b in actors + enemies:
 		turn_end_battler(b, logs)
 	if aud:
@@ -3076,6 +3083,8 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 			else:
 				u.mp -= c.mp
 			u.tp -= c.tp
+			if c.tp > 0 and auto_seen.has(u) and int(auto_seen[u].turn) != int(turn):
+				auto_seen[u].turn = -1  # T1018：这一回合是玩家手动放的，没记进攒大招的账；作废，免得下次自动时当成「被敌人抽走的 TP」
 			XTianqiBreaker.note_paid_cost(self, u, skill, _mp_before_tq, float(c.mp), float(c.tp))  # T773 C2（破城／万象残页／清净杖实付消耗记录）
 			pay_hp(u, skill)  # YEP_SkillCore paySkillCost：MP／TP 之后扣 HP 费用
 			pay_items(u, skill)  # YEP_X_SkillCostItems paySkillCost：再扣物品
@@ -4397,6 +4406,7 @@ func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 			_establish(u, t, r)  # 天启篇元素免疫（0%）跳过零伤害触发链：respond／establish 不跑
 	for eff in ([] if XTianqiAttackLine.is_tail(self) else skill.get("effects", [])):  # T977：尾击不挂状态
 		_effect(u, t, eff, r)
+	XTianqiBuffType.cleanse(self, u, skill, t)  # T1029：启封按类型净化（<Remove BuffType>）
 	if XTianqiAttackLine.pojia_hit(self, u, skill, t):  # T860：道法破甲，所有主动攻击招命中都能挂
 		_effect(u, t, {"code": 21, "dataId": 0, "value1": 1.0, "value2": 0.0, "only": XTianqiAttackLine.POJIA_STATE}, r)
 	_otb_target_shift(skill, t)

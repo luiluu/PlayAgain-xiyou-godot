@@ -915,10 +915,15 @@ static func _book_protection(t, u, skill: Dictionary) -> bool:
 
 # ---- 自动战斗与智能 AI（makeAutoBattleActions 包装、CodexAIEstimators） ----
 const AI_HURT := 0.4
+const AI_HEALED := 0.55  # T1018：启封里换了盾，低于这个的不到两人、又没人低于 AI_HURT，才换回锤或剑
 
 
 static func super_strong(a) -> bool:
 	return a is XActor and XItemMarks._super_in(XState.current, int(a.actor_id))  # T147：天启篇读天启档位表
+
+
+## T1018 回退：false 照原版（下回合首领霸体就换盾，换了没有切回来的规则）
+static var TQ_BACK_TO_ARMS := true
 
 
 ## T.autoAction：武具态按规则易武（两人以上低于 40%、或下回合 Boss 霸体→盾；敌人 3 个以上→剑；只剩一个 Boss 且持剑→锤），
@@ -941,6 +946,11 @@ static func auto_action(logic, a) -> Array:
 			want = "sword"
 		elif foes.size() == 1 and cur == "sword" and XTianqiCombat.boss_or(foes[0], foes[0].boss_difficulty_boss):
 			want = "hammer"
+		if TQ_BACK_TO_ARMS and _tq():  # T1018：启封里盾只在两人以上低血时用，其余单个敌人持锤、多个持剑，每回合放支援，不守在盾里防御
+			var low := func(line: float) -> int:  # 血量连护盾算；化成武器的人（屠苏自己）打不到，不算
+				return allies.filter(func(x): return not XBinding.untargetable(x) and (x.hp + XSmartAI.shield_points(x)) / maxf(1.0, x.mhp) < line).size()
+			var arm := "shield" if low.call(AI_HURT) >= 2 or (cur == "shield" and (low.call(AI_HURT) >= 1 or low.call(AI_HEALED) >= 2)) else ("sword" if foes.size() >= 2 else "hammer")
+			want = arm if cur != arm and logic.can_use(a, XDB.rec("Skills", skill_id("yiwu." + arm))) else null
 		if want != null and not XTianqiRelicFx.yiwu_done(logic, a):  # T1028
 			return [XDB.rec("Skills", skill_id("yiwu." + str(want))), null]
 		var s := support_skill(a)

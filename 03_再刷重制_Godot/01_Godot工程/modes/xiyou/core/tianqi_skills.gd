@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941", "T952", "T1021", "T1023", "T1030", "T1022", "T1032", "T1035"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益；T941：装备上写了没生效的；T952：状态上写了没生效的；T1021：四个角色的接线毛病；T1023：卡面没写的旧加成；T1030：术式精研；T1022：专属法宝特效卡面；T1032、T1035：装备卡面写了、没标签的补上
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935, "T941": XTianqiBase.TUNE_T941, "T952": XTianqiBase.TUNE_T952, "T1021": XTianqiBase.TUNE_T1021, "T1023": XTianqiBase.TUNE_T1023, "T1030": XTianqiBase.TUNE_T1030, "T1022": XTianqiBase.TUNE_T1022, "T1032": XTianqiBase.TUNE_T1032, "T1035": XTianqiBase.TUNE_T1035}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941", "T952", "T1021", "T1023", "T1030", "T1022", "T1032", "T1035", "T1018", "T1029"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益；T941：装备上写了没生效的；T952：状态上写了没生效的；T1021：四个角色的接线毛病；T1023：卡面没写的旧加成；T1030：术式精研；T1022：专属法宝特效卡面；T1032、T1035：装备卡面写了、没标签的补上；T1018：梦魇麻痹到期与转换书说明；T1029：按类型净化免疫与迪昂击倒再放
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935, "T941": XTianqiBase.TUNE_T941, "T952": XTianqiBase.TUNE_T952, "T1021": XTianqiBase.TUNE_T1021, "T1023": XTianqiBase.TUNE_T1023, "T1030": XTianqiBase.TUNE_T1030, "T1022": XTianqiBase.TUNE_T1022, "T1032": XTianqiBase.TUNE_T1032, "T1035": XTianqiBase.TUNE_T1035, "T1018": XTianqiBase.TUNE_T1018, "T1029": XTianqiBase.TUNE_T1029}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "states", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -153,6 +153,7 @@ static func tune_merge(base: Dictionary, patch: Dictionary) -> Dictionary:
 static func reload_table() -> void:
 	XActor.skills_touch()  # T546 R1 P3-1：技能记录读这张表，重载后角色技能表缓存作废
 	XBattler.forget_states()  # T899：状态的固定加减、类别按状态号记着，跟着表作废
+	XTianqiBuffType.clear_cache()  # T1029
 	XTianqiFukong.clear_cache()  # D469：咩咩子破棘灭尽旋的倍率卡随开关回读
 	_data = {}
 	_skills = {}
@@ -3112,7 +3113,7 @@ static func _follow_of(u: XActor, skill: Dictionary) -> Array:
 			continue
 		var cast := XTianqiWeakAffix.skill_view(XDB.rec("Skills", int(r.get("cast", skill.get("id", 0)))), u)  # 弱者专属词条：追加招也按本人投影（克洛什极、破改单体）
 		if not cast.is_empty():
-			out.append([cast, rate, float(r.get("scale", 1.0)), r.get("then", {}), r.get("chain", [])])
+			out.append([cast, rate, float(r.get("scale", 1.0)), r.get("then", {}), r.get("chain", []), bool(r.get("on_kill", false))])
 	return out
 
 
@@ -3250,6 +3251,7 @@ static func end_action(logic, u, skill) -> Array:
 	if used:
 		return logs
 	var alive: Array = f.targets.filter(func(t): return t.is_alive())
+	cands = cands.filter(func(c): return c.size() < 6 or not c[5] or alive.size() < f.targets.size())  # 追加行 on_kill：这次行动打倒过目标才追（T1029）
 	var hit := []
 	for c in cands:
 		if logic._float("tianqi_skill_follow") < float(c[1]):
@@ -3269,6 +3271,8 @@ static func end_action(logic, u, skill) -> Array:
 		targets = logic.targets_for(u, cast, alive[0] if not alive.is_empty() else null)  # 随机几段（霸者连环斩、一石三鸟）照正常行动随机挑敌人
 	if FOLLOW_FOE and int(cast.get("scope", 1)) == 1 and int(f.skill.get("scope", 1)) in [7, 8, 9, 10, 11]:
 		targets = _follow_foes(logic, u, cast, alive)
+	if hit.size() > 5 and hit[5] and int(cast.get("scope", 1)) == 1:
+		targets = _follow_foes(logic, u, cast, alive)  # on_kill：原来那个倒了，换一个还站着的
 	if targets.is_empty():
 		return logs
 	st.used[u] = int(logic.turn)

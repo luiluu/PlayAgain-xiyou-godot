@@ -91,8 +91,10 @@ func _who(lg: XBattleLogic, id: int) -> XActor:
 
 func _pick(lg: XBattleLogic, id: int, on := true) -> int:
 	XBattleEval.TQ_BIG_FIRST = on
+	XTianqiAutoPlan.ON = on  # T1018：重现旧毛病时攒大招也关掉，不然它会把大招换回来
 	var r := XSmartAI.choose(lg, _who(lg, id), false, false)
 	XBattleEval.TQ_BIG_FIRST = true
+	XTianqiAutoPlan.ON = true
 	return int(r.get("skill", {}).get("id", 0))
 
 
