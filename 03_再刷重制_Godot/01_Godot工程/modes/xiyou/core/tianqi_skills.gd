@@ -3369,7 +3369,7 @@ static func gear_counter(logic, u, t, logs: Array) -> Array:
 		return []
 	once[t] = int(st.get("seq", 0))
 	st.gear_countered = once
-	if logic._float("counter") >= float(rule.rate):
+	if logic._float("counter") >= float(rule.rate) * XTianqiHorsemen.counter_mult(logic, t):
 		return []
 	var c: Array = logic._counter_attack(u, t, XDB.rec("Skills", int(rule.cast)), float(rule.get("scale", 1.0)))
 	if not c.is_empty():
@@ -3469,7 +3469,7 @@ static func _guard(logic, u) -> Array:
 		var key := "%d:%d" % [z.get_instance_id(), int(logic.turn)]
 		if int(used.get(key, 0)) >= int(g.get("per_turn", 2)):
 			continue
-		if logic._float("tianqi_skill_guard") >= float(g.get("rate", 0.0)):
+		if logic._float("tianqi_skill_guard") >= float(g.get("rate", 0.0)) * XTianqiHorsemen.counter_mult(logic, z):
 			continue
 		used[key] = int(used.get(key, 0)) + 1
 		st.guard_used = used

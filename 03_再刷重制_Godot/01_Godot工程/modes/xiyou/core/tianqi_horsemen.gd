@@ -704,6 +704,7 @@ static func end_turn(logic) -> Array:
 	if not active(logic):
 		return []
 	var f := fight(logic)
+	f.counter_now = {}
 	var logs := []
 	for a in logic.actors.duplicate():
 		var m := _mark(f, a)
@@ -1148,11 +1149,21 @@ static func _famine_pick(logic, f: Dictionary, i: int) -> Array:
 	return [_skill("landing", "上岸剑法", 1, 1, float(k.landing.coef), false, int(k.landing.get("element", 0))), null]
 
 
+## XBattleLogic.act 开头：轮到我方，之后打到混子的才算他自己打的
+static func act_begin(logic, u) -> void:
+	if u is XActor and active(logic):
+		fight(logic).foe_turn = false
+
+
 ## 执行一次骑士／小怪的行动，返回日志（action、hit、battle_text、regen、collapse）
 static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 	var f := fight(logic)
+	f.counter_now = {}
+	f.foe_turn = true
 	XTianqiSkills.begin_action(logic, u, skill)  # T1031：记第几次行动，「同一次敌人行动最多反击一次」认它
 	XTianqiRunewordSigs.begin_action(logic, u, skill)
+	XTianqiQiyinEffects.begin_action(logic, u, skill)
+	XGarou.begin(u, skill)
 	var logs := [{"type": "action", "user": u, "skill": skill, "views": logic.views()}]
 	var kind := str(skill.tianqi_horseman)
 	match kind:
@@ -1491,6 +1502,7 @@ static func hit_value(power: float, def: float, base: float, taken: float, rate 
 ## 骑士的招一律打得中、不找人掩护（合成招 hitType 0，照旧），只放开反射和反击
 static func _hit(logic, u, t, skill: Dictionary, base: float, critical: bool) -> Array:
 	var cast := cast_of(skill)
+	fight(logic).counter_now[t] = _counter_marks(logic, t)
 	cast["_hm_strike"] = func(to) -> Dictionary: return _strike(logic, u, to, skill, base, critical)
 	return logic._invoke(u, cast, t)
 
@@ -1525,10 +1537,15 @@ static func _strike(logic, u, t, skill: Dictionary, base: float, critical: bool)
 	return hit
 
 
-## BattleLogic._invoke_core：识破时反击几率 −33%，破产时反击失效（四骑士数值稿 v0.5 饥荒线两行）
+## 我方每个「挨打后打回去」的入口都问这里：识破时反击几率 −33%，破产时反击失效（四骑士数值稿 v0.5 饥荒线两行）。
+## 按这次行动里他挨那一下时的标记算：破产打完就摘、识破打完才挂，等收尾再看标记就错了（逆鳞之怒这类排队到收尾才打的）
 static func counter_mult(logic, t) -> float:
 	if not t is XActor or not active(logic):
 		return 1.0
+	return float(fight(logic).get("counter_now", {}).get(t, _counter_marks(logic, t)))
+
+
+static func _counter_marks(logic, t) -> float:
 	var m: Dictionary = fight(logic).marks.get(t, {})
 	if m.get("bankrupt", false):
 		return 0.0
@@ -1626,7 +1643,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	if value > 0.0 and is_same(t, f.knight) and str(f.line) == "plague" and u is XActor:
 		if not f.has("hit_knight"):
 			f.hit_knight = {}
-		if not (XTianqiQiling.striking or XTianqiWeaponRework.deriving or XTianqiWeakAffix.not_own_action(logic)):  # 法宝浸染器灵（T599）、紫霞溅射（T771）与弱者专属词条的派生、原生反击／反射打到混子：盾照扣，不记到出手者「这次行动打过混子」上（v0.3.1 第二节第 3 条）
+		if not (bool(f.get("foe_turn", false)) or XTianqiQiling.striking or XTianqiWeaponRework.deriving or XTianqiWeakAffix.not_own_action(logic)):  # 法宝浸染器灵（T599）、紫霞溅射（T771）与弱者专属词条的派生、原生反击／反射打到混子：盾照扣，不记到出手者「这次行动打过混子」上（v0.3.1 第二节第 3 条）；T1031：骑士行动时（含收尾、公共事件）打回去的也一样
 			f.hit_knight[u] = true
 		_shield_hit(f, value, int(logic.turn))
 	return value

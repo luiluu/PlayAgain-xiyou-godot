@@ -1775,6 +1775,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
+	XTianqiHorsemen.act_begin(self, u)
 	XTianqiBreaker.act_begin(self, u, skill)  # T773 破印兵器：主动出手的行动帧
 	XTianqiAbyssWeapons.act_begin(self, u, skill)  # T931 深渊新武器：行动帧
 	logs.append_array(XTianqiQiling.act_begin(self, u, skill))  # 法宝浸染器灵（T599）：自然回合开始、行动帧
@@ -1899,6 +1900,9 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XToji.finish(self, u, skill)  # 甚尔 endAction 包装（原 endAction 之后，镜流在里层）：切换技能换形态
 		logs.append_array(XRaven.finish(self, u, skill))  # 渡鸦 endAction 包装（各专属模块最内层，原 endAction 之前）：冥界收割、回响
 		logs.append_array(XYunshang.finish(self, u, skill))  # 云裳 endAction 包装（finishAction）：赊账还债、一身两世复演、衣魂计次
+	var hm_acted: bool = skill is Dictionary and skill.has("tianqi_horseman")  # T1031：骑士合成招 started＝false，挨打的人照样要还手
+	if hm_acted:
+		logs.append_array(XGarou.finish(self, u, skill))
 	if ended:
 		XRaceBattle.finish(self, logs)  # BattleManager.endAction 的种族包装：毒鸡汤、残响、反攻
 		XCat.end_action(self, u, skill)  # BattleManager.endAction 的小猫剑圣包装：剑技收尾、防御喵铃
@@ -1923,7 +1927,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiRunewordSigs.end_action(self, u, skill))  # T680（2M 卓越余威／2O 致密咬住／2O 入殓师序列击倒）
 	logs.append_array(XTianqiOrbSets.end_action(self, u, skill, started, skipped))  # T764（剑魄消耗／春生急救回复／夜行闪避刷新）
 	XTianqiSuits.end_action(self, u, skill, started, skipped)  # T778（2D 招牌套：冰冷延迟击杀／龙人叠双攻／秘术与奥数回蓝）
-	logs.append_array(XTianqiBreaker.act_end(self, started, skipped))  # T773 破印兵器：行动收尾（追击、溅射、反击、回能与击倒结算）
+	logs.append_array(XTianqiBreaker.act_end(self, started or hm_acted, skipped))  # T773 破印兵器：行动收尾（追击、溅射、反击、回能与击倒结算）
 	logs.append_array(XTianqiAbyssWeapons.act_end(self, started, skipped))  # T931 深渊新武器：特效结算（破印算完之后）
 	logs.append_array(XTianqiQiling.act_end(self, u, skill))  # 法宝浸染器灵（T599）：行动收尾（七首之龙看断首之前）
 	logs.append_array(XTianqiQiyinDragonRun.end_action(self))  # 七首之龙：打到段底断首、揭下一道印
@@ -3436,7 +3440,14 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 		r.died = true
 	XTianqiRelicFx.note_undying(self, t)
 	if not cast.is_empty() and u != t:
-		XTianqiSkills._reflect(u, t, r)
+		if _horseman_root_kind == "":
+			XTianqiSkills._reflect(u, t, r)
+		else:  # T1031：骑士这一招挨到了，跟 apply 收尾一样记账，收尾时才还得了手（殉印判决、护短、铁壁护腕、剥落反击、饿狼）
+			XTianqiQiyinEffects.after_apply(self, u, skill, t, r)
+			XTianqiSkills.after_apply(self, u, skill, t, r)  # 里面含 _reflect
+			XTianqiBreaker.after_apply(self, u, skill, t, r)
+			XTianqiFukong.after_apply(self, u, skill, t, r)
+			XGarou.applied(u, skill, t, r, true)
 		r.user_died = u_alive and u.is_dead()
 		if r.user_died:
 			_die(u)
@@ -3769,8 +3780,7 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 		var cut := XTianqiWeakB3A.still_cut(self, t) + XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「半人马竞技场」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
 			cnt = clampf(t.xparam(6) - cut, 0.0, 1.0)  # 在未夹的 xparam(6) 上先扣再夹：别的来源叠到 100% 以上时扣完仍可能满（先夹再扣会少算）
-	var hm_cnt := XTianqiHorsemen.counter_mult(self, t)  # T1031：识破、破产
-	cnt *= hm_cnt
+	cnt *= XTianqiHorsemen.counter_mult(self, t)  # T1031：识破、破产
 	if cnt > 0.0 and XTianqiSkills.counter_rule(t) != null:
 		return XTianqiSkills.invoke_counter(self, u, skill, t, cnt)  # 天启篇技能重构的原生反击（布兰德瓦登）：挨打后半伤凌空斩、同一次敌人行动最多反一次
 	if _float("counter") < cnt:
@@ -3788,8 +3798,6 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 		XTianqiCombat.mark_enemy_countered(self, u, t)
 		return _counter_attack(u, t)
 	var rw_hit := _invoke_normal(u, skill, t)
-	if hm_cnt <= 0.0:
-		return rw_hit
 	rw_hit.append_array(XTianqiRunewordSigs.after_single_hit_counter(self, u, skill, t))  # T680（2O 怒击）：挨单体攻击后 15% 单段必暴普攻反击（每行动 1 次、每回合 2 次）
 	rw_hit.append_array(XTianqiSkills.gear_counter(self, u, t, rw_hit))  # T941（含责）：挨打后按装备的几率反击
 	return rw_hit

@@ -1719,7 +1719,7 @@ static func after_single_hit_counter(logic, u: XBattler, skill: Dictionary, t: X
 	if tcnt >= COUNTER_MAX_PER_TURN:
 		return []  # 次段管控：每人每回合最多反击 2 次
 	st.counter_rolled[t] = seq
-	if logic._float("rw_counter") >= 0.15:
+	if logic._float("rw_counter") >= 0.15 * XTianqiHorsemen.counter_mult(logic, t):
 		return []
 	st.counter_turn_cnt[t] = tcnt + 1
 	var prev_crit = st.get("counter_crit_actor")

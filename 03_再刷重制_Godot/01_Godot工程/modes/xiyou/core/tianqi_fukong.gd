@@ -1325,7 +1325,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	var spent := int(d.qi)
 	d.radiant_used = true
 	set_qi(logic, t, 0)
-	if u != null and not is_same(u, t) and u.is_alive():
+	if u != null and not is_same(u, t) and u.is_alive() and XTianqiHorsemen.counter_mult(logic, t) > 0.0:
 		_pending_counters.append({"user": t, "target": u, "qi": spent})
 	return maxf(0.0, total_hp - 1.0)
 

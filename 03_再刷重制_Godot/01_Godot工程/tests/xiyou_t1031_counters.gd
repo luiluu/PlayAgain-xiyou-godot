@@ -1,0 +1,231 @@
+extends "res://tests/xiyou_t1031_knight_hit.gd"
+## T1031 返修 1：每个「挨打后打回去」的入口各真打一遍四骑士的招（lg.act ＋公共事件收尾），看收尾后的骑士血量。
+## 破产一剑：一个都不许还手，次数也不扣（接着挨一记普通招照样还）。识破：只压写了几率的（反击几率 ×0.67），必定还手的照还。
+## 口径和来源表：04_验证/T1028_骑士受击脚本.md 第六节。
+
+var log_rows := []
+var _traited := []  # 加过临时反击率的人
+
+
+func _run() -> void:
+	XTianqi._joining = false
+	XTianqiPlaceholders.unlock_override = {181: true, 182: true}  # 没开放的占位角色出手会被整个挡掉
+	XTianqiElements.DECK = false  # 骑士每场随机一个「无效」属性，会把反击打成 0
+	var only := OS.get_environment("T1031_LOG")  # 只跑点名的几个入口
+	for e in _entries():
+		if only == "" or only.contains(e.name):
+			_entry(e)
+	for r in log_rows:
+		print("COUNTER ", r)
+	var failed := results.filter(func(r): return not r.passed)
+	for r in failed:
+		print("FAIL ", r.name, " ", r.detail)
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1031_counters", "passed": results.size() - failed.size(), "total": results.size()}))
+	get_tree().quit(0 if failed.is_empty() else 1)
+
+
+## who 阵容（第一个是还手的人），learn 要学的技能，set 布置（lg, a），hit 挨打的是第几个，
+## rate 写了几率的：[抽数, …] 取在「没识破会还、识破了不还」之间；没写＝必定还手
+func _entries() -> Array:
+	return [
+		{"name": "原生反击", "who": [1, 2, 3], "rate": 0.42, "set": func(_lg, a): _cnt(a, 0.5)},
+		{"name": "布兰德瓦登反击", "who": [42, 1, 2], "learn": [1162], "rate": 0.25, "set": func(_lg, a): _cnt(a, 0.3)},
+		{"name": "蛤蟆神功", "who": [99, 1, 2], "learn": [8035], "rate": 0.17, "set": func(_lg, a): _cnt(a, 0.2)},
+		{"name": "逆鳞之怒", "who": [1, 2, 3], "rate": 0.42, "set": func(_lg, a): _with(a, 1072, true)},
+		{"name": "含责", "who": [39, 1, 2], "rate": 0.17, "set": func(lg, a): _gear(lg, a, "armor", 3673)},
+		{"name": "怒击", "who": [1, 2, 3], "rate": 0.12, "set": _rage},
+		{"name": "流水反击", "who": [173, 1, 2], "learn": [10265], "rate": 0.25},
+		{"name": "护短", "who": [86, 1, 2], "learn": [5863, 5860], "rate": 0.25, "hit": 1},
+		{"name": "乾坤大挪移", "who": [87, 1, 2], "learn": [5854, 5850], "set": func(lg, a):
+			_with(a, 2011, true)
+			lg.state.set_variable(1206, 3)},
+		{"name": "铁壁护腕", "who": [1, 2, 3], "set": _iron},
+		{"name": "震岳擂魂", "who": [131, 1, 2], "learn": [5646], "set": func(lg, a):
+			_gear(lg, a, "armor", 4570)
+			a.shield = 50.0, "again": func(_lg, a): a.shield = 50.0},
+		{"name": "殉印判决", "who": [1, 2, 3], "set": _martyr},
+		{"name": "山河守势", "who": [174, 1, 2], "set": func(lg, a):
+			_gear(lg, a, "armor", XYunshang.ROBE_FIRST)
+			XYunshang.data(a).guard_until = XYunshang.round + 5},
+		{"name": "赫耀之翼", "who": [181, 1, 2], "level": 34, "learn": [XTianqiFukong.FK_RADIANT_WINGS], "kill": true, "set": func(lg, a): XTianqiFukong.set_qi(lg, a, 3)},
+		{"name": "剥落反击", "coef": 0.1, "who": [182, 1, 2], "learn": [XTianqiMiemiezi.MM_KING_IMMORTAL, XTianqiMiemiezi.MM_KING_COUNTER], "set": _king},
+		{"name": "生态霸主", "who": [182, 1, 2], "learn": [XTianqiMiemiezi.MM_KING_IMMORTAL, XTianqiMiemiezi.MM_KING_APEX], "kill": true, "set": _king},
+		{"name": "半人马竞技场", "who": [42, 1, 2], "learn": [1153], "set": func(lg, a):
+			_seal(a, "w42")
+			XTianqiWeakAffix.mark_guide(lg, XTianqiHorsemen.fight(lg).knight, a, "w42")},
+		{"name": "太极宗师", "who": [86, 1, 2], "learn": [5863, 5860], "hit": 1, "set": func(lg, a):
+			_seal(a, "w86")
+			lg.actors[1].hp = lg.actors[1].mhp * 0.5
+			XTianqiWeakAffix.turn_begin(lg)},
+		{"name": "逆鳞（齐格鲁德）", "who": [27, 1, 2], "learn": [386, 387], "set": func(_lg, a): _seal(a, "w27")},
+		{"name": "接化发", "who": [1, 60, 2], "self": 1, "free": true, "set": func(_lg, a): _seal(a, "w60")},
+		{"name": "反扑", "who": [39, 1, 2], "learn": [1108, 1112], "hit": 1, "set": func(lg, a):
+			_seal(a, "w39")
+			lg.act(a, XDB.rec("Skills", 1112), a), "next": 2},
+	]
+
+
+func _entry(e: Dictionary) -> void:
+	var rolled := e.has("rate")
+	var roll := float(e.get("rate", 0.5))
+	# 平时：挨一记普通招，收尾后骑士掉血
+	var c := _case(e, roll)
+	var plain := _blow(c, "bash", e)
+	# 破产：收尾后骑士一滴血不掉；同一回合接着挨普通招照样还（没扣次数）
+	c = _case(e, roll)
+	if e.has("hit"):
+		_check("%s 队友被破产，自己照样还" % e.name, _blow(c, "bankrupt", e) > 0.0)
+		c = _case(e, roll)
+		XTianqiHorsemen._mark(XTianqiHorsemen.fight(c.lg), c.a).bankrupt = true
+	var bank := _blow(c, "bankrupt", e)
+	XTianqiHorsemen._mark(XTianqiHorsemen.fight(c.lg), c.a).erase("bankrupt")
+	var saved: bool = c.a.is_alive()
+	if e.get("kill", false):
+		_check("%s 破产时保命照样生效" % e.name, saved)
+	if e.has("again"):  # 破盾才还手的：盾已经被破产那一下打掉，补一面
+		e.again.call(c.lg, c.a)
+	if e.name == "反扑":
+		_check("反扑 破产没扣次数（剩几次）", int(XTianqiWeakB3B._stock(c.lg, c.a, "w39").left) == XTianqiWeakB3B._n("w39", "max"))
+	var again := e.duplicate()
+	again.hit = e.get("next", e.get("hit", 0))
+	var after := _blow(c, "bash", again) if not e.get("kill", false) else plain
+	# 识破
+	c = _case(e, roll)
+	XTianqiHorsemen._mark(XTianqiHorsemen.fight(c.lg), c.lg.actors[int(e.get("hit", 0))]).seen = 2
+	XTianqiHorsemen._mark(XTianqiHorsemen.fight(c.lg), c.a).seen = 2
+	var seen := _blow(c, "bash", e)
+	# 瘟疫线：还手不算「这次行动打过混子」，自己下次行动不该多一层不服
+	c = _case(e, roll, "plague")
+	var foe := _blow(c, "bash", e)
+	_check("%s 不记成主动打混子" % e.name, foe > 0.0 and not XTianqiHorsemen.fight(c.lg).get("hit_knight", {}).has(c.a), [foe, XTianqiHorsemen.fight(c.lg).get("hit_knight", {}).size()])
+	log_rows.append("%s｜平时 %d｜破产 %d｜破产后再挨普通招 %d｜识破 %d" % [e.name, plain, bank, after, seen])
+	_check("%s 平时会还手" % e.name, plain > 0.0, plain)
+	_check("%s 破产不还手" % e.name, bank == 0.0, bank)
+	_check("%s 破产没扣次数" % e.name, after > 0.0, after)
+	_check("%s 识破%s" % [e.name, "压住" if rolled else "不管"], seen == 0.0 if rolled else seen > 0.0, seen)
+
+
+func _case(e: Dictionary, roll: float, line := "famine") -> Dictionary:
+	var s := XTianqi.start_new_game(3, "jianxian", e.who)
+	XTianqi.take_pending()
+	for id in e.who:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+	s.map_id = 4
+	XState.current = s
+	var team := []
+	for id in e.who:
+		var m := s.actor(int(id))
+		team.append(m)
+		m.change_level(int(e.get("level", 99)))
+		m.keep_unequippable = true
+		for i in m.equips.size():
+			m.equips[i] = null
+		m.add_param(0, 1e8)
+	var a: XActor = team[int(e.get("self", 0))]
+	for t in _traited:  # 上一场加的临时反击率
+		_untrait(t)
+	_traited.clear()
+	for id in e.get("learn", []):
+		if not a.skill_ids.has(int(id)):
+			a.learn_skill(int(id))
+	for m in team:
+		m.recover_all()
+	XTianqiHorsemen.prepare(line, s, "body")
+	var lg := XBattleLogic.new()
+	lg.setup(0, s)
+	lg.turn = 1
+	lg.actors = team
+	XStateEffects.battle_turn = 1
+	XStateEffects._counter_turn.clear()
+	_roll(lg, HIGH)
+	for m in lg.actors:
+		m.hp = m.mhp
+		m.tp = 100.0
+		m.param_refresh()
+	for m in lg.actors:  # 自带的反击率先清零，免得分不清是谁还的手
+		_cnt(m, 0.0)
+	if e.has("set"):
+		e.set.call(lg, a)
+	_roll(lg, roll)
+	if e.get("kill", false):
+		a.hp = 1.0
+	var kn = XTianqiHorsemen.fight(lg).knight
+	kn.add_param(0, 1e8)
+	for i in [3, 5]:  # 双防压低：低等级角色打回去的那下也看得见
+		kn.add_param(i, 100.0 - kn.param(i))
+	kn.param_refresh()
+	return {"lg": lg, "a": a}
+
+
+## 骑士真出一招、公共事件收完，返回骑士掉了多少血
+func _blow(c: Dictionary, kind: String, e: Dictionary) -> float:
+	var lg: XBattleLogic = c.lg
+	var kn = XTianqiHorsemen.fight(lg).knight
+	var t = lg.actors[int(e.get("hit", 0))]
+	kn.hp = kn.mhp
+	var sk := XTianqiHorsemen._skill(kind, "试", 1, 1, 1000000.0 if e.get("kill", false) else float(e.get("coef", 1.0)), kind == "bankrupt", 0)
+	var rows := lg.act(kn, sk, null if e.get("free", false) else t)  # free：不点名，让引导、代接照走
+	rows.append_array(lg.run_events(kn))
+	if OS.has_environment("T1031_LOG") and OS.get_environment("T1031_LOG").contains(e.name):
+		print(kind, " ", kn.mhp - kn.hp, " ", rows.map(func(x): return [x.get("type"), x.get("hp"), x.get("text"), x.skill.name if x.get("skill") is Dictionary else "", x.get("missed"), x.get("evaded")]))
+	return kn.mhp - kn.hp
+
+
+func _gear(lg: XBattleLogic, a: XActor, kind: String, base: int) -> void:
+	XGear.force_roll = 0.5
+	var it := XGear.create(kind, base, lg.state)
+	XGear.force_roll = -1.0
+	var slot := a.equip_slots().find(int(XDB.rec("Armors", base).etypeId))
+	a.equips[maxi(slot, 1)] = it
+	a.refresh_passive()
+	a.param_mark_dirty()
+
+
+func _seal(a: XActor, key: String) -> void:
+	a.equips[0] = {"kind": "weapon", "base": 1, "etypeId": 1, "name": "测试兵器", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "wtypeId": 1, XTianqiWeakAffix.ITEM_KEY: {"key": key}}
+	a.param_mark_dirty()
+	a.param_refresh()
+
+
+func _rage(lg: XBattleLogic, a: XActor) -> void:
+	XGear.force_roll = 0.5
+	var it := XGear.create("armor", 1, lg.state)
+	XGear.force_roll = -1.0
+	it["runewords"] = [78]
+	it["runewordName"] = str(XTianqiRunewords.recipe_by_id(78).name)
+	it["_rw_clean"] = true
+	a.equips[a.equip_slots().find(4)] = it
+	a.refresh_passive()
+	a.param_mark_dirty()
+	XTianqiRunewordSigs.start(lg)
+
+
+func _iron(lg: XBattleLogic, a: XActor) -> void:
+	var it: Dictionary = XTianqiBreaker.make("tiebihuwan", "seal", lg.state, func(): return 0.5)
+	lg.state.register_gear(it)
+	XTianqiAffixRoll.set_affixes(it, [])
+	a.equips[0] = it
+	a.refresh_passive()
+	a.param_mark_dirty()
+
+
+func _martyr(lg: XBattleLogic, a: XActor) -> void:
+	for i in 5:
+		var it := {"kind": "armor", "name": "测试", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3}
+		XTianqiQiyinEffects.mark(it, {"kind": "set", "seal": "xun", "part": ["head", "body", "hands", "waist", "feet"][i]})
+		while a.equips.size() <= i + 1:
+			a.equips.append(null)
+		a.equips[i + 1] = it
+	a.refresh_passive()
+	a.param_mark_dirty()
+
+
+func _king(lg: XBattleLogic, _a: XActor) -> void:
+	XTianqiMiemiezi.set_king(true, lg.state)
+
+
+func _cnt(a: XActor, v: float) -> void:
+	_trait(a, 6, v - a.cnt)
+	_traited.append(a)

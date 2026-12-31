@@ -606,7 +606,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var hp_dmg := float(r.get("hp", 0.0))
 	# 被攻击时的判决（殉印 5 件）：敌人这次行动打中持有者，反击一次
 	if u is XEnemy and t is XActor and hit and hp_dmg > 0.0 and _has(logic, t, "judgment:on_hit") and t.is_alive():
-		if not f.is_empty() and not f.hit_on_holder.has(t):
+		if not f.is_empty() and not f.hit_on_holder.has(t) and XTianqiHorsemen.counter_mult(logic, t) > 0.0:
 			f.hit_on_holder[t] = true
 			_lose_hp(logic, u, floorf(XTianqiNoX6.scale_direct(t, u, floorf(t.mhp * float(_p(logic, t, "judgment:on_hit").max_hp_pct) / 100.0) * XTianqiResist.mech_rate(logic, t, u, "qiyin:judgment"))), st.logs)  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 	if not (u is XActor) or f.is_empty() or not is_same(f.u, u):
