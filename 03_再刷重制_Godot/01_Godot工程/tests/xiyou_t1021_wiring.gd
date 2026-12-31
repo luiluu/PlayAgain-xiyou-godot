@@ -59,7 +59,10 @@ func _tide_order() -> void:
 
 
 ## 队友幸运远高于施放者时：改前挂不上，改后每次都挂上
+## 注：T1020 已令启封同阵营幸运倍数恒 1；此处单测 T1021 把 hitType 改 0 的回退对照，临时关 DEBUFF_LUCK 还原原版高幸运差阻断
 func _ally_hit() -> void:
+	var prev_luck := XTianqiCombat.DEBUFF_LUCK
+	XTianqiCombat.DEBUFF_LUCK = false
 	for row in [[96, 8155, 1124], [96, 4442, 704]]:
 		for on in [false, true]:
 			_sw(on)
@@ -74,6 +77,7 @@ func _ally_hit() -> void:
 				lg.execute(u, XDB.rec("Skills", row[1]), t, true)
 				got += int(t.is_state_affected(row[2]))
 			_check("ally_%d_%s" % [row[1], on], got == (12 if on else 0), got)
+	XTianqiCombat.DEBUFF_LUCK = prev_luck
 
 
 ## 我方能用的技能里，对队友、对自己的主动技都不走命中判定
