@@ -520,66 +520,63 @@ static func _state_of(logic) -> XState:
 	return XState.current
 
 
-## 推断敌人当前对应的元素档案（含源类型与阶段）
+## 这只怪用哪副牌（元素 v0.7 第 4.4 节）：先看它是谁，再看长到什么阶段。首领长到化形、终焉也留自己整副；只有不是首领的怪化形、终焉后才继承本层无效。
+## | 顺序 | 身份 | 用哪副牌 | source |
+## | 1 | 骑士：影子（35 层）／决战（36 层，三阶段）／生存战 | yingzi／knight:阶段／没有 | yingzi／knight／survival |
+## | 2 | 鸿钧（34 层） | hongjun | hongjun |
+## | 3 | 七印里副本首领 | dungeon_boss:qiyin_敌人号 | dungeon_boss |
+## | 4 | 1～33 层守层者本人、变身后的守层者、切磋里的马老师 | 本层牌组 | guardian |
+## | 5 | 深渊首领、塔外首领、心魔、七首之龙（XTianqiCombat.is_boss 认的其余首领） | dungeon_boss:敌人号 | dungeon_boss |
+## | 6 | 其余的怪（小怪、稀有、七印精英、骑士援军）长到化形、终焉 | 只有本层无效 | alien |
+## | 7 | 其余的怪没到化形 | 没有 | 空 |
+## 合成怪（horseman 非空）的敌人号只是借来的外观，不拿它查守层表（七印有五位首领借 1～19 层守层者的号，T1016）
 static func enemy_profile(e, logic = null, s = null) -> Dictionary:
 	if s == null:
 		s = _state_of(logic)
 	if not deck_on(s) or not (e is XEnemy):
-		return {"weak": [], "resist": [], "immune": [], "source": "", "phase": 0}
+		return _profile()
 	var enemy := e as XEnemy
-	# 1) 34 鸿钧：守层者本人，终焉了也留自己的 2 弱 2 抗 1 免（元素 v0.7 第 4.4 节，T1016）
-	if str(enemy.horseman.get("rec", {}).get("_ref", "")) == "hongjun":
-		var hd := fixed_deal(s, "hongjun")
-		hd["source"] = "hongjun"
-		hd["phase"] = 1
-		return hd
-	# 2) 天启四骑士（35 层影子 vs 36 层本体）
+	var rec: Dictionary = enemy.horseman.get("rec", {})
+	var ref := str(rec.get("_ref", ""))
 	if bool(enemy.horseman.get("knight", false)):
 		var hf: Dictionary = logic.get_meta(XTianqiHorsemen.META, {}) if logic != null else {}
-		if str(hf.get("mode", "")) == "shadow":
-			var yd := fixed_deal(s, "yingzi")
-			yd["source"] = "yingzi"
-			yd["phase"] = 1
-			return yd
-		if str(hf.get("mode", "")) == "survival":
-			return {"weak": [], "resist": [], "immune": [], "source": "survival", "phase": 0}
+		match str(hf.get("mode", "")):
+			"shadow":
+				return _profile(fixed_deal(s, "yingzi"), "yingzi", 1)
+			"survival":
+				return _profile({}, "survival")
 		var phase := int(enemy.get_meta("tianqi_elem_phase", int(hf.get("phase", 1))))
-		var kd := fixed_deal(s, "knight", phase)
-		kd["source"] = "knight"
-		kd["phase"] = phase
-		return kd
-	# 3) 1~33 层守层者本人，化形、终焉了也照本层整副（元素 v0.7 第 4.4 节，T1016；T322：残血变身后照本层守层者那副，XGuardianRework.transform_floor）
-	var gfloor := XGuardianRework.floor_of(enemy.enemy_id)
+		return _profile(fixed_deal(s, "knight", phase), "knight", phase)
+	if ref == "hongjun":
+		return _profile(fixed_deal(s, "hongjun"), "hongjun", 1)
+	var qiyin_boss := ref == "qiyin" and (enemy.boss_difficulty_boss or bool(rec.get("_qiyin_boss", false)))
+	if qiyin_boss:
+		return _profile(fixed_deal(s, "dungeon_boss:qiyin_%d" % enemy.enemy_id), "dungeon_boss")
+	var gfloor := XGuardianRework.floor_of(enemy.enemy_id) if enemy.horseman.is_empty() else 0
 	if gfloor <= 0:
 		gfloor = XGuardianRework.transform_floor(enemy)
 	if gfloor <= 0:
 		gfloor = enemy.spar_floor  # T880 马老师的弱抗表照同层守层者
 	if gfloor >= 1 and gfloor <= 33:
-		var fd2 := floor_deck(s, gfloor)
-		return {"weak": fd2.weak.duplicate(), "resist": fd2.resist.duplicate(), "immune": fd2.immune.duplicate(), "source": "guardian", "floor": gfloor, "phase": 0}
-	# 4) 其余化形/终焉级异化怪：只继承当前楼层「免疫」
+		return _profile(floor_deck(s, gfloor), "guardian", 0, gfloor)
+	if ref != "qiyin" and XTianqiCombat.boss_or(enemy, XEnemy.boss_id(enemy.enemy_id)):
+		return _profile(fixed_deal(s, "dungeon_boss:%d" % enemy.enemy_id), "dungeon_boss")
 	if logic != null:
 		for row in XTianqiAlienGear.alien_units(logic):
 			if is_same(row.get("enemy"), enemy) and str(row.get("level", "")) in ["huaxing", "zhongyan"]:
 				var af := _active_floor(logic, s)
-				var fd := floor_deck(s, af)
-				return {"weak": [], "resist": [], "immune": fd.immune.duplicate(), "source": "alien", "floor": af, "phase": 0}
-	# 5) 里副本 / 塔外首领（只含 Boss 本体；七印精英等普通怪走常规无弱抗免）
-	var rec_dict: Dictionary = enemy.horseman.get("rec", {})
-	var ref_kind := str(rec_dict.get("_ref", ""))
-	if ref_kind == "qiyin":
-		if enemy.boss_difficulty_boss or bool(rec_dict.get("_qiyin_boss", false)):
-			var db := fixed_deal(s, "dungeon_boss:qiyin_%d" % enemy.enemy_id)
-			db["source"] = "dungeon_boss"
-			db["phase"] = 0
-			return db
-		return {"weak": [], "resist": [], "immune": [], "source": "", "phase": 0}
-	if XTianqiCombat.boss_or(enemy, XEnemy.boss_id(enemy.enemy_id)):
-		var db2 := fixed_deal(s, "dungeon_boss:%d" % enemy.enemy_id)
-		db2["source"] = "dungeon_boss"
-		db2["phase"] = 0
-		return db2
-	return {"weak": [], "resist": [], "immune": [], "source": "", "phase": 0}
+				return _profile({"immune": floor_deck(s, af).immune}, "alien", 0, af)
+	return _profile()
+
+
+## enemy_profile 的返回格式：弱、抗、免各抄一份，不把存档里的牌交出去
+static func _profile(deck := {}, source := "", phase := 0, floor_no := 0) -> Dictionary:
+	var out := {"source": source, "phase": phase}
+	for k in ["weak", "resist", "immune"]:
+		out[k] = (deck.get(k, []) as Array).duplicate()
+	if floor_no > 0:
+		out["floor"] = floor_no
+	return out
 
 
 static func is_boss_enemy(e) -> bool:
