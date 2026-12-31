@@ -59,6 +59,41 @@ func _run(s: XState, n: int, boss := false, earth := false, wear := true) -> Dic
 	return out
 
 
+## 整场总伤害：n 次普攻累加。high＝目标物抗抬到与攻击相当；no_armor＝追加照出、碎甲打上立刻拿掉
+func _total(s: XState, n: int, high: bool, no_armor: bool) -> float:
+	s.party.clear()
+	s.battle_slots.clear()
+	s.add_actor(4)
+	var a: XActor = s.actor(4)
+	a.change_level(18)
+	var logic := XBattleLogic.new()
+	logic.setup(3, s, XBattleRandom.create("0000000000001032"))
+	a.equips[0] = XGear.template("weapon", 426)
+	var e: XEnemy = logic.enemies[0]
+	var p: Array = []
+	for i in 8:
+		p.append(e.param(i))
+	p[0] = 1e9
+	if high:
+		p[3] = float(a.atk)
+	e.zq_ref = {"p": p, "k": 1.0}
+	e.hp = e.mhp
+	logic.act(a, XDB.rec("Skills", 1), e)
+	var sum := 0.0
+	var left := 0
+	for i in n:
+		e.hp = e.mhp
+		if e.is_state_affected(12) and (no_armor or left <= 0):
+			e.remove_state(12)
+		var logs := logic.act(a, XDB.rec("Skills", 1), e)
+		sum += float(e.mhp) - float(e.hp)
+		if logs.any(func(l): return str(l.get("type", "")) == "action" and bool(l.get("recast", false))) and e.is_state_affected(12):
+			left = 3
+		else:
+			left -= 1
+	return sum
+
+
 func _mid(x: Array) -> float:
 	var v := x.duplicate()
 	v.sort()
@@ -77,8 +112,21 @@ func _ready() -> void:
 	var r := _run(s, 300)
 	_check("proc.rate", r.procs > 90 and r.procs < 150, r.procs)
 	_check("proc.state", r.states == r.procs and r.stray == 0, [r.states, r.stray])
-	var ratio := _mid(r.extra) / maxf(1.0, _mid(r.plain))
-	_check("proc.extra_25pct", ratio > 1.18 and ratio < 1.32, ratio)
+	var whole := _mid(r.extra) / maxf(1.0, _mid(r.plain))  # 触发那一次「普攻＋追加」÷ 没触发的普攻
+	var ratio := whole - 1.0  # 追加一击 ÷ 同条件普攻
+	_check("proc.extra_only_25pct", ratio > 0.2 and ratio < 0.3, ratio)
+	var armor: int = int(XTianqiGearBookFx.entry_for("weapon", 426).then_state)
+	for high in [false, true]:  # 整场总伤害：同一把武器、同一套普攻；碎甲按 3 回合（每回合一次普攻）自己到期
+		XTianqiGearBookFx.BONE_CRUSH = false
+		var t0 := _total(s, 800, high, false)
+		XTianqiGearBookFx.BONE_CRUSH = true
+		var t1 := _total(s, 800, high, true)
+		var t2 := _total(s, 800, high, false)
+		var all := t2 / t0 - 1.0
+		var extra_part := t1 / t0 - 1.0
+		print("CHECK total high_def=", high, " off=", t0, " extra_only=", extra_part, " armor=", all - extra_part, " all=", all)
+		_check("total.extra_gain.%s" % ("high" if high else "low"), extra_part > 0.08 and extra_part < 0.13, [all, extra_part])
+	_check("total.armor_state", armor == 12, armor)
 	_check("state.turns", r.turns.keys() == [3], r.turns)
 	var eb := _run(s, 60, true)
 	_check("boss.turns", eb.states > 0 and eb.turns.keys() == [2], eb.turns)
@@ -96,6 +144,6 @@ func _ready() -> void:
 	XState.current = west
 	_check("west.none", not XTianqiGearBookFx.on() and XTianqiGearBookFx.entry_for("weapon", 426).is_empty())
 	kit.teardown()
-	print("CHECK ratio=", ratio, " procs=", r.procs, " resist=", [res.procs, res.states])
+	print("CHECK extra_over_plain=", ratio, " procs=", r.procs, " resist=", [res.procs, res.states])
 	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1032_bone_crush", "passed": passed, "total": checks.size()}))
 	get_tree().quit.call_deferred(0 if passed == checks.size() else 1)
