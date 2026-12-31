@@ -1606,6 +1606,9 @@ func _traits_set_now(code: int) -> Array:
 		for id in passive_state_resists():
 			if not out.has(id):
 				out.append(id)
+		for id in XTianqiBuffType.resists(self):  # T1029：启封按类型免疫（<ImmunityBuff>）
+			if not out.has(id):
+				out.append(id)
 	return out
 
 func passive_state_resists() -> Array:

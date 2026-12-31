@@ -1505,7 +1505,7 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 			var rate := clampf(float(c[1]), 0.0, 1.0)
 			var prob := rem * rate
 			rem *= (1.0 - rate)
-			if prob <= 0.0:
+			if prob <= 0.0 or (c.size() > 5 and c[5]):  # T1029：打倒了才追的不算进预计伤害
 				continue
 			var cast: Dictionary = XTianqiWeakB2A.follow_form(logic, actor, c[0])
 			var scale := float(c[2])

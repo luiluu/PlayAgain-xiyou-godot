@@ -4306,6 +4306,7 @@ func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 			_establish(u, t, r)  # 天启篇元素免疫（0%）跳过零伤害触发链：respond／establish 不跑
 	for eff in ([] if XTianqiAttackLine.is_tail(self) else skill.get("effects", [])):  # T977：尾击不挂状态
 		_effect(u, t, eff, r)
+	XTianqiBuffType.cleanse(self, u, skill, t)  # T1029：启封按类型净化（<Remove BuffType>）
 	if XTianqiAttackLine.pojia_hit(self, u, skill, t):  # T860：道法破甲，所有主动攻击招命中都能挂
 		_effect(u, t, {"code": 21, "dataId": 0, "value1": 1.0, "value2": 0.0, "only": XTianqiAttackLine.POJIA_STATE}, r)
 	_otb_target_shift(skill, t)

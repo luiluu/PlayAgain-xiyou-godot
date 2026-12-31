@@ -6496,6 +6496,13 @@
     "272": {"turns": 3, "auto": 2},
     "274": {"turns": 1, "auto": 2}
   }
+ },
+ "T1029": {
+  "_note": "T1029：卡面写了没生效的。2318 原版备注只有毒／诅咒／混乱，卡面还写着黑暗，补上（原版类型分两种写法：黑暗＝致盲 37，暗黑＝黑暗 5）；2064 击倒后再放一次。按类型净化、免疫的规则在 XTianqiBuffType。false＝XTianqiBase.TUNE_T1029＋XTianqiSkills.reload_table()",
+  "skills": {
+    "2318": {"note_sub": [["\\n</Remove BuffType>", "\n黑暗\n暗黑\n</Remove BuffType>"]]},
+    "2064": {"follow": [{"cast": 2064, "rate": 1, "on_kill": true}]}
+  }
  }
  }
 }

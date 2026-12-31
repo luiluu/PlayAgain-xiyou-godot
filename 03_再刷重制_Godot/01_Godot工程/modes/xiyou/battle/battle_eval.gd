@@ -423,6 +423,10 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 			score += 6500.0
 		if code == 34 and fri and buff < 0:
 			score += 16000.0
+	if fri:
+		for id in XTianqiBuffType.cleansable(rec, t):  # T1029：按类型净化，和效果 22 同样算分
+			if harmful_state(id):
+				score += 40000.0 if int(XDB.rec("States", id).get("restriction", 0)) > 0 else 16000.0
 	return score
 
 

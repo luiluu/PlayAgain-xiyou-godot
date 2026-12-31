@@ -14,7 +14,7 @@ extends RefCounted
 ## w35：圣临一击的盾改套给生命比例最低的队友（序列里改对象，再次释放重放同一份），出手不回 TP；她给的那面盾被打掉时回 TP。
 ## w39：护体后不接乱舞；她给的盾被敌人打掉几面，整根打完就对那个敌人还几次半伤冲锋，每次护体最多 max 次；一面没破就散了，补上那次乱舞。
 ## w54：敌人这一根给队友新挂上的普通减益（states 清单）搬一个到他身上，每回合一个、最多背 max 个；放狂乱*灭（2067）收尾震碎一个。
-## w89：自己放招不再带出说唱；每回合第一次被打中后开唱，防御着多回一点。
+## w89：自己放招不再带出说唱；每回合第一次被打中后开唱，防御着多回一点；整回合没挨打，回合末补唱一次。
 
 const SHIELD := 105
 const SAND := 112
@@ -22,6 +22,9 @@ const RAGE_CAST := 386
 const CHARGE := 1108
 const DANCE := 1114
 const SONG := 5930
+
+## 虎姐整回合没挨打，回合末补唱一次（T1029）。false＝没挨打就不唱
+static var ENCORE := true
 
 static var _installed := false
 
@@ -480,10 +483,27 @@ class Tiger extends Base:
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var a = XTianqiWeakB3B.holder(logic, "w89")
-		if a == null or not XTianqiWeakB3B.struck(f, a) or not XTianqiSkills.owns(a, XTianqiWeakB3B._n("w89", "need")) or not XTianqiWeakB3B.can_sing(logic, a) or not XTianqiWeakAffix.take_turn(logic, a, "w89"):
+		if a == null or not XTianqiWeakB3B.struck(f, a):
+			return []
+		XTianqiWeakB3B._stock(logic, a, "w89").hit = int(logic.turn)
+		if not XTianqiSkills.owns(a, XTianqiWeakB3B._n("w89", "need")) or not XTianqiWeakB3B.can_sing(logic, a) or not XTianqiWeakAffix.take_turn(logic, a, "w89"):
 			return []
 		return [XTianqiWeakB3B._say("返场：%s 即兴开唱！" % XTianqiWeakB3B._name(a))] \
 			+ XTianqiWeakB3B.strike(logic, a, XTianqiWeakB3B.SONG, {"heal_pct": XTianqiWeakB3B._n("w89", "guard_heal" if a.guarding else "heal")}, logic.alive(logic.actors))
+
+	## T1029：整回合没挨过打，回合末补唱一次（治疗按 heal，不算防御那一档）
+	func turn_last(logic) -> void:
+		var a = XTianqiWeakB3B.holder(logic, "w89")
+		if not XTianqiWeakB3B.ENCORE or a == null or int(XTianqiWeakB3B._stock(logic, a, "w89").get("hit", -9)) == int(logic.turn) or not XTianqiSkills.owns(a, XTianqiWeakB3B._n("w89", "need")) \
+				or not XTianqiWeakB3B.can_sing(logic, a) or logic.is_over() or logic.alive(logic.enemies).is_empty() or not XTianqiWeakAffix.take_turn(logic, a, "w89"):
+			return
+		var st := XTianqiWeakAffix._store(logic)
+		XTianqiWeakAffix.root_begin(logic, a, XDB.rec("Skills", XTianqiWeakB3B.SONG))
+		XTianqiWeakAffix.set_kind(logic, XTianqiWeakAffix.DERIVED)
+		var logs: Array = [XTianqiWeakB3B._say("返场：%s 压轴开唱！" % XTianqiWeakB3B._name(a))] \
+			+ XTianqiWeakB3B.strike(logic, a, XTianqiWeakB3B.SONG, {"heal_pct": XTianqiWeakB3B._n("w89", "heal")}, logic.alive(logic.actors))
+		st.frames.pop_back()
+		XTianqiWeakB3B._late(logic, logs)
 
 	func badge(logic, b) -> String:
 		return "待返场" if b is XActor and int(b.actor_id) == 89 and XTianqiWeakB5A.wears(logic, b, "w89") and XTianqiSkills.owns(b, XTianqiWeakB3B._n("w89", "need")) and XTianqiWeakAffix.turn_count(logic, b, "w89") < 1 else ""
