@@ -154,7 +154,7 @@ func _power_phoenix() -> void:
 
 
 func _debuffs(m) -> Array:
-	return m.state_ids.filter(func(x): return int(x) in [24, 959, 962])
+	return m.state_ids.filter(func(x): return int(x) in [24, 25, 959])
 
 
 func _power_clear() -> void:
@@ -166,7 +166,7 @@ func _power_clear() -> void:
 			a.learn_skill(5702)
 		var mates: Array = lg.actors.filter(func(m): return m != a)
 		for m in lg.actors:
-			for id in [24, 959, 962]:
+			for id in [24, 25, 959, 962]:  # 24/25/959 可净化减益；962 机器故障（T1020 不可净化代价）应留住
 				m.add_state(id)
 		var had := lg.actors.map(func(m): return _debuffs(m).size())
 		var down: XActor = mates[0]
@@ -177,14 +177,15 @@ func _power_clear() -> void:
 		var down_ids := down.state_ids.duplicate()
 		var keep: Dictionary = {}
 		for m in mates:
-			keep[m] = m.state_ids.filter(func(x): return not int(x) in [24, 959, 962])
+			keep[m] = m.state_ids.filter(func(x): return not int(x) in [24, 25, 959])
 		_cast(lg, a, 5691)
 		var tag := "clear.power" if power else "clear.plain"
 		_check(tag + ".setup", had.all(func(n): return n == 3) and mates.size() >= 2, had)
 		_check(tag + ".self", _debuffs(a).is_empty(), a.state_ids)
+		_check(tag + ".self_keeps_962", a.state_ids.has(962), a.state_ids)
 		_check(tag + ".mates", mates.slice(1).all(func(m): return _debuffs(m).size() == (2 if power else 3)), mates.map(_debuffs))
 		_check(tag + ".only_debuff", mates.slice(1).all(func(m): return keep[m].all(func(x): return m.state_ids.has(x))), mates.map(func(m): return m.state_ids))
-		_check(tag + ".down", down_ids.has(24) and _debuffs(down) == down_ids.filter(func(x): return int(x) in [24, 959, 962]), [down_ids, down.state_ids])
+		_check(tag + ".down", down_ids.has(24) and _debuffs(down) == down_ids.filter(func(x): return int(x) in [24, 25, 959]), [down_ids, down.state_ids])
 		_check(tag + ".cooldown", int(a.cooldowns.get(5691, 0)) >= 6, a.cooldowns)
 		down.remove_state(24)
 		down.remove_state(1)
@@ -269,14 +270,14 @@ func _brand_clear() -> void:
 		var lg: XBattleLogic = o.lg
 		a.learn_skill(5702)
 		for m in lg.actors:
-			for id in [24, 959, 962]:
+			for id in [24, 25, 959, 962]:
 				m.add_state(id)
 		var tag := "brand_clear.self_over" if over_self else "brand_clear"
 		_check(tag + ".setup", lg.actors.all(func(m): return _debuffs(m).size() == 3), lg.actors.map(_debuffs))
 		_cast(lg, a, 5691)
 		_check(tag + ".over_kept", _debuffs(o.over).size() == 3, _debuffs(o.over))
 		_check(tag + ".rest", o.rest.all(func(m): return _debuffs(m).size() == 2), o.rest.map(_debuffs))
-		_check(tag + ".self", _debuffs(a).is_empty(), a.state_ids)
+		_check(tag + ".self", _debuffs(a).is_empty() and a.state_ids.has(962), a.state_ids)
 		a.forget_skill(5702)
 		_close_brand(o)
 

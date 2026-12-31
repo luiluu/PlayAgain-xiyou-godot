@@ -265,7 +265,7 @@ class Minato:
 				continue
 			logic._shift(t, int(sp.get("shift", -1)), false)  # 下一回合的顺序后推（本回合不动）
 			var turns := XTianqiWeakAffix.boss_turns(t, sid, int(sp.get("turns", 2)))
-			if sid > 0 and turns > 0:
+			if sid > 0 and turns > 0 and XTianqiCombat.foe_lands(logic, f.get("user"), t, sid):
 				logic._state_add(t, sid)
 				if t.state_ids.has(sid):
 					t.state_turns[sid] = turns  # 不叠加，重复上只刷新；被抵抗、免疫没挂上就不写回合

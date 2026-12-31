@@ -339,6 +339,8 @@ static func on_act(logic, u, skill) -> void:
 ## 坏状态：行动限制、HP 再生为负、能力值倍率 <1、xparam 为负、属性有效度 >1
 static func debuff_state(id: int) -> bool:
 	var rec := XDB.rec("States", id)
+	if XSideStatus.unified():
+		return not rec.is_empty() and XSideStatus.debuff_tab(rec)  # T1020 返修 1
 	if int(rec.get("restriction", 0)) > 0:
 		return true
 	for tr in rec.get("traits", []):

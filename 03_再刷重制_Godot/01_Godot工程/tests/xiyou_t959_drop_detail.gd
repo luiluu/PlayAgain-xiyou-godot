@@ -455,8 +455,8 @@ func _run() -> void:
 	c1659.refresh_embed()
 	await frames(3)
 	var c1659_hits := c1659.state_hits().filter(func(h): return int(h.state_id) == 527)
-	# 魔刀-地域烙印：仅「开场」带引号的「必中」命中 1 次，普攻行裸词「必中」不再误标（修前为 2 次）
-	check("p3_1_w1659_card_only_quoted_hit", c1659_hits.size() == 1, c1659_hits)
+	# 魔刀-地域烙印：T1023 删了开场挂「必中」那一行，普攻行裸词「必中」仍不许被标成状态
+	check("p3_1_w1659_card_only_quoted_hit", c1659_hits.is_empty(), c1659_hits)
 	c1659.queue_free()
 	await frames(1)
 	# ----------------------------------------------------------

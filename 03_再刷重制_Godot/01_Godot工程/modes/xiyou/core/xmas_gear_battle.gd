@@ -572,12 +572,14 @@ static func _pick_one(logic, items: Array, tag: String):
 	return items[idx]
 
 
-static func _try_add_state(target: XBattler, state_id: int, logic = null, chance := 1.0, tag := "") -> bool:
+static func _try_add_state(target: XBattler, state_id: int, logic = null, chance := 1.0, tag := "", by = null) -> bool:
 	if target == null or not target.is_alive():
 		return false
 	if target.traits_set(XBattler.TRAIT_STATE_RESIST).has(state_id):
 		return false
 	var rate := clampf(chance * float(target.traits_pi(XBattler.TRAIT_STATE_RATE, state_id)), 0.0, 1.0)
+	if logic != null and by != null and XTianqiCombat.foe_debuff(logic, by, target):
+		rate = clampf(XTianqiCombat.foe_rate(logic, by, target, state_id, chance), 0.0, 1.0)  # 启封（T1020 返修 1）：和技能同一条判定
 	if rate <= 0.0:
 		return false
 	if rate < 1.0:
@@ -686,7 +688,7 @@ static func battle_setup(logic) -> Array:
 	if bell_holder != null:
 		var affected: Array = []
 		for e in _alive_enemies(logic):
-			if _try_add_state(e, XXmas.STATE_BELL_SLOW, logic, 1.0, "bell_slow"):
+			if _try_add_state(e, XXmas.STATE_BELL_SLOW, logic, 1.0, "bell_slow", bell_holder):
 				affected.append(e)
 		if not affected.is_empty():
 			logs.append({"type": "xmas_bell_slow", "user": bell_holder, "targets": affected, "state": XXmas.STATE_BELL_SLOW})
@@ -817,13 +819,13 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 
 	# 3. 雪绒护手：攻击命中敌方有几率冰冻 1 回合
 	if has_gear(ax, "armor", XXmas.ARMOR_SNOW_GLOVES) and enemy.is_alive():
-		if _try_add_state(enemy, STATE_SNOW_FREEZE, logic, SNOW_GLOVES_FREEZE_CHANCE, "snow_freeze"):
+		if _try_add_state(enemy, STATE_SNOW_FREEZE, logic, SNOW_GLOVES_FREEZE_CHANCE, "snow_freeze", ax):
 			logs.append({"type": "xmas_snow_freeze", "user": ax, "target": enemy, "state": STATE_SNOW_FREEZE})
 			logs.append({"type": "battle_text", "text": "【雪绒护手】%s 陷入寒霜冰冻！" % enemy.display_name()})
 
 	# 4. 冬青棘环·漩涡触角（holly=3）：普攻 12% 几率让目标本回合物防 -20%
 	if enemy.is_alive() and ax.is_attack(skill) and holly_choices_of(ax).has(3):
-		if _try_add_state(enemy, STATE_HOLLY_VORTEX_DEF, logic, HOLLY_VORTEX_CHANCE, "holly_vortex"):
+		if _try_add_state(enemy, STATE_HOLLY_VORTEX_DEF, logic, HOLLY_VORTEX_CHANCE, "holly_vortex", ax):
 			logs.append({"type": "xmas_holly_vortex", "user": ax, "target": enemy, "state": STATE_HOLLY_VORTEX_DEF})
 			logs.append({"type": "battle_text", "text": "【漩涡触角】触角缠绕，%s 物防降低！" % enemy.display_name()})
 
