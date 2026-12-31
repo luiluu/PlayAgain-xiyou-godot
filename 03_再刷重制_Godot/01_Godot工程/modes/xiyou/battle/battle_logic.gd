@@ -962,7 +962,9 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 func pay_hp(u: XBattler, skill: Dictionary) -> void:
 	var cost := skill_hp_cost(u, skill)
 	if not XAlienBattle.pay_hp(self, u, cost):
+		var was := u.hp
 		u.hp -= cost
+		XTianqiRelicFx.paid_hp(u, skill, was - u.hp)  # T1022 碎音冷瑶
 
 func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if skill.is_empty():
@@ -4420,6 +4422,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiFukong.hp_damage(self, u, t, value)  # 天启篇芙空（T647）：赫耀之翼有龙气受致命伤留 1 点并预约反击
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
+	var relic_shield := t.shield  # T1022 震岳擂魂：打之前的护盾
 	var fk_shield = null if ql else XTianqiFukong.strip_shield(u, t, item)  # T648（5.3 挂点 5）：红光路龙闪无视护盾，原生护盾与账本护盾都摘下、结算完放回
 	var prev_aizen_direct := _aizen_direct
 	_aizen_direct = not ql and (not item.is_empty() or _horseman_direct)
@@ -4439,6 +4442,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	XTianqiXinmoTraits.after_hp(self, u, t, value, hubris_before, item)  # 天启篇心魔特点（T318）：沾尘挂弱化、透骨叠／消骨裂
 	XTianqiBrandRealm.note_hit(self, t, value, hubris_before)  # 天启篇逆命境底（T514）：只记「真掉了血」，回复等这一击结算完（apply／horseman_strike 末尾）
 	XTianqiAbyssWeapons.seg_end(self, abyss_seg)
+	XTianqiRelicFx.after_hp(self, u, t, value, relic_shield)  # T1022 专属法宝特效：破盾、挨打
 	return out
 
 
@@ -4656,8 +4660,10 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				rounded = maxf(1.0, rounded)
 			if base > 0.0 and rounded == 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(state):
 				return
-			v = rounded
+			v = XTianqiRelicFx.bleed(u, t, r.skill, rounded)  # T1022 豹鸣：扣血最低留 1 点
+			var hp_was := t.hp
 			_action_resources.gain(t, "hp", v)
+			XTianqiRelicFx.bled(u, t, r.skill, hp_was - t.hp)
 			r.hp = -v
 			r.record_hp = float(r.get("record_hp", 0.0)) + floorf(maxf(0.0, -v))
 		12:
