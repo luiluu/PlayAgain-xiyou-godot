@@ -3410,6 +3410,7 @@ const FIGHT_MARKS := [WOUND_STACK_META, WOUND_TURN_META, WOUND_FULL_META, PUT_ME
 
 ## 开战（XBattleLogic._start_battle_effects）和战斗结束：全队（含助力位、替补）和敌人一起清
 static func clear_fight(logic) -> void:
+	XTianqiOldSkills.zhang_clear(logic)
 	var all: Array = logic.actors + logic.enemies
 	if logic.state != null:
 		all = all + logic.state.members()

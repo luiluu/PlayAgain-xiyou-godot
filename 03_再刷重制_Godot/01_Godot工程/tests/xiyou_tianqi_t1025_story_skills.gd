@@ -22,6 +22,8 @@ func _run() -> void:
 	await _zhang()
 	_zhang_fight()
 	_zhang_count()
+	_zhang_blocked()
+	_zhang_mates()
 	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -270,7 +272,7 @@ func _zhang() -> void:
 		_check("zhang_at_%d" % row[0], a.skill_ids.has(5870) == row[1] and a.skill_ids.has(5856) != row[1] and (int(s.variable(1201)) == 77) != row[1], [a.skill_ids, s.variable(1201)])
 	var text := str(_nested(1600))
 	_check("zhang_choice", text.contains("1.2 万") and not text.contains("一万以上"))
-	_check("zhang_god_card", ["不能再主动出手", "每造成 4 次伤害", "一招最多触发一次", "每回合最多三次", "+20%"].all(func(t): return str(XDB.rec("Skills", 5870).note).contains(t)), XDB.rec("Skills", 5870).note)
+	_check("zhang_god_card", ["不能再主动出手", "每造成 4 次伤害", "单次出招最多触发 1 次", "每回合最多 3 次", "受控或被封时不出手", "+20%"].all(func(t): return str(XDB.rec("Skills", 5870).note).contains(t)), XDB.rec("Skills", 5870).note)
 	_check("zhang_card", str(XDB.rec("Skills", 5856).note).contains("1.2 万") and not str(XDB.rec("Skills", 5856).note).contains("15000"))
 
 
@@ -283,8 +285,8 @@ func _hit(lg: XBattleLogic, u: XBattler, sk: int, e: XEnemy) -> Array:
 	return logs.filter(func(l): return l is Dictionary and l.get("type") == "action" and l.get("user") is XActor).map(func(l): return [int(l.user.actor_id), int(l.skill.id)])
 
 
-func _zhang_logic(form: int, god: bool) -> XBattleLogic:
-	var s := _state([86, 1, 2])
+func _zhang_logic(form: int, god: bool, mates := [1, 2]) -> XBattleLogic:
+	var s := _state([86] + mates)
 	var a: XActor = s.actor(86)
 	for i in [5859, 5861, 5870]:
 		a.forget_skill(i)
@@ -305,10 +307,11 @@ func _zhang_logic(form: int, god: bool) -> XBattleLogic:
 	return lg
 
 
-## 陆地神仙的计数：多段、群攻按真打中的次数算；防御不算；没满的次数带到下一回合、下一场；太极进攻已经挂上之后的持续掉血不算
+## 陆地神仙的计数：多段、群攻按真打中的次数算；防御不算；没满的次数带到下一回合，开新战斗归零；太极进攻已经挂上之后的持续掉血不算
 func _zhang_count() -> void:
 	var lg := _zhang_logic(5859, true)
 	var m: XActor = lg.state.actor(1)
+	var z: XActor = lg.state.actor(86)
 	var e: XEnemy = lg.enemies[0]
 	var v := func() -> int: return int(lg.state.variable(1205))
 	var n0: int = v.call()
@@ -329,13 +332,103 @@ func _zhang_count() -> void:
 	lg.state.set_variable(1205, 0)
 	seen = _hit(lg, m, 5862, e)
 	_check("count_group", lg.enemies.size() == 3 and seen.count([86, 5860]) == 1 and v.call() == 0, [seen, v.call(), lg.enemies.size()])   # 三个敌人各四段＝12 次，一招还是只触发一次
+	lg.turn += 1
+	lg.state.set_variable(1205, 0)
+	e.shield = 1e12
+	var hp := e.hp
+	lg.act(m, XDB.rec("Skills", 1), e)
+	lg.run_events()
+	_check("count_shield", e.hp == hp and e.shield < 1e12 and v.call() == 1, [hp - e.hp, e.shield, v.call()])   # 护盾全挡下的照「造成伤害时」的被动一样算
+	e.shield = 0.0
+	lg._extra_hit = {"rate": 0.5}
+	XTianqiOldSkills.zhang_hit(lg, z)
+	lg._push_states(m, XDB.rec("Skills", 1), e, 100.0)
+	_check("count_tail", v.call() == 1, v.call())   # 普攻尾击、他自己打的不算
+	lg._extra_hit = {}
+	lg._push_states(m, XDB.rec("Skills", 1), e, 0.0)
+	lg._push_states(m, XDB.rec("Skills", 1), e, -100.0)
+	lg._push_states(e, XDB.rec("Skills", 1), m, 100.0)
+	_check("count_zero", v.call() == 1, v.call())   # 0 伤害、被吸收、敌人打我方不算
 	lg.state.set_variable(1205, 3)
 	var next := XBattleLogic.new()
 	next.setup(2, lg.state, XBattleRandom.create("0000000000001026"))
 	next.run_events()
 	next.start_turn()
+	_check("count_next_battle", v.call() == 0, v.call())
 	seen = _hit(next, m, 1, next.enemies[0])
-	_check("count_next_battle", seen.filter(func(x): return x[0] == 86).size() == 2, [seen, v.call()])
+	_check("count_next_first", v.call() == 1 and not seen.any(func(x): return x[0] == 86), [seen, v.call()])
+
+
+## 他被控、被封、倒下：不出手、不扣当回合次数，次数记到一次的量为止；解除后补出这一次
+func _zhang_blocked() -> void:
+	for st in [10, 8, 9, 64, 1]:
+		var lg := _zhang_logic(5859, true)
+		var z: XActor = lg.state.actor(86)
+		var m: XActor = lg.state.actor(1)
+		var e: XEnemy = lg.enemies[0]
+		if st == 1:
+			z.hp = 0
+		z.add_state(st)
+		var seen := []
+		for n in 7:
+			seen.append_array(_hit(lg, m, 1, e))
+		_check("blocked_%d" % st, z.state_ids.has(st) and not seen.any(func(x): return x[0] == 86) and int(lg.state.variable(1205)) == 4 and not lg.has_meta("zhang_done"), [z.state_ids, seen, lg.state.variable(1205)])
+		z.remove_state(st)
+		z.hp = z.mhp
+		z.refresh_passive()
+		seen = _hit(lg, m, 1, e)
+		_check("released_%d" % st, seen.filter(func(x): return x[0] == 86) == [[86, 5860], [86, 5868]] and lg.get_meta("zhang_done", []) == [int(lg.turn), 1] and int(lg.state.variable(1205)) == 0, [z.state_ids, seen, lg.get_meta("zhang_done", []), lg.state.variable(1205)])
+		seen = _hit(lg, m, 1, e)
+		_check("released_%d_once" % st, not seen.any(func(x): return x[0] == 86), seen)
+
+
+	var lg := _zhang_logic(5859, true)   # 沉默按行动计时，他从不行动：每回合末算一次，到点解掉
+	var z: XActor = lg.state.actor(86)
+	z.add_state(320)
+	z.state_turns[320] = 2
+	var left := []
+	for n in 2:
+		lg.end_turn()
+		left.append(z.state_ids.has(320))
+		lg.start_turn()
+	_check("silence_ends", left == [true, false], [left, z.state_turns])
+
+
+## 队友的招自己带事件、事件里又打人（西西卡雷切）：两边都放，只扣一次；张无忌活着在场才送 2 次
+func _zhang_mates() -> void:
+	var lg := _zhang_logic(5859, true, [88, 2])
+	var k: XActor = lg.state.actor(88)
+	for id in [5888, 5892, 5893, 5903, 5911]:
+		k.learn_skill(id)
+	var e: XEnemy = lg.enemies[0]
+	var copies := 0
+	for n in 12:
+		lg.turn += 1
+		lg.state.set_variable(1205, 2)
+		var seen := _hit(lg, k, 5888, e)
+		var c := seen.filter(func(x): return x[0] == 88).size() - 1
+		copies += c
+		if seen.filter(func(x): return x[0] == 86) != [[86, 5860], [86, 5868]] or lg.get_meta("zhang_done") != [int(lg.turn), 1] or int(lg.state.variable(1205)) != 0:
+			_check("mate_event_%d" % n, false, [seen, lg.get_meta("zhang_done"), lg.state.variable(1205)])
+	_check("mate_event", copies > 0, copies)
+	lg = _zhang_logic(5859, true, [87, 1])
+	var w: XActor = lg.state.actor(87)
+	w.learn_skill(5842)
+	var m: XActor = lg.state.actor(1)
+	e = lg.enemies[0]
+	for alive in [true, false]:
+		if not alive:
+			w.hp = 0
+			w.add_state(1)
+		lg.turn += 1
+		lg.state.set_variable(1205, 3)
+		var seen := _hit(lg, m, 1, e)
+		_check("wuji_%s" % ("up" if alive else "down"), seen.has([86, 5860]) and int(lg.state.variable(1205)) == (2 if alive else 0), [seen, lg.state.variable(1205)])
+	lg = _zhang_logic(5859, true, [1, 2])
+	lg.state.actor(87).learn_skill(5842)
+	lg.state.set_variable(1205, 3)
+	_hit(lg, lg.state.actor(1), 1, lg.enemies[0])
+	_check("wuji_away", not lg.actors.has(lg.state.actor(87)) and int(lg.state.variable(1205)) == 0, lg.state.variable(1205))
 
 
 ## 陆地神仙：自己不动；队友真实打满 4 次替他出手一次（带再施放），两种形态都算，每回合最多三次；没学会时照常放、再施放和太极之力都在

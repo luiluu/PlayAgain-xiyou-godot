@@ -1,6 +1,6 @@
 extends "res://tests/virtual_player/t984_group_b_boss.gd"
 ## 【cc·T1025 收尾】张三丰「陆地神仙」（5870）：突破门槛够不够得着，学和不学的本人差、全队差。同种子配对，站位、配装、敌人同 B 组代表人台。
-## --count=old 回到一次行动只记一次的旧数法（默认按真实伤害次数）；--atk 只打印各模板的物攻；--mode=on／off／both；--log 逐回合打印太极之力层数和首领双抗
+## --atk 只打印各模板的物攻；--mode=on／off／both；--log 逐回合打印太极之力层数和首领双抗
 
 var modes := [true, false]
 var logging := false
@@ -54,8 +54,6 @@ func _ready() -> void:
 			XTianqiOldSkills.ZHANG_CAP = int(a.substr(6))
 		if a.begins_with("--hits="):
 			XTianqiOldSkills.ZHANG_HITS = int(a.substr(7))
-		if a == "--count=old":
-			XTianqiOldSkills.ZHANG_COUNT = false
 	logging = OS.get_cmdline_user_args().has("--log")
 	super()
 

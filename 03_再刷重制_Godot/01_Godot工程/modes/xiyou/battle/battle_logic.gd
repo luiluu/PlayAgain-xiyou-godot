@@ -2150,6 +2150,7 @@ func _turn_end_battler_body(b: XBattler, logs: Array) -> void:
 		elif aud:
 			XTianqiHpAudit.check_d273_dead_of(self, b)  # T538 P2-3：火海 243 等在 extdot 打死敌人时也验 D273
 		_tick_states(b, 2)
+		XTianqiOldSkills.zhang_stuck(self, b)  # T1025：他从不行动，按行动计时的控制、封招每回合算一次
 		if aud:
 			ahp = _audit_step("tick_states", ahp)
 	# Custom Regenerate → Custom Turn End（regenerateAll 外层与 onTurnEnd 不看存活，倒下的也跑）
@@ -4346,6 +4347,8 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float, hit_
 	var void_attack := XAlienBattle.has(u, "void") and XAlienBattle.attack_damage(skill)
 	if not (u is XActor) or sign == 0.0 or (void_attack and VOID_PUSH_EXCLUDE) or XTianqiAttackLine.is_tail(self):
 		return
+	if sign > 0.0 and t is XEnemy:
+		XTianqiOldSkills.zhang_hit(self, u)  # T1025：张三丰「陆地神仙」数队友造成伤害的次数
 	if void_attack:
 		XAlienBattle.push_action(u, {})  # 原版照挂时归墟的 addState 包装也不拦（参照 void.1580.apply）：垫一层不是攻击的行动帧
 	_push_rows(u, t, sign, skill, hit_row)
