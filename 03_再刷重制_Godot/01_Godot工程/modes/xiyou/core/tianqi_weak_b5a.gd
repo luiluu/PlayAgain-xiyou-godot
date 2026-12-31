@@ -136,8 +136,8 @@ static func _without(skill: Dictionary, ids: Array, swap := 0) -> Dictionary:
 
 
 ## 挂一个状态并定回合数。as_id：免疫看它（词条状态顶替的那个原状态）。返回挂上没有
-static func _put(logic, t, id: int, turns: int, as_id: int) -> bool:
-	if not XTianqiWeakAffix.legal(logic, t) or logic.state_rate(t, as_id) <= 0.0 or logic.state_rate(t, id) <= 0.0:
+static func _put(logic, u, t, id: int, turns: int, as_id: int) -> bool:
+	if not XTianqiWeakAffix.legal(logic, t) or not XTianqiCombat.foe_lands(logic, u, t, as_id) or (id != as_id and logic.state_rate(t, id) <= 0.0):
 		return false
 	logic._state_add(t, id)
 	if not t.state_ids.has(id):
@@ -155,10 +155,10 @@ static func layer(b, ids: Array) -> int:
 
 
 ## 加 n 档、刷新回合；换了档就去掉旧档
-static func _raise(logic, t, ids: Array, n: int, turns: int, as_id: int) -> int:
+static func _raise(logic, u, t, ids: Array, n: int, turns: int, as_id: int) -> int:
 	var old := layer(t, ids)
 	var lv := mini(ids.size(), old + n)
-	if not _put(logic, t, ids[lv - 1], turns, as_id):
+	if not _put(logic, u, t, ids[lv - 1], turns, as_id):
 		return 0
 	for i in ids.size():
 		if i != lv - 1 and t.state_ids.has(ids[i]):
@@ -202,7 +202,7 @@ static func hit(logic, f: Dictionary, t) -> void:
 		f.w5 = t
 		_freeze(logic, u, t, 1, _sid(f))
 	elif f.get("w69", "") == "heavy" and acting(logic, u, "w69"):
-		f.w69_lv = _raise(logic, t, CRACK, 1, XTianqiWeakAffix.boss_turns(t, CRACK[0], _n("w69", "turns")), CRACK[0])
+		f.w69_lv = _raise(logic, u, t, CRACK, 1, XTianqiWeakAffix.boss_turns(t, CRACK[0], _n("w69", "turns")), CRACK[0])
 
 
 ## XTianqiSkills.end_action 掷追加前：候选 [[技能, 几率, 倍率, then, chain]…]
@@ -291,7 +291,7 @@ static func _freeze(logic, a, t, n: int, skill_id := 0) -> int:
 	var turns := _n("w5", "turns")
 	if XTianqiSkills.owns(a, "e3674") and _has("w5", "ice", skill_id) and not (t is XEnemy and XTianqiCombat.boss_or(t, t.boss_difficulty_boss)):
 		turns += 1  # 冰音：吃我一痔的冰冷多 1 回合（原来对首领就不多）
-	return _raise(logic, t, FROST, n, turns, _n("w5", "as_state"))
+	return _raise(logic, a, t, FROST, n, turns, _n("w5", "as_state"))
 
 
 static func _strongest(list: Array):
@@ -630,7 +630,7 @@ class Rings extends Base:
 		var any := false
 		for t in struck:
 			for sid in XTianqiWeakB5A._p("w105").get("states", []):
-				any = XTianqiWeakB5A._put(logic, t, int(sid), XTianqiWeakAffix.boss_turns(t, int(sid), n), int(sid)) or any
+				any = XTianqiWeakB5A._put(logic, f.get("user"), t, int(sid), XTianqiWeakAffix.boss_turns(t, int(sid), n), int(sid)) or any
 		return [XTianqiWeakB5A._say("魂环·联动：三道魂环一并收紧！")] if any else []
 
 	func badge(logic, b) -> String:

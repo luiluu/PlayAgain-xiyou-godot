@@ -1436,6 +1436,8 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 			var cur := XTianqiSkills.heal_cut_pct(holder, id)
 			if int(holder.state_turns.get(id, 1)) > 1:
 				return "当前受疗 −%d%%，下回合 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [cur, maxi(0, cur - decay), step, cap]
+			if XTianqiSkills.heal_cut_one_turn(holder, id):  # 首领减半后只留当回合，等不到加深（T1020 小修）
+				return "当前受疗 −%d%%；吸血不受影响" % cur
 			return "当前受疗 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [cur, step, cap]
 		return "受疗 −%d%%，下回合 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [base, maxi(0, base - decay), step, cap]
 	if XTianqiGear.touches_xiandao_state(id):
@@ -2264,7 +2266,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", c)   # 已经写成「+n%「某招」伤害」
 					continue
-				if has_steal and _rx("^吸血$|吸取.*生命|最多回复最大生命|回复上限为最大生命").search(c) != null:
+				if has_steal and _rx("^吸血$|吸取.*生命|最多回复最大生命").search(c) != null:
 					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 另写
 					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|行动速度|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
@@ -2331,9 +2333,6 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			continue
 		if push.is_empty() and not code_fx(obj) and not own_code and _rx("进入愤怒状态|邪光领域|进入战斗后每回合损失\\d+%生命|暴击降低目标.*(?:物防|物抗)|向后退|枪口会变热").search(inner) != null:
 			_note("none", inner, ["empty_or_missing_state"])
-			continue
-		if push.is_empty() and fixed.is_empty() and not code_fx(obj) and not own_code and _rx("攻击有\\d+%的?(?:概率|几率)附加\\d+点真实伤害").search(inner) != null:
-			_note("none", inner, ["no_code_hook"])
 			continue
 		if not push_txt.contains("结果 ×") and not push_txt.contains("伤害 ×") and not code_fx(obj) and not own_code and _rx("(?:造成(?:所有)?伤害结果|战技终伤结果|结算伤害)\\s*[×xX*+＋]\\s*\\d").search(inner) != null:
 			var confirm_tag := "no_code_confirm"

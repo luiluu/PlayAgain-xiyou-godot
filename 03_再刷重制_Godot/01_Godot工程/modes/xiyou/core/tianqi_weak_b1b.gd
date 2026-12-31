@@ -252,7 +252,7 @@ class Jifeng:
 			names.append(XTianqiWeakB2._name(t))
 			var sid := int(p.get("state", 0))
 			var n := XTianqiWeakAffix.boss_turns(t, sid, int(p.get("turns", 2)))
-			if sid > 0 and n > 0:
+			if sid > 0 and n > 0 and XTianqiCombat.foe_lands(logic, a, t, sid):
 				logic._state_add(t, sid)
 				if t.state_ids.has(sid):
 					t.state_turns[sid] = n

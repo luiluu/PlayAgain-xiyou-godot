@@ -458,9 +458,11 @@ func _t318_fixes() -> void:
 	t4.buff_turns[2] = 1
 	XTianqiXinmoTraits.force_roll = 0.0
 	XTianqiXinmoTraits.force_param = 0
+	XTianqiCombat.DEBUFF_LUCK = false  # T1020 以后敌人不会因幸运归零；这里用原版幸运差造一个「必挂不上」，新规则见 xiyou_t1020_debuff_luck
 	XTianqiXinmoTraits.act_begin(lg4)
 	XTianqiXinmoTraits.after_hp(lg4, e4, t4, 100.0, t4.hp + 100.0, {})
-	_check("p3.zhanchen_refresh_rolls", XBattleLogic._luk_rate(e4, t4) == 0.0 and t4.buff_turns[2] == 1, [XBattleLogic._luk_rate(e4, t4), t4.buff_turns[2]])
+	_check("p3.zhanchen_refresh_rolls", lg4._luk_rate(e4, t4) == 0.0 and t4.buff_turns[2] == 1, [lg4._luk_rate(e4, t4), t4.buff_turns[2]])
+	XTianqiCombat.DEBUFF_LUCK = true
 	XTianqiXinmoTraits.force_roll = -1.0
 	XTianqiXinmoTraits.force_param = -1
 	lg4.end_battle()

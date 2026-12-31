@@ -171,12 +171,12 @@ static func turn_begin(logic) -> Array:
 		logs.append({"type": "battle_text", "text": "【雪原冲撞】%s 的雪橇犬飞扑向 %s！" % [dog.display_name(), foe.display_name()]})
 		var res := XXmasGearBattle._deal_extra_damage(logic, dog, XXmas.SKILL_SLED_CHARGE, foe, maxf(dog.atk, dog.mat) * DOG_RATE)
 		logs.append_array(_hit_logs(logic, res))
-		if foe.is_alive() and XXmasGearBattle._try_add_state(foe, STATE_DOG_STUN, logic, 1.0, "dog_stun"):
+		if foe.is_alive() and XXmasGearBattle._try_add_state(foe, STATE_DOG_STUN, logic, 1.0, "dog_stun", dog):
 			logs.append({"type": "battle_text", "text": "%s 陷入眩晕！" % foe.display_name()})
 	if not _wearers(logic, XXmas.ARMOR_MOUNT_ELK_KING).is_empty():
 		var hit := []
 		for e in XXmasGearBattle._alive_enemies(logic):
-			if _add_pressure(e):
+			if _add_pressure(logic, e):
 				hit.append(e)
 		if not hit.is_empty():
 			logs.append({"type": "battle_text", "text": "【冬王威压】敌方全体攻击、魔攻降低！"})
@@ -184,12 +184,12 @@ static func turn_begin(logic) -> Array:
 
 
 ## 冬王威压叠一层（满三层不动）；只看状态免疫
-static func _add_pressure(e: XBattler) -> bool:
+static func _add_pressure(logic, e: XBattler) -> bool:
 	var cur := pressure_stacks(e)
 	if cur >= PRESSURE_MAX:
 		return false
 	var next_id := int(PRESSURE_STATES[cur])
-	if e.traits_set(XBattler.TRAIT_STATE_RESIST).has(next_id):
+	if e.traits_set(XBattler.TRAIT_STATE_RESIST).has(next_id) or not XTianqiCombat.foe_lands(logic, logic.actors[0], e, next_id):  # 启封同技能一样看抗性（T1020 返修 1）
 		return false
 	if cur > 0:
 		e.remove_state(int(PRESSURE_STATES[cur - 1]))
@@ -261,7 +261,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	var logs := [{"type": "battle_text", "text": "【鹿角回击】%s 的圣冬麋鹿昂角反击 %s！" % [t.display_name(), u.display_name()]}]
 	var res := XXmasGearBattle._deal_extra_damage(logic, t, XXmas.SKILL_ANTLER_COUNTER, u, maxf(t.atk, t.mat) * ELK_RATE)
 	logs.append_array(_hit_logs(logic, res))
-	if u.is_alive() and XXmasGearBattle._try_add_state(u, XXmas.STATE_ANTLER_HEAL_DOWN, logic, 1.0, "elk_heal_down"):
+	if u.is_alive() and XXmasGearBattle._try_add_state(u, XXmas.STATE_ANTLER_HEAL_DOWN, logic, 1.0, "elk_heal_down", t):
 		logs.append({"type": "battle_text", "text": "%s 受治疗大幅降低！" % u.display_name()})
 	_push(logic, logs)
 

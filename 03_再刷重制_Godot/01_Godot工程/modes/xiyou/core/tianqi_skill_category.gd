@@ -1998,7 +1998,8 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			kv_rows.append({"label": "复活", "text": _fill(str(pov.revive), obj, actor), "color": XUiSkin.TEXT})
 		if pov.has("attach"):
 			attach_rows.clear()
-			for aline in (pov.attach as Array):
+			# T1021：attach_t1021＝本单开关开着时用的附加行（逐浪补写再追加欢歌），关掉回到 attach
+			for aline in (pov.get("attach_t1021", pov.attach) if XTianqiBase.TUNE_T1021 else pov.attach):
 				attach_rows.append({"label": "附加", "text": _fill(str(aline), obj, actor), "color": XUiSkin.TEXT_2, "_kind": 2})
 		if pov.has("cond"):
 			cond_rows.clear()

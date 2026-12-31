@@ -354,7 +354,7 @@ class Ayu extends Base:
 				or XTianqiWeakAffix.turn_count(logic, a, "w72") >= XTianqiWeakB3A._n("w72", "max") or not XTianqiWeakAffix.take_turn(logic, u, "w72_foe"):
 			return []
 		var dread := XTianqiWeakB3A._n("w72", "dread")
-		if not XTianqiWeakB5A._put(logic, u, dread, XTianqiWeakB3A._n("w72", "turns"), dread):
+		if not XTianqiWeakB5A._put(logic, a, u, dread, XTianqiWeakB3A._n("w72", "turns"), dread):
 			return []
 		XTianqiWeakAffix.take_turn(logic, a, "w72", XTianqiWeakB3A._n("w72", "max"))
 		return [XTianqiWeakB3A._say("替身仪式：%s 染上魇惧" % XTianqiWeakB3A._name(u))]

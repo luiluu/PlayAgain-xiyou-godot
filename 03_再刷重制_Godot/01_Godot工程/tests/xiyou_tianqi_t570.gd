@@ -276,7 +276,7 @@ func _run() -> void:
 		var b := _dummy(MHP)
 		b.state_ids.append(id)
 		var hit := XBossStatus.entries(b).filter(func(r): return r.id is int and r.id == id)
-		if hit.is_empty() or str(hit[0].kind) != "Debuff":
+		if hit.is_empty() or str(hit[0].kind) != ("Buff" if XSideStatus.is_perm_state(XDB.rec("States", id)) else "Debuff"):  # T1020 返修 1：不可净化的常驻负面和侧栏一样不进减益页签
 			not_debuff.append([id, hit.map(func(r): return r.kind)])
 	_check("boss.abnormal_in_debuff_tab", not_debuff.is_empty(), not_debuff)
 	XBossStatus.PANEL_TIANQI_KIND = false

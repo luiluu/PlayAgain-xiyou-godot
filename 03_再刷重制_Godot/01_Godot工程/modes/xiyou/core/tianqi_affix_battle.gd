@@ -922,7 +922,8 @@ static func end_action(logic, u, skill) -> Array:
 					var prev_acting = XImportedBalance.acting_battler()
 					XImportedBalance.set_acting(u)
 					for foe in logic.alive(logic.enemies):
-						logic.sequence_add_state(foe, st_id)
+						if XTianqiCombat.foe_lands(logic, u, foe, st_id):
+							logic.sequence_add_state(foe, st_id)
 					XImportedBalance.set_acting(prev_acting)
 				continue
 			if rf.has("chance") and logic._float("tq_gear_follow") >= float(rf.chance):  # T1032 碎骨：几率追加

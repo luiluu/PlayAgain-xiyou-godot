@@ -714,6 +714,8 @@ static func is_debuff_state(id: int) -> bool:
 	var st := XDB.rec("States", id)
 	if st.is_empty():
 		return false
+	if XSideStatus.unified():
+		return XSideStatus.debuff_tab(st)  # T1020 返修 1
 	var tk := str(st.get("tianqiKind", ""))
 	if tk == "异常":
 		return true
