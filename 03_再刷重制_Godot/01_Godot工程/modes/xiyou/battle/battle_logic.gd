@@ -767,7 +767,7 @@ func is_won() -> bool:
 var game_over := false
 
 func is_lost() -> bool:
-	return game_over or (alive(actors).is_empty() and not XTianqiReid.pending(self)) or XXmasTreeBattle.all_hung(self)  # T799 噬冬古树：活着的全被挂上冻枝＝机制败北
+	return game_over or (alive(actors).is_empty() and not XTianqiReid.pending(self) and not XTianqiRelicFx.pending(self)) or XXmasTreeBattle.all_hung(self)  # T799 噬冬古树：活着的全被挂上冻枝＝机制败北
 
 ## 敌群事件 340 中止战斗（command340 → BattleManager.abort；审查第 75 期 P3-1）：本页这一帧照常往下跑到停下等待为止，
 ## 战斗按「中止」收场（结果 1、算逃跑：预约 1308）。原版 checkAbort 在全灭／全歼之前判，所以先于输赢
@@ -866,6 +866,7 @@ static func skill_hp_cost(a: XBattler, skill: Dictionary) -> int:
 	if XTianqiSkills.hp_free(a, skill) or XTianqiTrumpet.free_all(a):  # 天启篇技能重构：心法免生命消耗（晴明两仪四象②）；号卷六号第 1 回合
 		return 0
 	var cost := maxi(0, floori(float(nc.get("hpCost", 0)) + XAlienBattle.hp_cost_mhp(a) * float(nc.get("hpCostPer", 0.0))))
+	cost = XTianqiRelicFx.hp_cost(a, skill, cost)  # T1022 阴阳扇·武道
 	return XTianqiFamineAlien.hp_cost(a, XTianqiSkillPeak.hp_cost(a, skill, XSkillMastery.cost(a, skill, "hp", cost)))  # YEP_SkillMasteryLevels skillHpCost 包装；天启篇饥荒线化形枯竭者再提高
 
 ## canPaySkillHpCost：费用为 0 能付，否则生命要大于费用；异化空壳／嫁祸／连命另看护盾、保护者、生命池（Adv:127）
@@ -1992,6 +1993,8 @@ func _audit_log_states(prefix: String, logs: Array, from_idx: int) -> void:
 func end_turn() -> Array:
 	_tp_once.clear()  # T1021：回合末的强制出手另算一次
 	var out := _end_turn_body()
+	XTianqiRelicFx.settle(self)
+	out.append_array(XTianqiRelicFx.flush(self))  # T1022 专属法宝复活：回合末掉血倒下的
 	out.append_array(XTianqiReid.flush(self))  # T915 转世：回合末掉血倒下的
 	XTianqiMaSpar.refill(self)  # T880 切磋：回合末的掉血记「其他」、回满
 	return out
@@ -2569,6 +2572,8 @@ func _force_action(p: Array, first_subject: XBattler, from_event := false) -> Ar
 			continue
 		if from_event and XTianqiWeakB3B.mutes(self, u, int(p[2])):  # 弱者专属词条 虎姐「返场」（T911）：说唱改在挨打后
 			continue
+		if TQ_COPY_IDS.has(int(p[2])):
+			XTianqiRelicFx.copied(self, u)  # T1022 亲热天堂
 		if from_event:
 			XTianqiSkills.force_cut_begin(self, u, int(p[2]))  # T870：祈求者连放牌带出来的招打折；连放中途暴击追加的不打折；西游档不进
 		logs.append_array(_forced_run(u, skill, _forced_target(u, skill, int(p[3])), first_subject))
@@ -4130,6 +4135,7 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiElements.after_apply(self, u, skill, t, r, r.get("best_row", {}))  # 天启篇元素重做：免疫弹字、虚空吞没、弱点暴露
 	if not XTianqiAttackLine.is_tail(self):  # T977：尾击不当一次命中，元素效果、弱者专属词条不记
 		XTianqiElementEffects.note_hit(self, u, skill, t, r)  # 天启篇元素效果（T480）：段记录，只记账不掷
+	XTianqiRelicFx.after_apply(self, u, t, r)  # T1022 赤染樱闪避回 TP
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	if not XTianqiAttackLine.is_tail(self):
 		XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：主动根的直接有效命中
@@ -4256,6 +4262,9 @@ func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	var dt: XBattler = XAlienBattle.damage_target(u, skill, t)
 	var hit_rate := item_hit(u, skill, dt)
 	var eva_rate := item_eva(u, skill, dt)
+	if XTianqiRelicFx.dodges(self, u, skill, dt):  # T1022 飞雷印
+		r.evaded = true
+		return r
 	if _float("hit") >= clampf(hit_rate, 0.0, 1.0):
 		r.missed = true
 		return r
@@ -4416,10 +4425,12 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiAbyssWeapons.hp_value(self, u, t, value)  # T932 蝎螯、戾波、默风、拔枪过热（在各保命之前）
 	value = XTianqiQiyinEffects.guard_share(self, t, value)  # 天启篇七印装备：殉印 3 件替挡一半
 	value = XTianqiQiling.incoming(self, u, t, value)  # 法宝浸染器灵（T599）：殉印替伤 → 挡灾 → 护盾、免死
+	value = XTianqiRelicFx.share(self, u, t, value, item, not ql)  # T1022 贯虹之槊：挡灾之后按余伤转给钟离的盾
 	value = XTianqiQiyinEffects.cheat_death(self, t, value)  # 天启篇七印装备：灰印 5 件免死
 	value = XTianqiAlienAffix.hp_damage(self, u, t, value)  # 天启篇新异化词条「临终」：致命一击留一口气
 	value = XTianqiTrumpet.hp_damage(self, u, t, value)  # 天启篇号卷四号：每场一次致命伤留 1 点
 	value = XTianqiFukong.hp_damage(self, u, t, value)  # 天启篇芙空（T647）：赫耀之翼有龙气受致命伤留 1 点并预约反击
+	value = XTianqiRelicFx.hp_damage(self, t, value)  # T1022 红色围巾：免死里排最后
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
 	var relic_shield := t.shield  # T1022 震岳擂魂：打之前的护盾
@@ -4442,7 +4453,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	XTianqiXinmoTraits.after_hp(self, u, t, value, hubris_before, item)  # 天启篇心魔特点（T318）：沾尘挂弱化、透骨叠／消骨裂
 	XTianqiBrandRealm.note_hit(self, t, value, hubris_before)  # 天启篇逆命境底（T514）：只记「真掉了血」，回复等这一击结算完（apply／horseman_strike 末尾）
 	XTianqiAbyssWeapons.seg_end(self, abyss_seg)
-	XTianqiRelicFx.after_hp(self, u, t, value, relic_shield)  # T1022 专属法宝特效：破盾、挨打
+	XTianqiRelicFx.after_hp(self, u, t, value, relic_shield, not ql and (not item.is_empty() or _horseman_direct))  # T1022 专属法宝特效：破盾、挨打
 	return out
 
 
