@@ -82,7 +82,7 @@ static var TUNE_T941 := true
 ## T952：状态上写了效果、实战没生效的接上（tune.T952，叠在最后）：<G_ShuXing> 多空格、没写进标签，重伤 53 禁疗，下一击类（next_strike），说明写错的改对。
 ## false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T952 := true
-## T1018：圣光体、星鹫赤羽、阿莫斯之弓的说明补「学了转换书以书为准」（tune.T1018，叠在最后）。
+## T1018：梦魇 272、麻痹 274 原来挂上就整场不掉，改成按回合到期；圣光体、星鹫赤羽、阿莫斯之弓的说明补「学了转换书以书为准」（tune.T1018，叠在最后）。
 ## false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T1018 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
