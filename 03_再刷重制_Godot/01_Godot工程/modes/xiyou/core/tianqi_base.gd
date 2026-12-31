@@ -85,6 +85,8 @@ static var TUNE_T952 := true
 ## T1021：朵莉亚、雷加尔、刘备、爽世的接线毛病（tune.T1021，叠在最后；逐浪先开泳池那半在 XTianqiOldSkills）。
 ## false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T1021 := true
+## T1022（D577，T1027 实装第一批）：专属法宝特效（XTianqiRelicFx）和卡面（tune.T1022）。false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T1022 := true
 ## T1023（tune.T1023）：卡面没写还在生效的、和卡面相反的——2184 坐骑、雷降三招删隐藏加成，803 碎情、625 八门金锁、261 怨毒改回卡面写的符号，
 ## 极光剑一两个增益改挂自己，地域烙印删开场给敌人的必中，五本血脉换效果，33 条无视抗性旧句换成无视双抗，坐骑卡写出教的招。
 ## false＋XTianqiSkills.reload_table() 回退；血脉兑换道具卡的文字在 text_fix/rules.json，不随本开关回退

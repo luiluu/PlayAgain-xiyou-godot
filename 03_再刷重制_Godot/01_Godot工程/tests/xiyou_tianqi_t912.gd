@@ -171,6 +171,10 @@ func _elysia() -> void:
 	var lg := _fight(s, 91, 2)
 	for m in lg.actors:
 		m.recover_all()
+	for i in a.equips.size():  # 自带的「水晶花」会把队友这份改扣她自己（T1028），这里量没戴的
+		if a.equips[i] is Dictionary and int(a.equips[i].get("base", 0)) == 4515:
+			a.equips[i] = null
+	a.refresh_passive()
 	a.hp = 1000.0
 	var mates := lg.actors.filter(func(m): return m != a)
 	var before := mates.map(func(m): return m.hp)

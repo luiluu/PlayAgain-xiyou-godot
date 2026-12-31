@@ -194,8 +194,11 @@ class PhaseValueProgram:
 					if dot_src is XActor and _battlers[receiver] is XEnemy:
 						amount *= XTianqiRunewords.dot_mult(dot_src)  # T1010 P2-1：入殓师／致残之毒持续伤害数段
 				amount = XTianqiNoX6.program_hp(pctx, _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
+				amount = XTianqiRelicFx.core_cost(int(pctx.get("state_id", 0)), pctx.get("user"), _battlers[receiver], amount)  # T1028 水晶花
 				amount = XTianqiSkills.state_cost(int(pctx.get("state_id", 0)), _battlers[receiver], amount)  # T908：代价扣血最低留几点（没写的状态、西游档原样）
+				XTianqiRelicFx.quiet_shield = amount < 0.0 and XTianqiRelicFx.self_cost(int(pctx.get("state_id", 0)), pctx.get("user"), _battlers[receiver])
 			(effects.resources as XResourceContext).gain(_battlers[receiver], resource, amount)
+			XTianqiRelicFx.quiet_shield = false
 		return UNDEFINED
 
 	func _phase_call(n: Dictionary):
