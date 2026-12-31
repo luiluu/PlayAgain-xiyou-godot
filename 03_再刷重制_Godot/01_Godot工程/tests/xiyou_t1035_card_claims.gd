@@ -52,7 +52,7 @@ func _read(c: Dictionary) -> Dictionary:
 
 
 func _nums(x: Array) -> Array:
-	return XTianqiGearCard.build(XGear.template(x[0], x[1])).nums.map(func(n): return "%s%s" % [n.num, n.name])
+	return XTianqiGearCard.build(XGear.template(x[0], x[1])).nums.map(func(n): return ("%s%s" % [n.num, n.name]).replace("每次主动治疗", "每次治疗"))  # T1034 改的名目，两种都认
 
 
 func _ready() -> void:
