@@ -1,7 +1,7 @@
 extends "res://tests/xiyou_tianqi_t850_old_skills.gd"
 ## T1021 四个角色的接线毛病专项。每项关开关（改前）和开开关（改后）各量一遍：
 ## 一、朵莉亚逐浪先开泳池再欢歌·再施放（次数不变）；二、天籁、悦耳对队友必中；三、全库对友方的主动技不走命中判定；
-## 四、雷加尔投石术、兽魂、苍龙物攻魔攻取高；五、顾应剑法回 10 TP；六、爽世能拿法杖、书；七、卡面；八、西游档原样。
+## 四、雷加尔投石术、兽魂、苍龙物攻魔攻取高；五、顾应剑法、混元太极、万剑归宗·三段一次出手回 10 TP；六、爽世能拿法杖、书；七、卡面；八、西游档原样。
 
 const DUET := 8151
 const TIDE := 8153
@@ -115,17 +115,32 @@ func _shaman() -> void:
 			_check("shaman_%d_%s" % [id, on], (u.atk > u.mat * 20) and near > 0.0 and (by_atk < by_mat * 0.1) and (v > u.mat * coef * 10.0) == on, [v, u.atk, u.mat, by_atk, by_mat])
 
 
+## T771 强制换上的三招普攻：主动出手一次只回 10 TP（多段、连击两套都是 10）；强制出手（再放、追加走的那条路）不回
 func _liu() -> void:
-	for on in [false, true]:
-		_sw(on)
-		var lg := _logic([13, 25])
-		var u := lg.state.actor(13)
-		var e = lg.enemies[0]
-		e.measure_hp_mult = 1e6
-		u.tp = 0.0
-		var atk := u.attack_skill_id()
-		lg.act(u, u.attack_skill(), e)
-		_check("liu_tp_%s" % on, atk == 2864 and is_equal_approx(u.tp, floorf(10.0 * u.tcr) if on else 0.0), [atk, u.tp, u.tcr])
+	for row in [[13, 2864], [87, 5848], [165, 10753]]:
+		for on in [false, true]:
+			_sw(on)
+			var seg := {}
+			for combo in [false, true]:
+				var traits: Array = XDB.rec("Classes", row[0]).traits
+				if combo:
+					traits.append({"code": 34, "dataId": 0, "value": 1})
+				var lg := _logic([row[0], 25])
+				var u := lg.state.actor(row[0])
+				for e in lg.enemies:
+					e.measure_hp_mult = 1e6
+				u.tp = 0.0
+				var atk := u.attack_skill_id()
+				var logs := lg.act(u, u.attack_skill(), lg.enemies[0])
+				seg[combo] = _hits(logs, row[1])
+				_check("tp_%d_%s_%s" % [row[1], combo, on], atk == row[1] and is_equal_approx(u.tp, 10.0 if on else 0.0), [atk, u.tp, seg[combo]])
+				u.tp = 0.0
+				lg._force_action([1, row[0], row[1], -2], null)
+				_check("tp_forced_%d_%s_%s" % [row[1], combo, on], u.tp == 0.0, u.tp)
+				if combo:
+					traits.pop_back()
+			# 万剑归宗·三段打全体，不吃连击多打的那一套；另两招连击要真的多打，才算量到了「两套也只回一次」
+			_check("tp_combo_hits_%d_%s" % [row[1], on], seg[false] > 0 and (seg[true] == seg[false] if row[1] == 10753 else seg[true] > seg[false]), seg)
 
 
 func _soyo() -> void:
