@@ -2,8 +2,7 @@ class_name XTianqiAutoPlan
 extends RefCounted
 ## 【cc·未经审查】T1018：启封自动战斗「攒大招」。智能选招只看眼前这一动，TP 一够小招就花掉，贵的招永远攒不出来。
 ## 选完之后再看往后几动：按 估伤／耗 TP／回 TP／冷却 排到这场打完（最多 HORIZON 动），明显更划算才换。五条悟另按苍印、赫印排，米拉攒变身。
-## 混乱时可能打到自己人，大招先收着，改普攻。
-## 只换「打敌人的伤害招」：原来选的是治疗、护盾、增益、道具、防御时不动；队里有人残血、这一下能打死人、敌人快倒时不动；坦克、辅助不动。
+## 只换「打敌人的伤害招」：原来选的是治疗、护盾、增益、道具、防御时不动；队里有人残血、这一下能打死人、敌人快倒时不动；自己混乱、魅惑时不动；坦克、辅助不动。
 ## 估伤和目标直接用 _choose 打过分的那些（ai.scored）；缺 TP、在冷却的招一动最多新估 FRESH 个，其余按上次估的数折算；不改角色身上的数，不作废只读窗口。
 ## 只在启封（XSmartAI.tq_on）；手动操作不经过这里。回退：ON = false
 
@@ -34,7 +33,7 @@ static func pick(ai: XSmartAI, best: Dictionary) -> Dictionary:
 	if str(XTianqiBase.line_data().get("actors", {}).get(str(int(a.actor_id)), {}).get("role", "")) in ["坦克", "辅助"]:
 		return {}
 	if XConfusion.level(a) >= 2:
-		return _astray(ai, skill)
+		return {}  # 目标由混乱决定，照原来选的放。T1018 试过收着大招改普攻：28 层混乱的场次个人少两成多，撤了
 	if float(ai.context.worst) < WOUNDED:
 		return {}
 	var now := _est(ai, skill, foes)
@@ -51,15 +50,6 @@ static func pick(ai: XSmartAI, best: Dictionary) -> Dictionary:
 	if XGarou.own(a) or XToji.own(a) or XTianqiReid.own(a) or XYunshang.own(a) or ready.values().any(func(o): return not XSmartAI.profile(a, o.rec).is_empty()):
 		return {}
 	return _plan(ai, skill, foes, now, n, ready)
-
-
-## 混乱、魅惑时这一下可能打在队友身上：耗 TP、有冷却的招先不放，改普攻，留到清醒再放；本来就不花什么的照旧
-static func _astray(ai: XSmartAI, skill: Dictionary) -> Dictionary:
-	var atk := XTianqiReid.command_attack(ai.logic, ai.actor)
-	if int(skill.id) == int(atk.id) or (_tp(ai, skill) <= 0.0 and _turns(ai.actor, skill) <= 0) or not ai.legal(atk, false):
-		return {}
-	swapped += 1
-	return {"skill": atk, "target": ai.context.foes[0]}
 
 
 # ---- 最近几回合的实际得失 ----

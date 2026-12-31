@@ -168,12 +168,16 @@ func _test_limits() -> void:
 	env.actor.tp = 50.0
 	_check("just_enough", _pick(env) == 7110, _pick(env))
 	env.logic.end_battle(0)
-	# 混乱（一半几率打自己人）时大招先收着，改普攻；愤怒（只会打敌人）照放；清醒了马上放
+	# 混乱时不插手，照原来选的放；愤怒（只会打敌人）、清醒了都照放
 	env = _setup_tq(93, 1, 11, sk, false, 5e8)
 	env.actor.tp = 50.0
 	env.actor.add_state(124)
 	p = _old_new(env)
-	_check("confused_holds", p == [7110, env.actor.attack_skill_id()], p)
+	_check("confused_same", p == [7110, 7110], p)
+	env.actor.tp = 49.0
+	p = _old_new(env)
+	_check("confused_no_plan", p[1] == p[0], p)
+	env.actor.tp = 50.0
 	env.actor.remove_state(124)
 	env.actor.add_state(7)
 	p = _old_new(env)
