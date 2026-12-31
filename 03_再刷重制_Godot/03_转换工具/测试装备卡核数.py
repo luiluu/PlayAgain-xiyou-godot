@@ -34,12 +34,19 @@ class TestUnmet(unittest.TestCase):
     def test_heal_without_plus(self):
         self.assertEqual(kinds("特效:桃木(治疗值4500)", ["治疗"]), ["治疗值"])
         self.assertEqual(kinds("特效:桃木(治疗值+4500)", ["每次治疗"]), [])
+        self.assertEqual(kinds("特效:桃木(治疗值+4500)", ["每次主动治疗"]), [])  # T1034 改的名目
 
     def test_element_and_skill(self):
         self.assertEqual(kinds("特效:黑暗伤+2%", ["黑暗伤害"]), [])
         self.assertEqual(kinds("特效:黑暗伤+2%", ["伤害"]), ["限定伤害"])
         self.assertEqual(kinds("特效:1-45技能伤+12%", ["黑暗伤害"]), ["技能伤害"])
+        self.assertEqual(kinds("特效:凡技伤害 +20%，玄技、天技伤害 +15%", ["技能伤害"]), [])
         self.assertEqual(kinds("特效:暴击伤害+20%", ["爆伤"]), [])
+
+    def test_ahead_exempt(self):  # T1028 那两件：合进来后认出的类别要和登记的对上
+        for k, line in (("A:4528", "特效：交替施放「日之呼吸」与「水之呼吸」主动伤害技能时，此技能伤害 +15%"),
+                        ("A:4567", "特效：施放「弹跳水疗法·治」后，下次「弹跳水疗法」或「过饱和心意注射」伤害 +15%（至多保有 1 层）")):
+            self.assertEqual({(k, x) for x in kinds(line, [])}, {q for q in chk.EXEMPT_AHEAD if q[0] == k})
 
 
 if __name__ == "__main__":
