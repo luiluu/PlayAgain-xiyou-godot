@@ -12,9 +12,9 @@ static var BONE_CRUSH := true
 const ENTRIES: Array = [
 	# ---- T1032：普通攻击后的追加（mode＝follow；chance 触发几率，cast_skill_id 放哪一招，dmg_mult 倍率，then_state 追加后挂的状态） ----
 	{
-		"kind": "weapon", "id": 426, "mode": "follow", "skills": [], "n": 1, "chance": 0.4,
+		"kind": "weapon", "id": 426, "mode": "follow", "skills": [], "n": 1, "chance": 0.3,
 		"cast_skill_id": 1, "dmg_mult": 0.25, "then_state": 12,
-		"fx": "碎骨", "card": "「碎骨」　普通攻击后 40% 追加一击（物理攻击×25%），并附加「碎甲」（物理抗性 −10%，3 回合；按目标地系抗性判定，首领身上减为 2 回合）",
+		"fx": "碎骨", "card": "「碎骨」　普通攻击后 30% 追加一击（物理攻击×25%），并附加「碎甲」（物理抗性 −10%，3 回合；按目标地系抗性判定，首领身上减为 2 回合）",
 		"legacy_keys": ["特效:碎骨", "特效：碎骨"],
 	},
 	# ---- T960 第一批（15 件生效装备） ----

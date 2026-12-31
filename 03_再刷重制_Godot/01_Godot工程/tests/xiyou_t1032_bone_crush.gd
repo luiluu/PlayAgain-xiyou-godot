@@ -1,8 +1,8 @@
 extends Node
-## T1032：武器 426 碎骨巨棒在启封的「碎骨」——普通攻击后 40% 追加一击（物理攻击×25%）并附加碎甲（按地系抗性判定，首领 2 回合）。
+## T1032：武器 426 碎骨巨棒在启封的「碎骨」——普通攻击后 30% 追加一击（物理攻击×25%）并附加碎甲（按地系抗性判定，首领 2 回合）。
 ## 查：卡面与掉落详情、触发几率与追加倍率、碎甲回合、首领减半、地系抗性、没装备和关开关时不出、西游档不认。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
-const LINE := "「碎骨」　普通攻击后 40% 追加一击（物理攻击×25%），并附加「碎甲」（物理抗性 −10%，3 回合；按目标地系抗性判定，首领身上减为 2 回合）"
+const LINE := "「碎骨」　普通攻击后 30% 追加一击（物理攻击×25%），并附加「碎甲」（物理抗性 −10%，3 回合；按目标地系抗性判定，首领身上减为 2 回合）"
 
 var checks: Array = []
 var passed := 0
@@ -110,7 +110,7 @@ func _ready() -> void:
 	_check("card.402.gone", not XTianqiGearCard.build(XGear.template("weapon", 402)).rows.any(func(r): return str(r.text).contains("真实伤害")))
 
 	var r := _run(s, 300)
-	_check("proc.rate", r.procs > 90 and r.procs < 150, r.procs)
+	_check("proc.rate", r.procs > 65 and r.procs < 115, r.procs)
 	_check("proc.state", r.states == r.procs and r.stray == 0, [r.states, r.stray])
 	var whole := _mid(r.extra) / maxf(1.0, _mid(r.plain))  # 触发那一次「普攻＋追加」÷ 没触发的普攻
 	var ratio := whole - 1.0  # 追加一击 ÷ 同条件普攻
@@ -125,7 +125,7 @@ func _ready() -> void:
 		var all := t2 / t0 - 1.0
 		var extra_part := t1 / t0 - 1.0
 		print("CHECK total high_def=", high, " off=", t0, " extra_only=", extra_part, " armor=", all - extra_part, " all=", all)
-		_check("total.extra_gain.%s" % ("high" if high else "low"), extra_part > 0.08 and extra_part < 0.13, [all, extra_part])
+		_check("total.extra_gain.%s" % ("high" if high else "low"), all < 0.15 and extra_part > 0.05 and extra_part < 0.1, [all, extra_part])
 	_check("total.armor_state", armor == 12, armor)
 	_check("state.turns", r.turns.keys() == [3], r.turns)
 	var eb := _run(s, 60, true)
