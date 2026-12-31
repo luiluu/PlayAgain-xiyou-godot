@@ -3605,6 +3605,12 @@ func change_to(u: XBattler, skill: Dictionary) -> Dictionary:
 	return skill
 
 
+## 同上，只管条件里不掷随机数的（估伤用，不动随机流）；有随机的原样返回
+func change_to_fixed(u: XBattler, skill: Dictionary) -> Dictionary:
+	var list := change_to_conditions(skill)
+	return skill if list.is_empty() or list.any(func(e): return str(e[1]).contains("random")) else change_to(u, skill)
+
+
 static var _change_to_cache := {}
 static var _change_to_exprs := {}
 ## MV extractMetadata 的 <键:值>：键含 ChangeTo[数字] 的逐条 [id, 条件]，同键后者覆盖、位置不变（对象键序）。

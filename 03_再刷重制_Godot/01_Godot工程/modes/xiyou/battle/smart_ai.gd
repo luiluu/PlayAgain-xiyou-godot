@@ -1089,6 +1089,31 @@ func seq_all_ratio(a: XBattler, rec: Dictionary) -> float:
 	return ratio
 
 
+static func _marks(id: int) -> bool:
+	return XStateEffects.FIX_MARK_5576 and (id == 5576 or id == 5577)
+
+
+## 戮仙印记让 repeats 段平均变成几倍；had＝开打前这一招之外已经先打过几段（每段都可能挂上）
+func _mark_rate(t: XBattler, repeats: float, had := 0) -> float:
+	if t.is_state_affected(1067):
+		return XStateEffects.MARK_FACTOR
+	var p := clampf(logic.state_rate(t, 1067), 0.0, 1.0)
+	var acc := 0.0
+	var n := maxi(1, roundi(repeats))
+	for k in n:
+		acc += 1.0 + (1.0 - pow(1.0 - p, float(k + had))) * (XStateEffects.MARK_FACTOR - 1.0)
+	return acc / float(n)
+
+
+## T1037：跟在 lead 后面打出来的 cast 对 t 的期望伤害：lead 先挂上的印记，这时候已经在了
+func _led_damage(by: XBattler, t: XBattler, cast: Dictionary, lead: Dictionary) -> float:
+	var v := expected_damage(by, t, cast)
+	if lead.is_empty() or not _marks(int(lead.id)) or not _marks(int(cast.id)):
+		return v
+	var n := tq_hits(by, cast)
+	return v * _mark_rate(t, n, roundi(tq_hits(by, lead))) / _mark_rate(t, n)
+
+
 ## T990/T998：启封多段技能首段挂状态后的后段增伤（target_state_any、101 琼霄 5576/5577 戮仙印记 1067 ×4、pushStates/effects 属性易伤如赤珠指环 797）
 func _self_cond_rate(a: XBattler, t: XBattler, rec: Dictionary, repeats: float) -> float:
 	if not tq_on() or is_item(rec) or t == null:
@@ -1096,17 +1121,8 @@ func _self_cond_rate(a: XBattler, t: XBattler, rec: Dictionary, repeats: float) 
 	var total_mult := 1.0
 	var sid_rec := int(rec.get("id", 0))
 	# T998：101 琼霄 5576/5577 戮仙印记 1067 增伤（battle_logic.gd:4203：命中带 1067 目标 ×MARK_FACTOR）
-	if XStateEffects.FIX_MARK_5576 and (sid_rec == 5576 or sid_rec == 5577):
-		if t.is_state_affected(1067):
-			total_mult *= XStateEffects.MARK_FACTOR
-		elif repeats > 1.0:
-			var p1067 := clampf(logic.state_rate(t, 1067), 0.0, 1.0)
-			if p1067 > 0.0:
-				var acc := 0.0
-				var n_rep := maxi(1, roundi(repeats))
-				for k in n_rep:
-					acc += 1.0 + (1.0 - pow(1.0 - p1067, float(k))) * (XStateEffects.MARK_FACTOR - 1.0)
-				total_mult *= acc / float(n_rep)
+	if _marks(sid_rec):
+		total_mult *= _mark_rate(t, repeats)
 	var add_states := {}
 	for e in rec.get("effects", []):
 		if int(e.get("code", 0)) == 21 and int(e.get("dataId", 0)) > 0 and float(e.get("value1", 0.0)) > 0.0:
@@ -1505,6 +1521,8 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 			var chaser = XZhenhuo.chase_owner(logic, actor, rec, f)
 			if chaser != null:
 				out[f] = float(out.get(f, 0.0)) + expected_damage(chaser, f, XDB.rec("Skills", XZhenhuo.CHASE)) * XZhenhuo.scale_of(chaser)
+	for x in XTianqiRelicFx.ai_casts(logic, actor, rec, main, foes, func(r): return tq_hits(actor, r)):  # T1037：专属法宝带出来的追加（自己的、队友跟着补的）
+		_accum_follow_cast(out, x.cast, x.main, foes, x.weight, false, x.by, rec)
 	var xtqs = logic.get_meta("xtqs", {})
 	var follow_used := xtqs is Dictionary and int(xtqs.get("used", {}).get(actor, -1)) == int(logic.turn)
 	if not follow_used and int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
@@ -1544,33 +1562,34 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 	return out
 
 
-func _accum_follow_cast(out: Dictionary, cast: Dictionary, main: XBattler, foes: Array, weight: float, force_all := false) -> void:
+func _accum_follow_cast(out: Dictionary, cast: Dictionary, main: XBattler, foes: Array, weight: float, force_all := false, by: XBattler = null, lead := {}) -> void:
 	if cast.is_empty() or weight <= 0.0 or not int(cast.get("damage", {}).get("type", 0)) in [1, 5] or not for_opponent(cast):
 		return
+	by = actor if by == null else by
 	var sc := 2 if force_all else scope_of(cast)
 	if sc == 2:
 		if XTianqiSkills.splits(cast):
 			var best_t: XBattler = main if main != null and foes.has(main) else foes[0]
 			var best_gain := -INF
 			for o in foes:
-				var full := expected_damage(actor, o, cast)
-				var g := full * (1.0 - XTianqiSkills.sub_ratio(actor, o, cast))
+				var full := _led_damage(by, o, cast, lead)
+				var g := full * (1.0 - XTianqiSkills.sub_ratio(by, o, cast))
 				if g > best_gain:
 					best_gain = g
 					best_t = o
 			for o in foes:
-				var ratio := 1.0 if is_same(o, best_t) else XTianqiSkills.sub_ratio(actor, o, cast)
-				out[o] = float(out.get(o, 0.0)) + expected_damage(actor, o, cast) * ratio * weight
+				var ratio := 1.0 if is_same(o, best_t) else XTianqiSkills.sub_ratio(by, o, cast)
+				out[o] = float(out.get(o, 0.0)) + _led_damage(by, o, cast, lead) * ratio * weight
 		else:
 			for o in foes:
-				out[o] = float(out.get(o, 0.0)) + expected_damage(actor, o, cast) * weight
+				out[o] = float(out.get(o, 0.0)) + _led_damage(by, o, cast, lead) * weight
 	elif sc in [3, 4, 5, 6]:
 		var mult := float(num_targets(cast)) / float(foes.size()) * weight
 		for o in foes:
-			out[o] = float(out.get(o, 0.0)) + expected_damage(actor, o, cast) * mult
+			out[o] = float(out.get(o, 0.0)) + _led_damage(by, o, cast, lead) * mult
 	else:
 		var tgt: XBattler = main if main != null and foes.has(main) else foes[0]
-		out[tgt] = float(out.get(tgt, 0.0)) + expected_damage(actor, tgt, cast) * weight
+		out[tgt] = float(out.get(tgt, 0.0)) + _led_damage(by, tgt, cast, lead) * weight
 
 
 func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
@@ -1640,6 +1659,8 @@ func directed(rec: Dictionary, item: bool) -> Dictionary:
 
 ## 估值读的技能：o_projection 开时为投影，关时照原版读原技能（candidate.item）
 func valued(rec: Dictionary, item: bool) -> Dictionary:
+	if not item and tq_on() and XTianqiRelicFx.AI:
+		rec = logic.change_to_fixed(actor, rec)  # T1037：看血量换招的（落尘定相笑四季），按真放出去的那一招估
 	return directed(rec, item) if o_projection else rec
 
 
@@ -1777,6 +1798,12 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			score += damage_utility(t, expected_damage(actor, t, ongoing) * float(p.get("ongoingRounds", 1)) * 0.8, ctx.foes, ctx)
 	if not ctx.get("noSetup", false):
 		score += _xiyou_heal_ce_bonus(rec, item, ctx, d)
+		if not item and tq_on() and XTianqiRelicFx.AI:
+			for c in XTianqiSkills.spec(int(rec.get("id", 0))).get("ai_casts", []):  # T1037：技能行 ai_casts：放完由公共事件带出来的招（逐浪开泳池、再唱一遍），一起算分；自己没有 without 状态时乘 x（前一招刚好把它挂上）
+				var sub := ctx.duplicate()
+				sub.noSetup = true
+				var x := float(c.get("x", 1.0)) if not actor.is_state_affected(int(c.get("without", 0))) else 1.0
+				score += float(score_candidate(XDB.rec("Skills", int(c.id)), false, sub).score) * x
 	score *= cost_multiplier(rec, item)
 	var self_stun := 0 if item else _self_stun_turns(actor, rec)
 	if self_stun > 0 and for_opponent(d) and not ctx.foes.is_empty():
@@ -2098,6 +2125,11 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		var plan := XTianqiAutoPlan.pick(self, best)
 		if not plan.is_empty():
 			best = plan
+		else:
+			for s in pool:  # T1037：不占行动的招（移时）：放完以后最好的一手比现在强才先放，放完马上再选一次
+				if bool(XTianqiSkills.spec(int(s.id)).get("free_action", false)) and legal(s, false) \
+						and XTianqiRelicFx.ai_free(logic, actor, s, func(r): return float(score_candidate(valued(r, false), false, context, directed(r, false)).score) if legal(r, false) else 0.0) > best_score + 1.0:
+					return {"skill": s, "target": actor}
 		XTianqiAutoPlan.chosen(self, best.get("skill"))
 	if not dry and best.get("prepare", Callable()).is_valid():
 		XActor.read_touch()  # 记下选中的候选是写入：前后都作废（CHOOSE_WINDOW）
