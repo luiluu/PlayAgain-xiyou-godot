@@ -961,9 +961,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	var type := int(item.get("damage", {}).get("type", 0))
 	if type == 3:
-		var hm := heal_mult(logic, a, b)
-		if hm != 1.0:
-			ops.append({"op": "mul", "field": "healingMultiplier", "value": hm})
+		for x in [["healingMultiplier", heal_mult(logic, a, null)], ["healingTaken", heal_taken_mult(logic, b)]]:
+			if x[1] != 1.0:
+				ops.append({"op": "mul", "field": x[0], "value": x[1]})
 		return ops
 	if not type in [1, 5]:
 		return ops

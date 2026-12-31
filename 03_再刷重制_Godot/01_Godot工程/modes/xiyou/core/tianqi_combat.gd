@@ -377,27 +377,19 @@ static func state_boss_dot_capped(st: Dictionary) -> bool:
 static var FLAT_HEAL := true
 
 
-## 这一招给 b 加的固定治疗值（正数；不加时 0）。口径照旧插件 YEP_ElementCore：每段、每个目标各一整份，不吃治疗加成和浮动。
-## 只认我方放的 HP 回复招（道具不算）；目标受疗合计低于 100% 时按比例减，高于 100% 不放大。
-## 骑士战疫病、盛宴代价这类在扣血回血那一步整笔乘的，这里不重复算。
-static func flat_heal(item: Dictionary, a, b, s) -> float:
-	if not FLAT_HEAL or not a is XActor or item.has("itypeId") or int(item.get("damage", {}).get("type", 0)) != 3 or not on(s):
+## 这一招每次给每个目标加的固定治疗值（正数；不加时 0），还没乘目标受疗。口径照旧插件 YEP_ElementCore：每段、每个目标各一整份。
+## 只认我方对队友或自己放的治疗招；道具、能复活的招（去得掉阵亡，或只对阵亡队友）一律不加。
+## 它是这次治疗的一部分：结算处乘跟主治疗量同一个受疗倍率；施法者的治疗加成、浮动不放大它。
+static func flat_heal(item: Dictionary, a, s) -> float:
+	if item.has("itypeId") or not XBattleEval.for_friend(item) or XBattleEval.for_dead_friend(item) \
+			or item.get("effects", []).any(func(e): return int(e.code) == 22 and int(e.dataId) == 1):
 		return 0.0
-	var n := XDamage._sum_yep(a, "elementAmplifyN", 10, XDamage._yep_objects(a))
-	return n * minf(1.0, _heal_taken(item, a, b)) if n > 0.0 else 0.0
+	return flat_heal_total(a, s)
 
 
-## 目标受疗合计：受疗率（含重伤）× 七印代价与满疫 × 三号卷 × 词条受疗 × 异化「节俭」
-static func _heal_taken(item: Dictionary, a, b) -> float:
-	var m := maxf(0.0, float(b.rec))
-	var logic = XAlienBattle.active_logic()
-	if XTianqiQiyinEffects._active(logic):
-		m *= XTianqiQiyinEffects.heal_taken_mult(logic, b)
-	if b is XActor and XTianqiAffixBattle._active(logic):
-		m *= 1.0 + XTianqiAffixBattle._pv(b, "heal_received") / 100.0
-	for op in XTianqiTrumpet.damage_ops(item, a, b) + XTianqiAlienAffix.damage_ops(item, a, b):  # 这两处对治疗只给目标的受疗倍率
-		m *= float(op.value)
-	return maxf(0.0, m)
+## 身上装备「每次主动治疗 +N」的合计（状态页也读这个）
+static func flat_heal_total(a, s) -> float:
+	return maxf(0.0, XDamage._sum_yep(a, "elementAmplifyN", 10, XDamage._yep_objects(a))) if FLAT_HEAL and a is XActor and on(s) else 0.0
 
 
 ## T952 返修 1＋T963 返修 1：启封里灼烧、中毒这类持续扣血一律按 1 倍算，跟受疗高低脱开（首领每回合 5% 上限用同一个数）。

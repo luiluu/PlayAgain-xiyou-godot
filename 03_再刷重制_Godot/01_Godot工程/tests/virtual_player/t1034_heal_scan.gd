@@ -40,6 +40,10 @@ func _run() -> void:
 					if TB.role_of(int(id)) == "辅助":
 						ids.append(int(id))
 	print("SUPPORT2|", ids)
+	var adds := {}  # 会加固定治疗值的招，和专项用同一张表
+	for r in JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/xiyou_t1034_heal_skills.json")):
+		if int(r[3]) == 1:
+			adds[int(r[0])] = true
 	var seen := {}
 	for f in range(1, 37):  # 每个装备等级档只取第一层
 		if seen.has(LB.gear_level(f)):
@@ -55,8 +59,11 @@ func _run() -> void:
 				var out := []
 				for sid in a.skill_ids:
 					var sk := XDB.skill_for(a, int(sid))
-					if sk.get("damage") is Dictionary and int(sk.damage.type) == 3 and int(sk.get("occasion", 0)) <= 1:
-						var v := -XDamage.preview_hit(sk, a, a, {})
+					if adds.has(int(sid)) and int(sk.get("occasion", 0)) <= 1:
+						var v := -XDamage.preview_hit(sk, a, a, {}) if int(sk.damage.type) == 3 else 0.0
+						for e in sk.effects:
+							if int(e.code) == 11:
+								v += floorf((a.mhp * float(e.value1) + float(e.value2)) * a.rec)
 						if v > 0.0:
 							out.append("%d:%s:%d:r%d:s%d" % [int(sid), sk.name, roundi(v), int(sk.get("repeats", 1)), int(sk.get("scope", 0))])
 				print("AMT|f%d|gl%d|%d|%s|mat=%d|%s" % [f, LB.gear_level(f), int(id), a.data().name, roundi(a.param(4)), " ; ".join(PackedStringArray(out))])

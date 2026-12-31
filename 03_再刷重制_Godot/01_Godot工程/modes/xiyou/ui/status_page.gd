@@ -442,6 +442,11 @@ static func _resist_ops(a: XActor) -> Array:
 		var vx := col8 if wide and STATUS_SHOW_TQ and XTianqiDrop.REDESIGN_V10 else col8 + 40.0 - vw / 2.0
 		ops.append(_t(row[1], vx, qy, vw, "center", _element_color(_element_index(row[1]))))
 		qy += LH
+	var heal_n := XTianqiCombat.flat_heal_total(a, XState.current)
+	if heal_n > 0.0:  # T1034：几件加起来的合计
+		var heal_note := "每次主动治疗 +%s" % _num(heal_n)
+		ops.append(_t(heal_note, col7, qy, _tw(heal_note) + PAD, "left", XUI.SYSTEM))
+		qy += LH
 	var crit_cap := XTianqiLedger.split_cap_line("equip", "crit_pct") if tq and XTianqiLedger.split_caps_on() else -1.0
 	if crit_cap >= 0.0:  # T1032：每件卡上都写 +20%，多件同穿不叠过上限，只在这里说一次
 		var note := "装备固有爆伤合计上限 +%s%%" % _num(crit_cap * 100.0)

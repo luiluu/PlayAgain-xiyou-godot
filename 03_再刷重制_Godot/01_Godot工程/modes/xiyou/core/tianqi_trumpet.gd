@@ -444,7 +444,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var type := int(item.get("damage", {}).get("type", 0))
 	if type == 3:
 		if b is XActor and _has_now(logic, b, 3):
-			ops.append({"op": "mul", "field": "healingMultiplier", "value": maxf(0.0, 1.0 + _p(3, "heal_taken") / 100.0)})
+			ops.append({"op": "mul", "field": "healingTaken", "value": maxf(0.0, 1.0 + _p(3, "heal_taken") / 100.0)})
 		return ops
 	if not type in [1, 5]:
 		return ops

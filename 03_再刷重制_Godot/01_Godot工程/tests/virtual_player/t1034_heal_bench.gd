@@ -17,11 +17,21 @@ class HealBench extends Bench:
 			return super(u, t, value, drain, item)
 		var before := maxf(0.0, float(t.hp))
 		var res := super(u, t, value, drain, item)
+		_note(u, t, -value, before)
+		return res
+
+	## 按生命比例回血的主动治疗招（效果 11）
+	func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> void:
+		var before := maxf(0.0, float(t.hp))
+		super(u, t, eff, r)
+		if int(eff.code) == 11 and float(eff.value1) > 0.0 and u is XActor and t is XActor and not r.skill.has("itypeId") and float(r.get("hp", 0.0)) < 0.0:
+			_note(u, t, -float(r.hp), before)
+
+	func _note(u: XBattler, t: XBattler, value: float, before: float) -> void:
 		var id := int((u as XActor).actor_id)
-		raw[id] = float(raw.get(id, 0.0)) - value
+		raw[id] = float(raw.get(id, 0.0)) + value
 		got[id] = float(got.get(id, 0.0)) + maxf(0.0, float(t.hp) - before)
 		hits[id] = int(hits.get(id, 0)) + 1
-		return res
 
 
 var wear := "auto"
