@@ -137,6 +137,11 @@ func _liu() -> void:
 				# 同一次出手里追加、再放：不再回
 				lg._force_action([1, row[0], row[1], -2], null)
 				_check("tp_follow_%d_%s_%s" % [row[1], combo, on], is_equal_approx(u.tp, want), [u.tp, want])
+				# 过了回合边界的强制出手另算一次
+				lg.start_turn()
+				u.tp = 0.0
+				lg._force_action([1, row[0], row[1], -2], null)
+				_check("tp_turn_%d_%s_%s" % [row[1], combo, on], is_equal_approx(u.tp, want), [u.tp, want])
 				# 单独一次强制出手（反击之类）：跟「攻击」一样会回，也只回一次
 				lg = _liu_logic(row[0])
 				u = lg.state.actor(row[0])
@@ -194,7 +199,19 @@ func _cards() -> void:
 		var mask := str(XTianqiSkills.gear_view(XGear.template("armor", 3834)).get("note", ""))
 		_check("card_mask_%s" % on, mask.contains("专属:人鱼歌姬") == on and mask.contains("专属:半边天") != on, mask)
 		_check("card_tide_%s" % on, str(XDB.rec("Skills", 8152).note).contains("欢歌·再施放") == on)
+		# 面板层（玩家实际看到的卡）：skill_categories 的 panel_overrides 会盖过上面的备注
+		var tide := _panel(8152)
+		_check("panel_tide_%s" % on, tide.contains("再追加「欢歌·再施放」") == on and tide.contains("随后开启泳池（逐浪·再施放）"), tide)
+		for id in [2864, 5848, 10753]:
+			var card := _panel(id)
+			_check("panel_tp_%d_%s" % [id, on], card.contains("每次出手命中后回复 10 TP（限 1 次）") == on, card)
+		var pup := _panel(5139)
+		_check("panel_5139_%s" % on, pup.contains("自然伤害 +10%") == on, pup)
 		_check("card_shaman_%s" % on, [227, 5134, 5135, 5136, 5137, 5138, 5139, 5140, 5896].all(func(i): return str(XDB.rec("Skills", i).note).contains("取高") == on))
+
+
+func _panel(id: int) -> String:
+	return str(XSkinBookPage.help_card_data(XDB.rec("Skills", id), "skill", false, 600.0))
 
 
 func _raw() -> void:

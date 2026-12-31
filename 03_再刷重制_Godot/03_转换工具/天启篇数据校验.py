@@ -3251,7 +3251,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
               isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
               list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
         if isinstance(pov, dict):
-            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'attach_t1021', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
             bad_pov = []
             for k, v in pov.items():
                 if not isinstance(v, dict):
@@ -3265,7 +3265,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 if 'rows' in v and not (isinstance(v['rows'], list) and v['rows'] and all(
                         isinstance(r, dict) and set(r) == {'label', 'text'} and len(r['label']) == 2 and r['text'] for r in v['rows'])):
                     bad_pov.append((k, 'rows', '每行要有两字名目和正文'))
-                for lst_k in ('attach', 'cond'):
+                for lst_k in ('attach', 'attach_t1021', 'cond'):
                     for line in v.get(lst_k, []):
                         if not isinstance(line, str) or len(line) > 30:
                             bad_pov.append((k, lst_k, line))
