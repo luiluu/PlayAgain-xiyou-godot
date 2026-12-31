@@ -393,14 +393,15 @@ func _kinds() -> void:
 		if int(st.get("autoRemovalTiming", 0)) > 0:
 			_check("half_" + p[1], XTianqiSkills.boss_turns(e, p[0], 3) == 2, XTianqiSkills.boss_turns(e, p[0], 3))
 	XImportedBalance.set_acting(null)
-	# 分类跟着数据走：碎情、生门、时间行走、必中这几条现在对敌人是好事，归增益；数据改成坏事就自动变减益，不靠写死的号
-	for id in [803, 1062, 1517, 527]:
+	# 分类跟着数据走：生门、时间行走、必中这几条现在对敌人是好事，归增益；数据改成坏事就自动变减益，不靠写死的号（803 碎情已由 T1023 改为降伤害，自动归减益）
+	for id in [1062, 1517, 527]:
 		var good := XDB.rec("States", id)
 		_check("data_good_%d" % id, not XSideStatus.bad_state(good) and not XSideStatus._TIANQI_KIND_OVERRIDE.has(id), good.get("name", ""))
 		var flipped := good.duplicate(true)
 		flipped.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 2, "value": 0.5}]
 		flipped.note = ""
 		_check("data_flip_%d" % id, XSideStatus.bad_state(flipped) and XSideStatus.debuff_tab(flipped))
+	_check("data_bad_803", XSideStatus.debuff_tab(XDB.rec("States", 803)))
 	# 自己付的代价按同一条规则重算，和名单一条不差（T1020 小修）
 	var camps: Dictionary = preload("res://tests/virtual_player/t1020_state_kind_dump.gd").camps()
 	var cost := []
