@@ -340,9 +340,11 @@ static func wraps(u, skill: Dictionary, t) -> bool:
 	return spread_rate == 0.0 and _yomi_action(u, skill) and t is XEnemy and t.is_alive()
 
 
-static func _mark(logic, t) -> void:
+static func _mark(logic, u, t) -> void:
 	logic._state_add(t, Y_MARK)
-	logic._state_add(t, Y_RANDOM_DEBUFFS[floori(logic._float("yomi_debuff") * Y_RANDOM_DEBUFFS.size())])
+	var id: int = Y_RANDOM_DEBUFFS[floori(logic._float("yomi_debuff") * Y_RANDOM_DEBUFFS.size())]
+	if XTianqiCombat.foe_lands(logic, u, t, id):
+		logic._state_add(t, id)
 
 
 static func before_apply(logic, u, skill: Dictionary, t) -> void:
@@ -350,9 +352,9 @@ static func before_apply(logic, u, skill: Dictionary, t) -> void:
 		return
 	var id := int(skill.id)
 	if id != DREAM_SKILL and not _marked:
-		_mark(logic, t)
+		_mark(logic, u, t)
 		if id == 10173 and u.skill_ids.has(10185):
-			_mark(logic, t)
+			_mark(logic, u, t)
 		_marked = true
 
 

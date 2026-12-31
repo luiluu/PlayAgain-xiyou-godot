@@ -614,3 +614,86 @@ static func crit_after_cev(rate: float, u, skill: Dictionary, dt) -> float:
 	if SUBTRACTIVE_CEV and dt is XEnemy:
 		return maxf(rate - cev, 0.0) if rate > 0.0 else 0.0  # 攻击方这一项 ≤0 时按 0 算、不再减（installCritFloor 口径，同乘法 0×任何数＝0）：封顶关着时负暴击闪避也不负负得正（r2 P3-1）
 	return maxf(rate, 0.0) * (1.0 - cev)
+
+
+# ---- 附加状态、能力下降几率里的幸运（T1020）----
+
+## 开关：true＝启封里给自己人、自己挂的不看幸运；敌我互挂的，写「必定」或 100% 的不看幸运（只看抗性、免疫、首领减半），写明几率的按「标准幸运」比。
+## false＝照原版 1＋幸运差×0.001：20 层起首领幸运几千到上千万，我方减益全归零，敌人的减益乘上几百倍。西游档一律原版
+static var DEBUFF_LUCK := true
+
+
+static func debuff_luck_on(logic) -> bool:
+	return DEBUFF_LUCK and on(logic.state)
+
+
+## 启封里敌我互挂
+static func foe_debuff(logic, u, t) -> bool:
+	return (u is XActor) != (t is XActor) and debuff_luck_on(logic)
+
+
+## 一个状态挂到对手身上的总几率（T1020 返修 1）：rate（1＝必定）× 状态有效度 × 幸运倍数，写明几率的再乘该系元素通过率（T891）；免疫为 0。
+## 技能效果 21 有自己的一份（还带符文之语的命中加成）；命中被动、行动收尾、装备「命中时」、开场状态、动作序列 ADD STATE 这些直接挂的都问这里。
+## 西游档、开关关、自己人之间、没有出手方：原样返回 rate。阵亡不归这里（各条即死自己判）
+static func foe_rate(logic, u, t, id: int, rate := 1.0, skill := {}, row := {}) -> float:
+	if id == XBattleLogic.DEATH_STATE or u == null or t == null or not foe_debuff(logic, u, t) or XAlienBattle.forced_state(t, id):
+		return rate
+	if (t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) or XTianqiRunewordSigs.blocks_state(t, id) or XTianqiSuits.blocks_state(t, id)) and not XTianqiPlagueAlien.forced_state(t, id):
+		return 0.0
+	var p: float = rate * logic.state_rate(t, id) * debuff_luck(logic, u, t, rate >= 1.0)
+	if rate < 1.0 and p > 0.0 and not XBattleLogic.is_item(skill):
+		p *= XTianqiElementEffects.old_state_through(logic, u, t, skill, id, row)
+	return p
+
+
+## 同上，直接问挂不挂得上。roll＝调用处已经掷好的 0～1（只用于写明几率的）；不给就在需要时掷一次，必定且没被抗性扣的不掷
+static func foe_lands(logic, u, t, id: int, rate := 1.0, skill := {}, row := {}, roll := -1.0) -> bool:
+	var p := foe_rate(logic, u, t, id, rate, skill, row)
+	if p >= 1.0:
+		return true
+	if p <= 0.0:
+		return false
+	return (roll if roll >= 0.0 and rate < 1.0 else logic._float("foe_state")) < p
+
+
+## 能力下降直接挂到对手身上（不走 add_debuff_effect 的几处）
+static func foe_debuff_lands(logic, u, t, pid: int) -> bool:
+	if u == null or not foe_debuff(logic, u, t):
+		return true
+	var p: float = logic.debuff_chance(u, t, pid)
+	return p >= 1.0 or (p > 0.0 and logic._float("foe_debuff") < p)
+
+
+## 写明几率的倍数＝1＋(出手方−目标)÷标准幸运×swing，限在 1±swing。敌人的幸运一律当成这一层的标准幸运，不读面板
+static func debuff_luck(logic, u, t, certain: bool) -> float:
+	if certain or (u is XActor) == (t is XActor):
+		return 1.0
+	var std := std_luck(logic)
+	var swing := float(_debuff_luck_rule().get("swing_pct", 25)) / 100.0
+	var ul: float = u.luk if u is XActor else std
+	var tl: float = t.luk if t is XActor else std
+	return clampf(1.0 + (ul - tl) / std * swing, 1.0 - swing, 1.0 + swing)
+
+
+static func _debuff_luck_rule() -> Dictionary:
+	return XTianqiBalance.data().get("combat_rules", {}).get("debuff_luck", {})
+
+
+## 这一场所在层的标准角色幸运：表里只量了几层，中间按直线连，两头取端点。每场算一次
+static func std_luck(logic) -> float:
+	if logic.has_meta("tq_std_luck") and int(logic.get_meta("tq_std_luck")[0]) == int(logic.troop_id):
+		return float(logic.get_meta("tq_std_luck")[1])
+	var f := int(XTianqiEnemyLine.floor_info(logic, logic.state).floor)
+	var v := std_luck_at(f)
+	logic.set_meta("tq_std_luck", [int(logic.troop_id), v])
+	return v
+
+
+static func std_luck_at(f: int) -> float:
+	var rows: Array = _debuff_luck_rule().get("std", [])
+	var prev: Array = rows[0]
+	for r in rows:
+		if f <= int(r[0]):
+			return float(r[1]) if int(r[0]) == int(prev[0]) else lerpf(float(prev[1]), float(r[1]), float(f - int(prev[0])) / float(int(r[0]) - int(prev[0])))
+		prev = r
+	return float(prev[1])

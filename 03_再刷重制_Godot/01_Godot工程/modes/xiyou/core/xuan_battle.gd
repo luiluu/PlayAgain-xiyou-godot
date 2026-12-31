@@ -384,8 +384,9 @@ static func user_effect(logic, u, skill: Dictionary, t: XBattler) -> void:
 			_tonggui_strike(logic, u)
 		"lengguang":
 			if t is XEnemy and t.is_alive():
-				logic.sequence_buff(t, 3, true, false, LENGGUANG_DEBUFF_TURNS)
-				logic.sequence_buff(t, 5, true, false, LENGGUANG_DEBUFF_TURNS)
+				for pid in [3, 5]:
+					if XTianqiCombat.foe_debuff_lands(logic, u, t, pid):
+						logic.sequence_buff(t, pid, true, false, LENGGUANG_DEBUFF_TURNS)
 				_shihui(logic, u, t)
 				if not data.is_empty():
 					data.record.assist = true

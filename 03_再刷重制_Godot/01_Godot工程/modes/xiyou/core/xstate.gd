@@ -311,6 +311,7 @@ static func reset_save_caches() -> void:
 	XItemMarks._super_ids.clear()
 	XSideStatus._visible_cache.clear()
 	XSideStatus._kind_cache.clear()
+	XSideStatus._bad_cache.clear()
 	XEnemy._names.clear()
 	XEncounterTarget._tier_cache.clear()
 	XMagicWeapon._trait_cache.clear()

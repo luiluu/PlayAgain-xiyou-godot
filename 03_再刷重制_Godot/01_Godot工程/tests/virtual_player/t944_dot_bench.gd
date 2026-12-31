@@ -106,7 +106,7 @@ func _solo(lg: XBattleLogic, a: XActor, e: XEnemy, kind: String, id: int) -> Arr
 	var odds := {}  # 特性 32 的普攻附加状态：挂上几率＝状态有效度×付与率×幸运差（XBattleLogic 效果 21）
 	for tr in it.get("traits", []):
 		if int(tr.code) == XBattler.TRAIT_ATTACK_STATE:
-			odds[str(int(tr.dataId))] = [snappedf(lg.state_rate(e, int(tr.dataId)) * a.attack_states_rate(int(tr.dataId)) * XBattleLogic._luk_rate(a, e), 0.001), roundi(a.luk), roundi(e.luk)]
+			odds[str(int(tr.dataId))] = [snappedf(lg.state_rate(e, int(tr.dataId)) * a.attack_states_rate(int(tr.dataId)) * lg._luk_rate(a, e), 0.001), roundi(a.luk), roundi(e.luk)]
 	var rows := []
 	for ix in 10:
 		if not e.is_alive() or not a.is_alive():

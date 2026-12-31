@@ -237,15 +237,15 @@ func _lock(s: XState, a: XActor) -> void:
 			XStateEffects.battle_turn = 1
 			b.add_state(53)
 			var c1 := XTianqiSkills.heal_cut_pct(b, 53)
-			# 同回合再中只刷新不加重
+			# 同回合再中只刷新不加重。首领（这一场的敌人）身上重伤按减益减半，2 回合成 1 回合：当回合照样 40%，回合末就掉，没有次回合的 30%（T1020 返修 1）
 			b.state_turns[53] = 1
 			b.add_state(53)
 			var c1_again := XTianqiSkills.heal_cut_pct(b, 53)
-			_check("%s：同回合再中只刷新不加重" % who, (c1 == 40 and c1_again == 40 and int(b.state_turns[53]) == 2) if on else (c1 == 0 and c1_again == 0), [c1, c1_again, b.state_turns.get(53)])
+			_check("%s：同回合再中只刷新不加重" % who, (c1 == 40 and c1_again == 40 and int(b.state_turns[53]) == (1 if b is XEnemy else 2)) if on else (c1 == 0 and c1_again == 0), [c1, c1_again, b.state_turns.get(53)])
 			# 回合末减时间：40% → 30%
 			lg._tick_states(b, 2)
 			var c_next := XTianqiSkills.heal_cut_pct(b, 53)
-			_check("%s：下回合回落 30%%" % who, (c_next == 30 and int(b.state_turns[53]) == 1) if on else c_next == 0, [c_next, b.state_turns.get(53)])
+			_check("%s：下回合回落 30%%" % who, ((c_next == 0 and not b.state_ids.has(53)) if b is XEnemy else (c_next == 30 and int(b.state_turns[53]) == 1)) if on else c_next == 0, [c_next, b.state_turns.get(53)])
 			# 隔回合再中：加重到 50%，下回合 40%，再隔回合封顶 60%
 			XStateEffects.battle_turn = 2
 			b.add_state(53)
@@ -256,7 +256,7 @@ func _lock(s: XState, a: XActor) -> void:
 			XStateEffects.battle_turn = 4
 			b.add_state(53)
 			var c4 := XTianqiSkills.heal_cut_pct(b, 53)
-			_check("%s：跨回合加深 50→60 封顶" % who, ([c2, c3, c4] == [50, 60, 60]) if on else ([c2, c3, c4] == [0, 0, 0]), [c2, c3, c4])
+			_check("%s：跨回合加深 50→60 封顶" % who, ([c2, c3, c4] == ([40, 50, 60] if b is XEnemy else [50, 60, 60])) if on else ([c2, c3, c4] == [0, 0, 0]), [c2, c3, c4])
 			# 净化后重挂回到 40%；倒下清掉也回到 40%
 			b.remove_state(53)
 			XStateEffects.battle_turn = 5

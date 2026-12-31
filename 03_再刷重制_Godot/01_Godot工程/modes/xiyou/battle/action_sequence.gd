@@ -343,7 +343,7 @@ func _command(name: String, args: Array) -> void:
 				XTianqiQiling.source = user  # 法宝浸染器灵（T601）：吞咽认来路
 				if XTianqiSkills.seq_names_user(add_to):
 					XTianqiSkills.put_own_state(user, t, id, func(): logic.sequence_add_state(t, id))
-				else:
+				elif XTianqiCombat.foe_lands(logic, user, t, id):  # T1020 返修 1：招式动作里挂给对面的，同技能效果一样看抗性、免疫
 					logic.sequence_add_state(t, id)  # 混乱、魅惑时 target 打到自己，不算自己放招的代价
 				XTianqiQiling.source = null
 		return
@@ -380,7 +380,8 @@ func _command(name: String, args: Array) -> void:
 			buff_list = make_team(buff_to, buff_list)  # T902 不合群：加强化、解弱化是好处
 		for t in buff_list:
 			XTianqiQiling.source = user  # 法宝浸染器灵（T601）
-			logic.sequence_buff(t, pid, m.get_string(1) == "ADD", m.get_string(3) == "BUFF", turns)
+			if m.get_string(1) != "ADD" or m.get_string(3) == "BUFF" or XTianqiCombat.foe_debuff_lands(logic, user, t, pid):  # T1020 返修 1
+				logic.sequence_buff(t, pid, m.get_string(1) == "ADD", m.get_string(3) == "BUFF", turns)
 			XTianqiQiling.source = null
 		return
 

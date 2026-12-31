@@ -132,6 +132,8 @@ static func harmful_state(id: int) -> bool:
 	var st := XDB.rec("States", id)
 	if st.is_empty():
 		return false
+	if XSideStatus.unified():
+		return XSideStatus.debuff_tab(st)  # T1020 返修 1：启封统一分类
 	var tag := _buff_tag_re.search(str(st.get("note", "")))
 	if tag and _harm_tag_re.search(tag.get_string(1)):
 		return true

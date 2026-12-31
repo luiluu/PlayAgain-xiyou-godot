@@ -145,7 +145,8 @@ func _run() -> void:
 	_check("help_three_growth_tq", tq_lines.contains("额外净化 1 个减益") and not tq_lines.contains("负面状态"), tq_lines)
 
 	# ---- 7. 全库减益页签净化审计：0 个常驻负面混入减益页签；标「不可净化」的精确等于写死 18 个，46 个套装净化逐个真调 cleanse_one_debuff 可去掉 ----
-	const EXPECTED_UNPURGABLE_DEBUFFS := [28, 53, 106, 108, 135, 243, 347, 365, 460, 702, 786, 833, 1400, 1423, 2627, 2628, 2629, 2787]
+	# T1020 返修 1：减益页签＝能净化，一条不差。原来 18 个「页签里却洗不掉」的，14 个改成能洗；剩下 4 个（自己付的代价 833／1400／1423、写明不可驱散的 2787）归常驻
+	const UNCLEARABLE := [833, 1400, 1423, 2787]
 	var tbl = XDB.table("States")
 	var debuff_ids := []
 	var debuff_perm_leak := []
@@ -194,7 +195,7 @@ func _run() -> void:
 	tip_unpurgable.sort()
 	meta_unpurgable.sort()
 
-	# 46 个仅走 cleanse_one_debuff 的减益逐个真进战斗调一次 XTianqiSuits.cleanse_one_debuff 必须能去掉；18 个例外必须去不掉
+	# 页签里的减益逐个真进战斗调一次 XTianqiSuits.cleanse_one_debuff，必须能去掉；4 个例外必须去不掉
 	var s_lg := XTianqi.start_new_game(0, "plague", [1, 2, 3, 4])
 	XTianqi.take_pending()
 	XTianqi._joining = true
@@ -207,14 +208,14 @@ func _run() -> void:
 	var saved_ids := test_actor.state_ids.duplicate()
 	var saved_turns := test_actor.state_turns.duplicate(true)
 	var suit_cleanse_fail := []
-	for id in suit_only_ids:
+	for id in debuff_ids:
 		test_actor.state_ids = [int(id)]
 		test_actor.state_turns = {int(id): 2}
 		var removed := XTianqiSuits.cleanse_one_debuff(lg, test_actor)
 		if removed != int(id) or test_actor.state_ids.has(int(id)):
 			suit_cleanse_fail.append([int(id), removed, test_actor.state_ids.duplicate()])
 	var unpurgable_cleanse_fail := []
-	for id in EXPECTED_UNPURGABLE_DEBUFFS:
+	for id in UNCLEARABLE:
 		test_actor.state_ids = [int(id)]
 		test_actor.state_turns = {int(id): 2}
 		var removed := XTianqiSuits.cleanse_one_debuff(lg, test_actor)
@@ -227,12 +228,13 @@ func _run() -> void:
 	print("AUDIT_DEBUFF_TAB total=%d removable=%d suit_only=%d neither=%d tip_unpurgable=%d meta_unpurgable=%d perm_leak=%d neither_list=%s" % [
 		debuff_ids.size(), debuff_rem, suit_only_ids.size(), neither_ids.size(), tip_unpurgable.size(), meta_unpurgable.size(), debuff_perm_leak.size(), str(neither_names)])
 	_check("debuff_tab_zero_permanent_leak", debuff_perm_leak.is_empty() and debuff_ids.size() > 400 and debuff_rem > 400, [debuff_ids.size(), debuff_rem, debuff_perm_leak])
-	_check("debuff_tab_neither_exact_18", neither_ids == EXPECTED_UNPURGABLE_DEBUFFS, {"got_n": neither_ids.size(), "got": neither_ids})
+	_check("debuff_tab_all_purgable", neither_ids.is_empty(), {"got_n": neither_ids.size(), "got": neither_ids})
 	_check("debuff_tab_cleanse_text_nonempty", bad_cleanse_text.is_empty(), bad_cleanse_text)
-	_check("debuff_tab_tip_unpurgable_exact_18", tip_unpurgable == EXPECTED_UNPURGABLE_DEBUFFS, {"got_n": tip_unpurgable.size(), "extra_n": tip_unpurgable.size() - EXPECTED_UNPURGABLE_DEBUFFS.size()})
-	_check("debuff_tab_meta_unpurgable_exact_18", meta_unpurgable == EXPECTED_UNPURGABLE_DEBUFFS, {"got_n": meta_unpurgable.size(), "extra_n": meta_unpurgable.size() - EXPECTED_UNPURGABLE_DEBUFFS.size()})
-	_check("debuff_tab_suit_only_46_real_cleanse", suit_only_ids.size() == 46 and suit_cleanse_fail.is_empty(), {"count": suit_only_ids.size(), "failed": suit_cleanse_fail})
-	_check("debuff_tab_unpurgable_18_not_cleansed", unpurgable_cleanse_fail.is_empty(), unpurgable_cleanse_fail)
+	_check("debuff_tab_tip_all_purgable", tip_unpurgable.is_empty(), tip_unpurgable)
+	_check("debuff_tab_meta_all_purgable", meta_unpurgable.is_empty(), meta_unpurgable)
+	_check("debuff_tab_two_cleanses_same", suit_only_ids.is_empty(), suit_only_ids)
+	_check("debuff_tab_real_cleanse", suit_cleanse_fail.is_empty(), suit_cleanse_fail)
+	_check("debuff_tab_unclearable_4_not_cleansed", unpurgable_cleanse_fail.is_empty(), unpurgable_cleanse_fail)
 
 	# ---- 8. 西游档零差异对照 ----
 	var xy := XState.new_game(3, 1, [8])

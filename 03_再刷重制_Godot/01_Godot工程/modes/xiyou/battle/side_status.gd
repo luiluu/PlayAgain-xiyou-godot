@@ -130,11 +130,16 @@ static func kind_rank(k: String) -> int:
 	return 1 if k == "增益" else 2
 
 
+## 数据里没写标记、但本来就洗不掉的（T1020 返修 1）：833 枪管冷却、1400 经验乘零、1423 欠债是自己付的代价；2787 击破印记卡面写明不可驱散。
+## 归「常驻」页签，照旧用负面色
+const UNCLEARABLE := [833, 1400, 1423, 2787]
+
+
 static func is_perm_state(st: Dictionary) -> bool:
 	if st.is_empty():
 		return false
 	var id := int(st.get("id", 0))
-	if XResourceContext.permanent(id) or bool(st.get("tq_unclearable", false)):
+	if XResourceContext.permanent(id) or bool(st.get("tq_unclearable", false)) or (id in UNCLEARABLE and unified()):
 		return true
 	var nl := str(st.get("note", "")).to_lower()
 	return nl.contains("<permanent>") or nl.contains("<cannot dispel>")
@@ -199,7 +204,7 @@ static var _re_tq_steal: RegEx
 static var _re_tq_amp: RegEx
 static var _re_tq_bad_type: RegEx
 
-## 天启篇显示分类例外表（纯 UI 展示：弹窗／队伍状态页／侧栏；绝不参与净化／驱散／伤害结算）。
+## 天启篇分类例外表。T1020 返修 1 起界面归类、净化、首领减半、减益抵抗共用这一份（见 bad_state），改一行四处一起变。
 ## 原则（T898 收尾 2 定稿）：
 ## 1. 挂给自己或队友的强化即使附带代价仍归「增益」（弹窗正文照常写清代价）；
 ## 2. 挂给敌人的混合状态或纯文字／脚本负面印记归「异常」；
@@ -230,6 +235,24 @@ const _TIANQI_KIND_OVERRIDE := {
 	2627: "异常",  # 集真赤：路痴刀客施加的敌方负面印记
 	2628: "异常",  # 霜痕：眼罩师祖敌方易伤印记
 	2629: "异常",  # 月隙：眼罩师祖敌方易伤破防印记
+	# T1020 返修 1：同一条「挂给敌人的纯标记／脚本负面」，原来漏了的
+	299: "异常",   # 暴击时：W:1658 名刀黑日挂给敌人，打出暴击时出手方得鬼神之力
+	309: "异常",   # 暴击时：W:1830 尊胜法轮挂给敌人，被暴击时敏捷降低
+	317: "异常",   # 暴击时：W:1764 鱼叉挂给敌人，被暴击时再被洞穿
+	330: "异常",   # 破势：三连招的前置标记，下一招看它
+	331: "异常",   # 鸣神：同上
+	332: "异常",   # 喰天：同上
+	541: "异常",   # 必爆：Sk:2766 恶鬼血统开局挂给敌人，打它必暴
+	830: "异常",   # 邪光领域：A:4336 邪光猪，开局陷入愤怒的来源
+	904: "异常",   # 箫歌：A:3807 晴明箫歌，原意敌方六维降低
+	935: "异常",   # 破阵——恶拳：桑克莱，后续招读它增伤
+	942: "异常",   # 怒拳：劲夫，被乱打引爆
+	1078: "异常",  # 饮露（冻伤）：Sk:7229 挂给敌人
+	1308: "异常",  # 水晶结界：爱莉，魔法射击读它
+	1341: "异常",  # 气伤：挂给敌人叠层，受击时按层追加伤害
+	2038: "异常",  # 火遁初级燃烧：<BuffType:灼伤>，脚本持续伤害
+	2044: "异常",  # 风遁撕裂效果：<BuffType:灼伤>，脚本降双攻
+	2045: "异常",  # 风遁受伤效果：<BuffType:灼伤>，受击追加伤害
 	2787: "异常",  # 击破印记：每层易伤 +10%、受疗 -10%
 	# --- 好坏混合但实际挂给自己／队友的强化（带代价药水、心法、双刃转换、变身）→ 增益 ---
 	637: "增益",   # 不祥之力：A:4131 自身开场（终伤/爆伤 +25%，代价每回合 -10% 生命）
@@ -306,7 +329,34 @@ static func state_kind(st: Dictionary, passive: bool) -> String:
 	return "常驻" if _re_permanent.search(note) != null else "增益"
 
 
-## 天启篇状态显示分类（纯 UI，西游档不走这里，战斗净化／驱散判定不读这里）：
+## 开关（T1020 返修 1）：true＝启封里「是不是减益」只有这一份答案：界面归类、净化、首领减半、减益抵抗，以及读这些判定的几处
+## （XBossStatus.kind_of、XBattleEval.harmful_state、XTianqiRunewords.is_debuff_state、XTianqiQiyinRule.debuff_state）都问 bad_state／debuff_tab。
+## false＝各用各的旧判定（纯承伤提高、出伤降低、重伤、出血等漏认）。西游档一律旧判定
+static var KIND_UNIFIED := true
+static var _bad_cache := {}
+
+
+static func unified() -> bool:
+	return KIND_UNIFIED and XTianqi.active(XState.current)
+
+
+## 对承受者是坏的（含常驻负面、自己放招的代价）：只管颜色。结算一律问 debuff_tab
+static func bad_state(st: Dictionary) -> bool:
+	var id := int(st.get("id", 0))
+	if not is_same(st, XDB.rec("States", id)):
+		return _tianqi_raw_kind(st, false) == "减益"
+	var key := XTianqiSkills.state_key(id)
+	if not _bad_cache.has(key):
+		_bad_cache[key] = _tianqi_raw_kind(st, false) == "减益"
+	return _bad_cache[key]
+
+
+## 「减益」页签里的：坏的、又不是不可净化的常驻
+static func debuff_tab(st: Dictionary) -> bool:
+	return bad_state(st) and not is_perm_state(st)
+
+
+## 天启篇状态分类：
 ## 先认显式 tianqiKind → 被动常驻 → 例外名单 → 实算数据正负效果（含 DoT/poison_tick/s2/s4/s6~9/元素承伤/G_ShuXing/伤害倍率）→ 文本标签兜底。
 ## T955 拍板 3：启封下不可净化的常驻负面归「常驻」页签，但 is_negative_kind 仍为 true（界面继续用负面色）。
 static func _tianqi_state_kind(st: Dictionary, passive: bool) -> String:

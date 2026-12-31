@@ -597,7 +597,8 @@ static func applied(logic, u, skill: Dictionary, t, r: Dictionary, used: bool) -
 	if (id == FEAST or id == SOULS) and hit:
 		var had_erosion: bool = t != null and t.state_ids.has(EROSION)
 		if has(u, EMBER):
-			logic._state_add(t, EROSION)
+			if XTianqiCombat.foe_lands(logic, u, t, EROSION):
+				logic._state_add(t, EROSION)
 		elif stage(u) == 2 and id == FEAST and has(u, FEAST):
 			logic._effect(u, t, {"code": 21, "dataId": EROSION, "value1": 1.0, "value2": 0.0}, r)  # itemEffectAddNormalState
 		_mark_erosion_stale(t, had_erosion)
