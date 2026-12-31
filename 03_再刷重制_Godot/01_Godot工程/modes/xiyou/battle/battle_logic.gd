@@ -3403,9 +3403,9 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	_horseman_skill = skill
 	var prev_folded := _folded_damage
 	_folded_damage = bool(skill.get("_folded_damage", false)) and XTianqi.active(state)
-	# T1028：主招打完也跑挨打方「受击后」的状态脚本（不死之躯等），跟普通首领的 _establish 一样；机制追加的 follow、元素免疫的 0 伤害不跑。
+	# T1028：主招打完也跑挨打方「受击后」的状态脚本（不死之躯等），跟普通首领的 _establish 一样；追加普攻（follow）也跑（普通首领的强制追加、反击都走 apply，同样会跑）；元素免疫的 0 伤害不跑。
 	# 普通首领的动作序列里人要到收尾才倒，这里也先撑着，跑完脚本再判倒下；没有这类状态的人原样
-	var respond := hm_direct and value != 0.0 and t is XActor and XTianqi.active(state) and not t.effect_states("respond", false).is_empty()
+	var respond := (hm_direct or str(skill.get("tianqi_horseman", "")) == "follow") and value != 0.0 and t is XActor and XTianqi.active(state) and not t.effect_states("respond", false).is_empty()
 	var was_immortal := t.immortal
 	if respond:
 		t.immortal = true

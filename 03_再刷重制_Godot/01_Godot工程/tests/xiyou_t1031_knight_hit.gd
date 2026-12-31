@@ -220,7 +220,8 @@ func _counter_reflect() -> void:
 ## 反击、反射掉的那下没挨到，不跑，状态留着，下一下真挨到才用掉；用掉以后再挨一下就倒，不再跑
 func _undying_once() -> void:
 	for line in ["war", "death", "famine", "plague"]:
-		for sid in [1580, 2554]:
+		for pair in [[1580, "bash"], [2554, "bash"], [1580, "follow"], [2554, "follow"]]:  # 主招、追加普攻
+			var sid: int = pair[0]
 			var lg := _knight(line)
 			_roll(lg, 0.001)
 			var kn = XTianqiHorsemen.fight(lg).knight
@@ -238,14 +239,14 @@ func _undying_once() -> void:
 				if t.is_alive():
 					t.hp = t.mhp
 				kn.hp = kn.mhp
-				XTianqiHorsemen._hit(lg, kn, t, _skill(row[2]), 1e7, false)
+				XTianqiHorsemen._hit(lg, kn, t, _skill(row[2], 0, pair[1]), 1e5, false)  # 打得死人、弹回去打不死骑士
 				if int(row[1]) > 0:
 					_untrait(t)
 				out.append([row[0], runs[0], t.is_alive(), t.state_ids.has(sid), kn.hp < kn.mhp, t.immortal])
 			XStateEffects.observer = Callable()
 			var ok: bool = out[0].slice(1, 4) == [0, true, true] and out[1].slice(1, 5) == [0, true, true, true] \
 				and out[2].slice(1, 5) == [1, true, false, true] and out[3].slice(1, 3) == [1, false] and out.all(func(r): return not r[5])
-			_check("undying_once_%s_%d" % [line, sid], ok, out)
+			_check("undying_once_%s_%d_%s" % [line, sid, pair[1]], ok, out)
 			lg.end_battle(0)
 
 

@@ -64,7 +64,7 @@ func _probe(name: String, prep: Callable) -> void:
 				var rows := lg.act(e, d[0], d[1])
 				var n := 0.0
 				for r in rows:  # 终焉烟火按每人生命扣 5%：机制伤害，本来就不看减伤，不算绕过
-					if r is Dictionary and str(r.get("type", "")) == "regen":
+					if name == "hongjun" and r is Dictionary and str(r.get("type", "")) == "regen":
 						n -= float(r.get("hp", 0.0))
 				for k in mini(hp0.size(), lg.actors.size()):
 					n += maxf(0.0, hp0[k] - float(lg.actors[k].hp))

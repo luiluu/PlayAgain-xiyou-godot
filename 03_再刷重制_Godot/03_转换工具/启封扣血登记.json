@@ -65,7 +65,7 @@
   "battle/battle_logic.gd::horseman_strike": {
    "kind": "公共出口",
    "n": 1,
-   "why": "只管扣，数由调用处算好；调用处各自登记"
+   "why": "只管扣，数由调用处算好、调用处各自登记；带 cast 时先走 XDamage（_cast_value，T1031）"
   },
   "battle/battle_logic.gd::pay_hp": {
    "kind": "自付代价",
@@ -563,9 +563,9 @@
    "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
   },
   "core/tianqi_gojo_trial.gd::end_round": {
-   "kind": "按面板",
+   "kind": "正式结算",
    "n": 1,
-   "why": "自己算数直接扣，过一次抗性"
+   "why": "只给公式值，经 horseman_strike 的 _cast_value 走 XDamage，抗性在那里过一次（T1031）"
   },
   "core/tianqi_horsemen.gd::_check_kills": {
    "kind": "不是伤害",
@@ -586,9 +586,9 @@
    "why": "只管扣，数由调用处算好；调用处各自登记"
   },
   "core/tianqi_horsemen.gd::_strike": {
-   "kind": "按面板",
+   "kind": "正式结算",
    "n": 1,
-   "why": "自己算数直接扣，过一次抗性"
+   "why": "只给公式值，经 horseman_strike 的 _cast_value 走 XDamage，抗性在那里过一次（T1031）"
   },
   "core/tianqi_horsemen.gd::_survive": {
    "kind": "不是伤害",
