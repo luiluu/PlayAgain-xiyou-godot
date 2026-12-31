@@ -91,8 +91,10 @@ func _who(lg: XBattleLogic, id: int) -> XActor:
 
 func _pick(lg: XBattleLogic, id: int, on := true) -> int:
 	XBattleEval.TQ_BIG_FIRST = on
+	XTianqiAutoPlan.ON = on  # T1018：重现旧毛病时攒大招也关掉，不然它会把大招换回来
 	var r := XSmartAI.choose(lg, _who(lg, id), false, false)
 	XBattleEval.TQ_BIG_FIRST = true
+	XTianqiAutoPlan.ON = true
 	return int(r.get("skill", {}).get("id", 0))
 
 
@@ -330,7 +332,7 @@ func _debuff_rate() -> void:
 	_who(lg, 131).tp = 100.0
 	_check("rate.tank_big", _pick(lg, 131) == 5649, _pick(lg, 131))
 	XBattleEval.TQ_DEBUFF_READY = 1.0
-	_check("rate.tank_repro", _pick(lg, 131) == 5646, _pick(lg, 131))
+	_check("rate.tank_repro", _pick(lg, 131) in [5646, 5647], _pick(lg, 131))  # 重现的是「小招减益压过大招 5649」；T1020 改了减益几率，两个小招谁在前会变
 	XBattleEval.TQ_DEBUFF_READY = 0.5
 	var ev := XBattleEval.create_for(lg, _who(lg, 131))
 	var foe: XBattler = lg.enemies[0]
