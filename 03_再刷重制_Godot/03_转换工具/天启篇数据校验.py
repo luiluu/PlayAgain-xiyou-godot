@@ -2804,7 +2804,7 @@ ACTOR_REF_LITERALS = {
         'skills/7095/name': '头柱',
         **{'%sskills/%d/desc/1' % (pre, sid): '椰羊' for pre in ('', 'tune/D200/') for sid in range(7222, 7227)},
         'skills/7235/name': '椰羊', 'gear/armor:4554/name': '椰羊', 'gear/armor:4554/desc/0': '椰羊',
-        'skills/9967/name': '钢琴卡', 'states/1539/name': '不摇碧莲',
+        'skills/9967/name': '钢琴卡', 'tune/T1022/gear/armor:138/desc/0': '钢琴卡', 'states/1539/name': '不摇碧莲',
     },
     'actor_notes.json': {
         'actors/96/story': '人鱼歌姬', 'actors/120/story': '护士长', 'actors/142/story': '半边天', 'actors/154/story': '菠萝包',
