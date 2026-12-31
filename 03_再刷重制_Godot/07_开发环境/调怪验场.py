@@ -349,6 +349,21 @@ def stand_error(rows, floor, **kw):
     return ''
 
 
+def xinmo_error(rows, c, seed, spec):
+    """心魔逐行跟作业核对：通关层、层、种子、难度、第几支队不重不缺，两场都是「过了这一层的队」。返回第一条毛病"""
+    want = {'passed': c, 'floor': c, 'seed': seed, 'diff': spec['diff']}
+    for r in rows:
+        off = ['%s 写的是 %s，作业要 %s' % (k, r.get(k), v) for k, v in want.items() if r.get(k) != v or type(r.get(k)) is not type(v)]
+        if off:
+            return '行里' + '；'.join(off)
+        for part, hall in (('xinmo', True), ('guardian', False)):
+            why = stand_error([{'stand': (r.get(part) or {}).get('real')}], c, hall=hall, squad='heart', boss=not hall)
+            if why:
+                return ('心魔那场：' if hall else '守层者那场：') + why
+    idx = [r.get('team_idx') for r in rows]
+    return '' if sorted(idx, key=str) == list(range(spec['teams'])) else '队号是 %s，该是 0～%d 各一支' % (idx, spec['teams'] - 1)
+
+
 def same_freeze(a, b, allow=False):
     cut = lambda f: {k: v for k, v in f.items() if not (allow and k == 'bleed')}
     return cut(a) == cut(b)
@@ -387,12 +402,13 @@ def gather(merged, spec, allow_bleed=False):
                     errors.append(tag + '：代码或数据版本跟别的条不一样')
                     continue
                 freeze = d['freeze']
-                off = stand_error(d['rows'], c['f'], given=c.get('kind') == 'co') or next(('分账' + w for w in (SPEC.split_problem(r.get('split')) for r in d['rows']) if w), '')
+                co = c.get('kind') == 'co'   # 分栏有自己点名的图、进度另定；别的格都是首次到这一层的队打守层者或骑士
+                off = stand_error(d['rows'], c['f'], given=co, squad='field' if co else 'first', boss=not co) or next(('分账' + w for w in (SPEC.split_problem(r.get('split')) for r in d['rows']) if w), '')
                 if off:
                     errors.append(tag + '：' + off)
                     continue
             else:   # 通过 c 层之后打的心魔照第 c 层算，在大厅打；陪练的守层者站第 c 层那张图。两场同一层，和 xinmo_probe.gd 一致
-                off = next((w for r in d['rows'] for part, hall in (('xinmo', True), ('guardian', False)) for w in [stand_error([{'stand': r[part].get('real')}], int(c['cell']), hall=hall)] if w), '')
+                off = xinmo_error(d['rows'], int(c['cell']), sd, spec)
                 if off:
                     errors.append(tag + '：' + off)
                     continue
@@ -444,10 +460,10 @@ def report(spec, merged, elastic=None, allow_bleed=False):
     led = [c for c in rows if c.get('ledger')]
     if led:
         pct = lambda v: '%.0f%%' % (v * 100)
-        out += ['', '## 分账', '', '首领出手＝真出手÷本该行动（被控得没轮到也算本该行动）；减益在场的分母也是它。逐招逐状态看 json 里的 ledger。', '',
-                '| 格 | 敌人掉血 普通／即死／回合末 | 我方掉血 普通／即死／回合末 | 首领出手 | 在场最久的减益 |', '|---|---|---|---:|---|']
-        out += ['| %s | %s | %s | %d/%d | %s |' % (c['where'], '／'.join(pct(c['ledger']['foe_loss'][k]) for k in 'nie'), '／'.join(pct(c['ledger']['our_loss'][k]) for k in 'nie'),
-                c['ledger']['boss_act'], c['ledger']['boss_can'], '、'.join('%s %s' % (k, pct(v)) for k, v in list(c['ledger']['cover'].items())[:4])) for c in led]
+        out += ['', '## 分账', '', '首领出手＝自己真出手÷本该行动（被控得没轮到也算本该行动），场上事件强制它放的招单列；减益在场的分母也是它。逐招逐状态看 json 里的 ledger。', '',
+                '| 格 | 敌人掉血 普通／即死／回合末 | 我方掉血 普通／即死／回合末 | 首领出手 | 事件强制 | 在场最久的减益 |', '|---|---|---|---:|---:|---|']
+        out += ['| %s | %s | %s | %d/%d | %d | %s |' % (c['where'], '／'.join(pct(c['ledger']['foe_loss'][k]) for k in 'nie'), '／'.join(pct(c['ledger']['our_loss'][k]) for k in 'nie'),
+                c['ledger']['boss_act'], c['ledger']['boss_can'], c['ledger']['boss_forced'], '、'.join('%s %s' % (k, pct(v)) for k, v in list(c['ledger']['cover'].items())[:4])) for c in led]
     out += ['', '## 报警', ''] + (['- **%s**：%s（%s）' % (a['where'], a['text'], a['code']) for a in alarms] or ['无'])
     return '\n'.join(out) + '\n', {'rows': rows, 'alarms': alarms, 'freeze': freeze, 'errors': [], 'bleed': allow_bleed}, CONTROL if allow_bleed else 1 if failed or alarms else 0
 
@@ -498,7 +514,7 @@ def elastic(a):
             if not doc or doc['errors'] or len(doc['rows']) != 1:
                 bad = '坏数'
             else:
-                bad = bleed_error(doc.get('freeze'), doc['rows'], a.allow_bleed) or ('' if same_freeze(doc['freeze'], freeze, a.allow_bleed) else '混版本') or stand_error(doc['rows'], int(doc['cell'].split('_')[1]))
+                bad = bleed_error(doc.get('freeze'), doc['rows'], a.allow_bleed) or ('' if same_freeze(doc['freeze'], freeze, a.allow_bleed) else '混版本') or stand_error(doc['rows'], int(doc['cell'].split('_')[1]), boss=True)
             if bad:
                 print('%s：种子 %d %s' % (bad, v['seed'], v['each']['cell']))
                 return 2
@@ -530,7 +546,7 @@ def run_cloud(jobs, scene, name, seeds, a):
 def make_spec(a):
     spec = {'mode': a.mode, 'name': getattr(a, 'name', '-'), 'seeds': cloud.parse_seeds(a.seeds)}
     if a.mode == 'xinmo':
-        spec.update(passed=floors_of(a.floors) if a.floors else XINMO, teams=a.n or 3, diff=(a.diffs or 'jianxian'))
+        spec.update(passed=floors_of(a.floors) if a.floors else XINMO, teams=a.n or 4, diff=(a.diffs or 'jianxian'))
         jobs = cloud.make_jobs(spec['seeds'], ['passed=' + ','.join(map(str, spec['passed']))],
                                ['--passed={passed}', '--difficulty=' + spec['diff'], '--teams=%d' % spec['teams']])
         return spec, XSCENE, jobs, len(jobs) * spec['teams'] * 2
@@ -565,7 +581,7 @@ def main(argv=None):
         p.add_argument('--diffs')
         p.add_argument('--kinds')
         p.add_argument('--seeds', default='1-3')
-        p.add_argument('--n', type=int, help='每条几场（默认 10，狂暴 3；xinmo 是几支队，默认 3）')
+        p.add_argument('--n', type=int, help='每条几场（默认 10，狂暴 3；xinmo 是几支队，默认 4）')
         p.add_argument('--parts', type=int, default=10, help='证道下沿每个种子分几条')
         p.add_argument('--shards', type=int, default=12)
         p.add_argument('--wait', type=int, default=540)

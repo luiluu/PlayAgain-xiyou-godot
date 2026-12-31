@@ -5,7 +5,8 @@
 
 两个方向都查：
 - 多给：台子给了，但这一层、这个等级还拿不到（来源在后面的楼层、等级不够、哪里都没有来源）；
-- 漏给：过了的楼层里只要这个人就能学的招，台子没给（后来被换掉的不算）。
+- 漏给：过了的楼层里只要这个人就能学的招，台子没给（后来被换掉的不算）；入队那段给的招也算。
+进阶给的招按这个人实际进了几阶核（导出里的 rank）；事件里写着「会了甲才给乙」的，甲要在身上，或者甲本来就是这几阶里给过、又被这个事件换掉的。
 查不死的（只在代码里给、公共事件里给）单列出来给人看，不算错。退出码：有没解释的多给或漏给＝1。
 """
 import collections
@@ -57,14 +58,14 @@ def tables():
             if not isinstance(lv, int):
                 after[(int(a), sid)] = int(lv[1:])   # 's123'＝会了 123 才学会
     adv = load(DB / 'Plugins.json')['Star_ActorAdvanced']
-    rise = collections.defaultdict(dict)   # 进阶给的：要材料，养成比例没到就是没有，只查多给
+    rise = collections.defaultdict(dict)   # 进阶给的：招 → (等级, 要进到第几阶)
     gone = collections.defaultdict(set)   # 会被换掉、忘掉的
     for k, raw in adv.items():
         if re.fullmatch(r'Advanced \d+', k) and str(raw).strip():
             d = json.loads(raw)
             a = int(d['AdvancedActId'])
             for sid in re.findall(r'\d+', d['AdvancedSkiId'] or ''):
-                rise[a][int(sid)] = min(int(d['AdvancedActLevel']), rise[a].get(int(sid), 999))
+                rise[a][int(sid)] = min((int(d['AdvancedActLevel']), int(d['AdvancedActNum']) + 1), rise[a].get(int(sid), (999, 99)))
             gone[a] |= {int(x) for x in re.findall(r'\d+', d['AdvancedForId'] or '')}
     ev = collections.defaultdict(list)   # (角色, 招) → [(层, 在哪, 有没有别的条件)]
     pages = []
@@ -78,9 +79,20 @@ def tables():
     for c in load(DB / 'CommonEvents.json'):
         if c:
             pages.append((None, '公共事件 %d' % c['id'], c['list'], True))
+    gate = {}   # (角色, 招, 在哪) → 要先会的招（套着的「某角色会某招」分支）
+    entry = collections.defaultdict(set)   # 角色 → 入队那个公共事件里给的招
     for f, where, cmds, cond in pages:
+        inner = {}   # 缩进 → 这一层分支要先会的 (角色, 招)
+        joins = {x['parameters'][0] for x in cmds if x['code'] == 129 and x['parameters'][1] == 0}
         for x in cmds:
             p = x['parameters']
+            inner = {k: v for k, v in inner.items() if k < x['indent']}   # 分支里的指令比条件多缩进一格；「否则」、收尾跟条件平级，到那儿就清掉
+            if x['code'] == 111 and p[0] == 4 and p[2] == 3:
+                inner[x['indent']] = (p[1], p[3])
+            if x['code'] == 318 and p[0] == 0 and p[2] == 0:
+                gate[(p[1], p[3], where)] = {k for who, k in inner.values() if who == p[1]}
+                if f is None and p[1] in joins and x['indent'] == 0:
+                    entry[p[1]].add(p[3])
             if x['code'] == 318 and p[0] == 0:
                 if p[2] == 0:
                     ev[(p[1], p[3])].append((f, where, cond or x['indent'] > 0))
@@ -99,11 +111,25 @@ def tables():
     worn |= {int(x) for x in re.findall(r'"LeadSkiId":"(\d+)"', ''.join(map(str, load(DB / 'Plugins.json')['Star_LeadActor'].values())))}   # 领袖技
     worn |= {int(x) for n in ('Weapons', 'Armors') for r in load(DB / (n + '.json')) if r for x in re.findall(r'<ShareLearnSkill:(\d+)>', r['note'])}   # 穿上就共享的
     ranked = {i for i, s in enumerate(load(DB / 'Skills.json')) if s and '<CodexUnlockRank:' in s['note']}   # 还要进阶次数，养成比例没到就是没有
-    return level, rise, gone, ev, books | worn, code, names, after, ranked
+    return level, rise, gone, ev, books | worn, code, names, after, ranked, gate, entry
+
+
+def had(t, r, k, seen=()):
+    """k 这招他手里有，或者有过：升到新一档时原事件会把旧一档忘掉，旧档不在身上不算没学。旧档自己也得走得到——等级、进阶次数、它的前置逐层查上去"""
+    level, rise, gone, ev, gate = t
+    a = r['id']
+    if k in r['skills']:
+        return True
+    if k not in gone[a] or k in seen:
+        return False
+    up = rise[a].get(k, (999, 99))
+    if level[a].get(k, 999) <= r['lv'] or up[0] <= r['lv'] and up[1] <= r['rank']:
+        return True
+    return any(all(had(t, r, g, (*seen, k)) for g in gate.get((a, k, w), ())) for _, w, _ in ev.get((a, k), []))
 
 
 def main(paths):
-    level, rise, gone, ev, books, code, title_of, after, ranked = tables()
+    level, rise, gone, ev, books, code, title_of, after, ranked, gate, entry = tables()
     names = load(DB / 'Actors.json')
     over, less, look, people = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list), set()
     data = [json.loads(ln) for path in paths for ln in Path(path).read_text(encoding='utf-8').split('\n') if ln]
@@ -123,14 +149,22 @@ def main(paths):
             if (a, sid) in after and after[(a, sid)] not in has | gone[a]:
                 over[(a, sid, '前置的 %d 没学' % after[(a, sid)])].append(f)
                 continue
-            if min(level[a].get(sid, 999), rise[a].get(sid, 999)) <= lv or sid in books and (a, sid) not in ev and sid not in level[a]:
+            up = rise[a].get(sid, (999, 99))
+            if up[0] <= lv and up[1] > r['rank'] and level[a].get(sid, 999) > lv and not src and sid not in books:
+                over[(a, sid, '要进到第 %d 阶，只进了 %d 阶' % (up[1], r['rank']))].append(f)
+                continue
+            lack = [k for _, w, _ in src for k in gate.get((a, sid, w), ()) if not had((level, rise, gone, ev, gate), r, k)]
+            if lack and all(gate.get((a, sid, w)) for _, w, _ in src) and level[a].get(sid, 999) > lv and up[1] > r['rank']:
+                over[(a, sid, '要先会 %s，他还没有' % '、'.join(map(str, sorted(set(lack)))))].append(f)
+                continue
+            if min(level[a].get(sid, 999), up[0]) <= lv or sid in books and (a, sid) not in ev and sid not in level[a]:
                 continue
             if any(x is not None and x < f for x, _, _ in src):
                 continue
             if any(x is None for x, _, _ in src):
                 look[(a, sid, src[0][1])].append(f)
             elif src or sid in level[a] or sid in rise[a]:
-                over[(a, sid, '；'.join('%s（%s 层）' % (w, x) for x, w, _ in src) or '%s 级学' % min(level[a].get(sid, 999), rise[a].get(sid, 999)))].append(f)
+                over[(a, sid, '；'.join('%s（%s 层）' % (w, x) for x, w, _ in src) or '%s 级学' % min(level[a].get(sid, 999), up[0]))].append(f)
             elif sid in code:
                 look[(a, sid, '只在代码里')].append(f)
             else:
@@ -140,6 +174,8 @@ def main(paths):
                 continue
             if need <= lv and sid not in has | gone[a]:
                 less[(a, sid, '%s 级学' % need)].append(f)
+        for sid in entry[a] - has - gone[a]:
+            less[(a, sid, '入队就给')].append(f)
         for (who, sid), src in ev.items():
             if who == a and sid not in has | gone[a]:
                 hit = [(x, w) for x, w, cond in src if x and x < f and not cond]

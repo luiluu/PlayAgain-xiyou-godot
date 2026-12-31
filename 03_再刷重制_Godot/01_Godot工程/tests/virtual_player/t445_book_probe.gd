@@ -292,6 +292,7 @@ func _lianyu_state(id: int) -> XState:
 	s.actor_max_level = level
 	XState._become_current(s)
 	XTianqiSkills.MASTERY = true
+	NEED.join(s, [id])
 	if not s.party.has(id):
 		XTianqi._joining = true
 		s.add_actor(id)
@@ -332,7 +333,7 @@ func _lianyu_state(id: int) -> XState:
 	a.param_mark_dirty()
 	a.refresh_passive()
 	a.recover_all()
-	RF.enter(s, LIANYU_FLOOR)
+	RF.enter(s, LIANYU_FLOOR, LIANYU_FLOOR, 0, {"squad": "first"})
 	NEED.finish(s, LIANYU_FLOOR)
 	return s
 
@@ -851,6 +852,7 @@ func _lianyu_state_group(ids: Array) -> XState:
 	s.actor_max_level = level
 	XState._become_current(s)
 	XTianqiSkills.MASTERY = true
+	NEED.join(s, ids)
 	for aid_v in ids:
 		var aid := int(aid_v)
 		if not s.party.has(aid):
@@ -901,7 +903,7 @@ func _lianyu_state_group(ids: Array) -> XState:
 		a.refresh_passive()
 		a.recover_all()
 	preset.free()
-	RF.enter(s, LIANYU_FLOOR)
+	RF.enter(s, LIANYU_FLOOR, LIANYU_FLOOR, 0, {"squad": "first"})
 	NEED.finish(s, LIANYU_FLOOR)
 	return s
 

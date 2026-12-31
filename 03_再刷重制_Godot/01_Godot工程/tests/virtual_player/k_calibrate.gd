@@ -243,7 +243,8 @@ func _run() -> void:
 				continue
 			row["tier"] = tier
 			report.rows.append(row)
-			peaks.append(float(row.peak))
+			if row.peak != null:   # 没有基线的（T984 A 组「无可用基线」）不进中位
+				peaks.append(float(row.peak))
 			print("K_ROW %s" % JSON.stringify(row))
 		peaks.sort()
 		if not peaks.is_empty():

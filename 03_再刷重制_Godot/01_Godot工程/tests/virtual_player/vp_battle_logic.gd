@@ -188,6 +188,8 @@ func state_rate(b: XBattler, id: int) -> float:
 
 func _state_add(b: XBattler, id: int) -> void:
 	var had: bool = split != null and b.state_ids.has(id)
+	if split != null:
+		split.killing(b, id)
 	super(b, id)
 	if split != null:
 		split.added(b, id, had)
@@ -205,11 +207,11 @@ func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dic
 func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_subject: XBattler) -> Array:
 	if split == null or split.phase != "ev":
 		return super(u, skill, target, first_subject)
-	split.forced_before()
+	var had: Dictionary = split.forced_before(u)
 	split.phase = ""
 	var out := super(u, skill, target, first_subject)
 	split.phase = "ev"
-	split.forced_after(u, int(skill.get("id", 0)), out, u == first_subject)
+	split.forced_after(u, int(skill.get("id", 0)), out, u == first_subject, had)
 	return out
 
 

@@ -175,24 +175,30 @@ const FORMS := [XTusu.ACTOR, XXuanBattle.XUAN, XTianqiFukong.ACTOR_FUKONG, XTian
 
 
 ## 基线＝学会了、这套配装自己放得出来的招里最高的；不管学没学、放不放得出硬量的那些另记「理论上限」（cap_*），不进判线。
-## base_from：natural 自然出招｜form 摆好形态或资源再放（屠苏、璇、芙空、咩咩子、谷雨的储备终结）｜learned 开场一招都放不出，退到学会了的招里硬量
+## base_from：natural 自然出招｜form 摆好形态或资源再放（屠苏、璇、芙空、咩咩子、谷雨的储备终结；招要学会了，形态要是他现在这条路线的）｜none 一招都放不出：没有基线，不拿硬放的顶替，汇总写「无可用基线」
 func _base_and_cap(row: Dictionary, a: XActor) -> void:
-	var ly: Dictionary = row.lianyu
+	var ly: Dictionary = row.get("lianyu", {"cast_peaks": [], "forced_main": []})   # 没有这一栏＝一招伤害招都没有，退回去硬量的普攻（117）
 	var all: Array = ly.cast_peaks + ly.forced_main
 	var pool: Array = ly.cast_peaks + ly.forced_main.filter(func(r): return str(r.get("input_name", "")) == "储备终结")
 	var from := "natural"
 	if int(a.actor_id) in FORMS:
-		pool = all
+		pool = all.filter(func(r): return a.skill_ids.has(int(r.input_skill)) and str(r.get("form", "")) in ["", XTianqiFukong.form_of(a)])
 		from = "form"
-	elif not (ly.cast_peaks as Array).is_empty() and pool.size() > ly.cast_peaks.size():
+	elif pool.size() > ly.cast_peaks.size():
 		from = "form"
-	elif pool.is_empty():
-		pool = all.filter(func(r): return a.skill_ids.has(int(r.input_skill)))
-		from = "learned"
-	if pool.is_empty():
-		return   # 没有 base_from，收表那边会点名
 	var top := func(m, r): return r if m.is_empty() or int(r.peak) > int(m.peak) else m
 	var cap: Dictionary = all.reduce(top, {})
+	if cap.is_empty():
+		cap = row
+	row["cap_peak"] = int(cap.peak)
+	row["cap_skill"] = int(cap.input_skill)
+	row["cap_learned"] = a.skill_ids.has(int(cap.input_skill))
+	if pool.is_empty():
+		row.erase("peak_with_echo")
+		for k in ["peak", "skill", "input_skill", "whole_skill", "whole_avg", "whole_max"]:
+			row[k] = null
+		row.merge({"base_from": "none", "whole_by": {}, "whole_wins": {}}, true)
+		return
 	var base: Dictionary = pool.reduce(top, {})
 	for k in cap:
 		row.erase(k)
@@ -202,10 +208,7 @@ func _base_and_cap(row: Dictionary, a: XActor) -> void:
 	ly["mastery_cap"] = XSkillMastery.max_level(sid)
 	ly["skill_learned"] = a.skill_ids.has(sid)
 	row["base_from"] = from
-	row["cap_peak"] = int(cap.peak)
-	row["cap_skill"] = int(cap.input_skill)
-	row["cap_learned"] = a.skill_ids.has(int(cap.input_skill))
-	_whole_put(row, pool.map(func(r): return int(r.input_skill)), _log[int(from == "learned")])
+	_whole_put(row, pool.map(func(r): return int(r.input_skill)), _log[0])
 
 
 ## 整次：基线那几招里平均最高的一招，全部样本都存着（whole_by），均值、最高、招名都从这一招的样本来；whole_wins＝每次采样各招谁最高
@@ -239,6 +242,7 @@ func _measure(id: int, tier: String) -> Dictionary:
 	if id in [XTusu.ACTOR, XXuanBattle.XUAN] and not row.is_empty():   # 编组量法不经过 _measure_lianyu
 		_base_and_cap(row, XState.current.actor(id))
 		row.erase("whole")
+	row.merge(RF.row(), true)   # 这个人自己打的那几场
 	return row
 
 
@@ -261,9 +265,9 @@ func _add_extra(row: Dictionary, extra: Dictionary) -> void:
 	for k in extra:
 		if not (k in ["atk", "mat"] and row.has(k)):
 			row[k] = extra[k]
-	var kind := PF.echo_kind_of(XDB.rec("Skills", int(row.get("input_skill", row.get("skill", 0)))))
+	var kind := PF.echo_kind_of({} if row.get("base_from") == "none" else XDB.rec("Skills", int(row.get("input_skill", row.get("skill", 0)))))
 	var ep = extra.echo_phys_pct if kind == "zhan" else (extra.echo_magic_pct if kind == "mo" else null)
-	row["peak_with_echo"] = roundi(float(row.get("peak", 0)) * (1.0 + float(ep) / 100.0)) if ep != null else null
+	row["peak_with_echo"] = roundi(float(row.get("peak", 0)) * (1.0 + float(ep) / 100.0)) if ep != null and row.get("peak") != null else null
 
 
 func _roster_all() -> Array:
@@ -328,7 +332,7 @@ func _run_tanjiro() -> Array:
 				if best.is_empty() or int(row.peak) > int(best.peak):
 					best = row
 		var extra := _measure_attack_and_echo(s, a)
-		out.append({"actor": 93, "branch": br, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "", "err": ""})
+		out.append({"actor": 93, "branch": br, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "", "err": ""}.merged(RF.row()))
 	return out
 
 
@@ -355,7 +359,7 @@ func _run_fukong() -> Array:
 							if not r.is_empty() and (best.is_empty() or int(r.peak) > int(best.peak)):
 								best = r
 				var extra := _measure_attack_and_echo(t, t.actor(id)) if ok else {"attack_peak": 0, "attack_speed_pct": null, "atk": 0, "mat": 0}
-				out.append({"actor": id, "form": form, "arm": arm, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "" if ok else "wear_failed", "err": "" if ok else "wear_failed"})
+				out.append({"actor": id, "form": form, "arm": arm, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "" if ok else "wear_failed", "err": "" if ok else "wear_failed"}.merged(RF.row()))
 		XState._become_current(s)
 	return out
 
@@ -383,7 +387,7 @@ func _run_nanoha2x2() -> Array:
 			_force_nanoha_phoenix = true
 			var best := _measure_lianyu(s, a, XTier.SUPER)
 			_force_nanoha_phoenix = false
-			out.append({"actor": 108, "grow_mp": grow[0], "grow_hp": grow[1], "phoenix_pct": roundi(ph * 100.0), "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "mmp": roundi(a.mmp), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""})
+			out.append({"actor": 108, "grow_mp": grow[0], "grow_hp": grow[1], "phoenix_pct": roundi(ph * 100.0), "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "mmp": roundi(a.mmp), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""}.merged(RF.row()))
 	nflat["0"] = saved_hp
 	nflat["1"] = saved_mp
 	XNanoha.PHOENIX_RATE = saved_ph
@@ -421,9 +425,9 @@ func _run_t898() -> Array:
 				if best.is_empty() or int(row.peak) > int(best.peak):
 					best = row
 			if not best.is_empty():
-				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": int(best.peak), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""})
+				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": int(best.peak), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""}.merged(RF.row()))
 			else:
-				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": 0, "atk": a.atk, "mat": a.mat, "aborted": "", "err": "no_cast_peak"})
+				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": 0, "atk": a.atk, "mat": a.mat, "aborted": "", "err": "no_cast_peak"}.merged(RF.row()))
 	return out
 
 
@@ -454,8 +458,9 @@ func _run_realm5777() -> Array:
 			a.recover_all()
 			var best := _measure_lianyu(s, a, tier)
 			pair_res[on] = {
-				"peak": int(best.get("peak", 0)),
-				"skill": int(best.get("input_skill", 0)),
+				# 自己一招都放不出的人（117）没有基线：这里只比同一招开和关差几倍，两边都用硬量的那招
+				"peak": int(best.cap_peak if best.base_from == "none" else best.peak),
+				"skill": int(best.cap_skill if best.base_from == "none" else best.input_skill),
 				"attack_peak": int(best.get("attack_peak", 0)),
 				"atk": a.atk, "mat": a.mat,
 			}
@@ -469,7 +474,8 @@ func _run_realm5777() -> Array:
 			"off_attack_peak": int(pair_res[false].attack_peak), "on_attack_peak": int(pair_res[true].attack_peak),
 			"atk": pair_res[false].atk, "mat": pair_res[false].mat,
 			"aborted": "", "err": "",
-		})
+		}.merged(RF.row()))
+
 	XTianqiBase.REALM_OFF = saved_off
 	XTianqiBase._realm_recs.clear()
 	XActor.skills_touch()
@@ -511,6 +517,7 @@ func _run() -> void:
 			if not _extra_by_actor.has(id):  # 屠苏、璇走编组量法，不经过 _measure_lianyu：普攻和回响单人另量（返修 5，原来这两人缺五个字段，正式汇总必退 1）
 				var solo := _lianyu_state(id)
 				_extra_by_actor[id] = _measure_attack_and_echo(solo, solo.actor(id))
+				row["stands"] = row.get("stands", []) + [RF.row().stand]
 			_add_extra(row, _extra_by_actor[id])
 			row["seed"] = seed_num
 			row["tier"] = TIER_EN.get(XTianqiSkills.tier_of(id, true), "")
@@ -535,9 +542,6 @@ func _run() -> void:
 		report["t898_mul_skills"] = _run_t898()
 	if subs.has("realm5777"):
 		report["realm_5777"] = _run_realm5777()
-	for k in ["rows", "tanjiro_forms", "fukong_t924", "nanoha_2x2", "t898_mul_skills", "realm_5777"]:
-		for r in report.get(k, []):
-			r.merge(RF.row())
 	_write_json(out_path, report)
 	print("T984_A_DONE|seed=%d|rows=%d|missing=%d" % [seed_num, report.get("rows", []).size(), _pf_info.get("missing", []).size()])
 	get_tree().quit.call_deferred(0)

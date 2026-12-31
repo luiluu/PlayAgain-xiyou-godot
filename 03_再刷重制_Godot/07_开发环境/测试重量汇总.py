@@ -41,10 +41,10 @@ def whole(pk, avg=1.0, high=1.0, sid=1):
 
 
 def split(won=True, can=10, on=6):
-    side = lambda n, i, e: {'n': n, 'i': i, 'e': e, 's': 0, 'o': 0, 'g': 0, 'bal': 0}
+    side = lambda n, i, e: {'n': n, 'i': i, 'e': e, 's': 0, 'o': 0, 'g': 0, 'q': 0, 'bal': 0}
     return {'foe': side(6000000, 0, 1344000), 'ours': side(300000, 100000, 0), 'kills': [[9, 80, '168', 3333, '0:532', 'n']] if won else [], 'acts': 80,
-            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'on': {'22': on, 'b3': 2}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'gone': 1, 'out': 1, 'dead': 0}},
-            'seal': {'168': {'turns': 9, 'stuck': 2, 'down': 0, 'mute': 1, 'self': 0}}}
+            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'forced': 4, 'fail': 1, 'took': 1, 'main': True, 'on': {'22': on, 'b3': 2}, 'fon': {'22': 1}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'gone': 1, 'out': 1, 'dead': 0}},
+            'seal': {'168': {'turns': 9, 'stuck': 2, 'down': 0, 'cut': 0, 'mute': 1, 'self': 0}}}
 
 
 def bundle():
@@ -62,7 +62,7 @@ def bundle():
         out['A'][sd] = {'group': 'A', **head, 'tiers': {'弱者': 1}, 'roster': {str(a): t for a, t in TIERS.items()},
                         'rows': [{'actor': a, 'tier': TIERS[a], 'name': '某人', 'peak': peak(a), 'peak_single': peak(a), 'skill': 1, 'input_skill': 1, 'attack_skill': 1, 'attack_segs': 2, 'echo_phys_pct': 0.0,
                                   'echo_magic_pct': 5.0, 'peak_with_echo': None if a == 9 else round(peak(a) * 1.05), 'segments': [peak(a)], 'segs_base': 1, 'peak_base': peak(a), 'mhp': 9e5,
-                                  'brand_mult': 1.375, 'cond_fac': 1.0, 'variance': 0, 'lottery_count': 0, 'ledger_violations': 0, 'forced': True, 'build': {'secrets': [488]}, 'lianyu': {'cast_peaks': []}, **whole(peak(a)), **atk} for a in TIERS],
+                                  'brand_mult': 1.375, 'cond_fac': 1.0, 'variance': 0, 'lottery_count': 0, 'ledger_violations': 0, 'forced': False, 'build': {'secrets': [488]}, 'lianyu': {'cast_peaks': []}, **whole(peak(a)), **atk} for a in TIERS],
                         'tanjiro_forms': [{'actor': 93, 'branch': 'sun', 'peak': n(5e5), 'skill': 7110, **atk}],
                         'fukong_t924': [{'actor': 181, 'form': 'fukong_base', 'arm': 'relic', 'peak': n(5e5), 'skill': 11502, **atk}],
                         'nanoha_2x2': [{'actor': 108, 'grow_mp': 1400, 'grow_hp': 500, 'phoenix_pct': 10, 'peak': n(5e5), 'skill': 5706, 'mmp': 156375, 'atk': 5757.0, 'mat': 14077.0, **base}],
@@ -70,7 +70,7 @@ def bundle():
                         'realm_5777': [{'actor': 117, 'tier': 'strong', 'has_5777_natural': True, 'off_peak': 500000, 'on_peak': n(5e5), 'ratio': div(n(5e5), 500000), 'off_skill': 1, 'on_skill': 1,
                                         'off_attack_peak': 25819, 'on_attack_peak': 34860, **panel, **base}]}
         b = lambda suite, diff, case, focus, floor, dpt, **kw: {
-            'suite': suite, 'diff': diff, 'case': case, 'focus': focus, 'floor': floor, 'line': 'war', 'won': diff == 'lianyu', 'lost': False, 'turns': 10 + sd, 'hp0': 7344000, 'left': 0.0, 'deaths': 0,
+            'suite': suite, 'diff': diff, 'case': case, 'focus': focus, 'floor': floor, 'line': SPEC.B_LINES[sd - 1], 'won': diff == 'lianyu', 'lost': False, 'turns': 10 + sd, 'hp0': 7344000, 'left': 0.0, 'deaths': 0,
             'focus_dpt': n(dpt), 'team_dpt': n(200000), 'heal_per_turn': 100, 'lifesteal_per_turn': 30, 'lifesteal_raw_per_turn': 30, 'shield_turns': 3, 'self_team_shield_turns': 4, 'total_shield_turns': 9,
             'native_shield_turns': 8, 'max_shield': 900, 'max_total_shield': 1900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'back': 0, 'acts': {str(focus or 1): 9}, 'casts': {'1:1': 9}, 'ms': 900, 'split': split(diff == 'lianyu', 10 * sd, 6 if sd == 1 else 3), **base, **kw}
         out['B'][sd] = {'group': 'B', **head, 'rows': [
@@ -110,18 +110,24 @@ def bundle():
     return stood(out)
 
 
+CREW = list(range(1, 200))   # 那一场上的人；要考「人对不对」的用例自己写名单
+
+
 def stand(f, **kw):
-    return {'f': f, 'place': f, 'map': SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'zhongyan']], 'grow': True, 'goods': 'off', 'given': False, 'lead': 'on', 'lv': SPEC.level_cap(f), 'gear_lv': SPEC.level_cap(f), 'prog': f, 'squad': 'first', 'supply': 'none', **kw}
+    out = {'f': f, 'place': f, 'map': SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'zhongyan']] if 6 <= f <= 33 else [], 'grow': True, 'goods': 'off', 'given': False, 'lead': 'on', 'lv': SPEC.level_cap(f), 'gear_lv': SPEC.gear_cap(f),
+           'prog': f, 'squad': 'first', 'supply': 'none', 'line': 'war', 'troop': 2, 'who': CREW, **kw}
+    at = 36 if out['squad'] == 'grad' else out['prog']
+    return {'lv_cap': SPEC.level_cap(at), 'gear_cap': SPEC.gear_cap(at), **out}
 
 
 def stood(docs):
-    """每一行补上站位：A 站 36 层单人，光环、三敌站 31 层，其余照行里写的层。"""
+    """每一行补上站位：A 站 36 层单人，光环、三敌站 31 层，D 是装备对照的固定队，其余照行里写的层。"""
     for g, by_seed in docs.items():
         for doc in by_seed.values():
             for v in doc.values():
                 for row in v if isinstance(v, list) else []:
                     if isinstance(row, dict) and 'seed' in row:
-                        row['stand'] = stand(36, lead='off') if g == 'A' else stand(row.get('floor') or 31)
+                        row['stand'] = stand(36, lead='off', who=[row['actor']]) if g == 'A' else stand(row.get('floor') or 31, line=row.get('line', 'war'), squad='fixed' if g == 'D' else 'first')
     return docs
 
 
@@ -145,7 +151,7 @@ def manifest(k=0.5):
            'C': ['ally:nanoha_aura', 'ally:qilin_aura', 'b3b:b3b_54_std', 'b3b:b3b_89_std', 'b3b:b3b_89_guard', 'b3b:b3b_27_std', 'b3b:b3b_27_hold', 'b3b:b3b_39_none', 'abyss6:a96_f15_s6187', 'aoe3:aoe3_108'],
            'D': ['t962:a506_s459_1foe', 't941:weapon:1539', 'abyss28:weapon:1870', 't943:weapon:1708'] + ['special:' + x for x in (
                'pill_wandao_iv', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue', 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'xiaoqing_6126_1foe')]}
-    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'support': [], 'roles': {a: '输出' for a in TIERS}, 'base_damage': k}
+    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'support': [], 'stun': [], 'roles': {a: '输出' for a in TIERS}, 'base_damage': k}
 
 
 def run(docs, jobs_edit=None, drop=(), extra=(), k=0.5):
@@ -224,21 +230,34 @@ BAD = [
     ('B 没有地图', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, map=0)), (1,))),
     ('B 天平货口径混了', 'bad_values', '天平货口径是 on', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, goods='on')), (1,))),
     ('B 领袖技口径写错', 'bad_values', '领袖技口径写的是', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lead='yes')), (1,))),
-    ('A 单人台没关领袖技', 'bad_values', 'A 组是单人台', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36)), (1,))),
+    ('A 单人台没关领袖技', 'bad_values', 'A 组是单人台', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, who=[9])), (1,))),
     ('无限补给混进基线', 'bad_values', '无限补给', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {**r, 'stand': {**r['stand'], 'supply': 'free'}}, (1,))),
     ('B 没有分账', 'bad_values', 'split', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {k: v for k, v in r.items() if k != 'split'}, (1,))),
     ('分账掉血加不起来', 'bad_values', '分账自己对得上', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {**r, 'split': {**r['split'], 'foe': {**r['split']['foe'], 'bal': 5000}}}, (1,))),
     ('减益在场次数超过首领该行动的次数', 'bad_values', '分账自己对得上', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {**r, 'split': split(True, 5, 6)}, (1,))),
     ('A 删掉站位', 'bad_values', '没写站在哪层', lambda d: each(d, 'A', 'rows', actor(9), lambda r: {k: v for k, v in r.items() if k != 'stand'}, (1,))),
-    ('A 图不存在', 'bad_values', '36 层该站 158 号图', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, map=9999, lead='off')), (1,))),
-    ('A 站在别的层', 'bad_values', '实际站在 31 层', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(31, lead='off')), (1,))),
-    ('A 抗性按别的层', 'bad_values', '抗性按 30 层算', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, resist=30, lead='off')), (1,))),
+    ('A 图不存在', 'bad_values', '36 层该站 158 号图', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, map=9999, lead='off', who=[9])), (1,))),
+    ('A 站在别的层', 'bad_values', '实际站在 31 层', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(31, lead='off', who=[9])), (1,))),
+    ('A 抗性按别的层', 'bad_values', '抗性按 30 层算', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, resist=30, lead='off', who=[9])), (1,))),
     ('B 点名别的图', 'bad_values', '不该自己点名图', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, map=9999, given=True)), (1,))),
     ('B 异化没写', 'bad_values', '站位缺了 alien', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={k: v for k, v in stand(28).items() if k != 'alien'}), (1,))),
-    ('B 等级越过这层上限', 'bad_values', '超过进度 28 层的上限 70', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lv=75)), (1,))),
-    ('B 毕业队混进首次到层', 'bad_values', '首次到层和毕业队混了', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lv=81, prog=36, squad='grad')), (1,))),
+    ('B 等级越过这层上限', 'bad_values', '超过首次到层的上限 70', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lv=75)), (1,))),
+    ('B 毕业队混进首次到层', 'bad_values', '队型不对：该是首次到层，写的是毕业队', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lv=81, prog=36, squad='grad')), (1,))),
     ('C 光环站错层', 'bad_values', '实际站在 28 层', lambda d: each(d, 'C', 'rows', case('nanoha_aura'), put(stand=stand(28)), (1,))),
     ('B 旧站法的对照数', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'legacy': True}), (1,))),
+    # 小o 返修 1 核查的反例：真结果只改一栏
+    ('小o 站位抹掉成长', 'bad_values', '首领：成长 False', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, grow=False)), (1,))),
+    ('小o 站位抹掉异化', 'bad_values', '异化 []', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, alien=[])), (1,))),
+    ('小o 站位里的线改掉', 'bad_values', '行里写 war 线，实际是 death 线', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, line='death')), (1,))),
+    ('小o 行和站位的线一起改掉', 'bad_values', '种子 1 该是 war 线', lambda d: each(d, 'B', 'rows', case('a168'), put(line='death', stand=stand(28, line='death')), (1,))),
+    ('小o 站位没有领袖技那栏', 'bad_values', '站位缺了 lead', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={k: v for k, v in stand(28).items() if k != 'lead'}), (1,))),
+    ('小o 28 层写成进度 29、等级 75', 'bad_values', '队型不对', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, prog=29, lv=75)), (1,))),
+    ('小o 装备超过这层', 'bad_values', '超过首次到层的上限', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, gear_lv=75)), (1,))),
+    ('小o 台子把上限写宽', 'bad_values', '台子认的上限是 81 级', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lv=81, lv_cap=81)), (1,))),
+    ('小o 毕业队写成首次到层', 'bad_values', '队型不对', lambda d: each(d, 'B', 'rows', case('a168'), put(floor=35, stand=stand(35, prog=36)), (1,))),
+    ('小o 同一份站位写给整批人', 'bad_values', '写的是 9 号的数，那一场上的是 [1]', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, lead='off', who=[1])), (1,))),
+    ('小o 硬放的招当了判线基线', 'bad_values', '对不上', lambda d: each(d, 'A', 'rows', actor(9), put(forced=True), (1,))),
+    ('小o 一行里另一场站错层', 'bad_values', '实际站在 31 层', lambda d: each(d, 'A', 'rows', actor(9), put(stands=[stand(31, lead='off', who=[9])]), (1,))),
     ('A 回响是 null', 'bad_values', 'echo_phys_pct', lambda d: each(d, 'A', 'rows', actor(9), put(echo_phys_pct=None))),
     ('A 单行写成等效万', 'unit_suspect_rows', 'actor:168', lambda d: each(d, 'A', 'rows', actor(168), scale(1 / 4000), (1,))),
     ('A 一人两个种子都写成等效万', 'unit_suspect_rows', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), scale(1 / 4000))),
@@ -406,6 +425,46 @@ def test_wrong_scene():
     print('PASS 站错层的行剔干净、碰线分里外、中位区间')
 
 
+def test_t1017_counterexamples():
+    """小o 返修 1 核查里要在汇总里算对的几处：没有自然候选、分账只算首领、符文关侧打不出伤害、改招表里的招名、自晕的人不进代表人、行数。"""
+    man = json.loads(json.dumps(manifest()))
+    plain = judge(bundle(), man)
+    assert plain['n_rows'][0] == plain['n_rows'][1] and '收到 %d 行，清单要 %d 行\n' % tuple(plain['n_rows']) in SUM.render_md(plain)
+    # 一招都放不出的：没有基线，硬放的只进理论上限，不进中位和判线
+    docs = bundle()
+    each(docs, 'A', 'rows', actor(9), lambda r: {**r, **{k: None for k in SPEC.BASE_COLS}, 'base_from': 'none', 'cap_peak': 9e6, 'cap_skill': 10723, 'cap_learned': True})
+    res = judge(docs, man)
+    md = SUM.render_md(res)
+    assert res['ok'] and [(o['actor'], o['n']) for o in res['no_base']] == [(9, 2)] and '无可用基线' in md and '疯魔剑阵' in md, res['anomalies']['bad_values']
+    assert res['tier_medians']['weak']['n'] == plain['tier_medians']['weak']['n'] - 1 and not any(o['actor'] == 9 for k in ('very_low', 'outliers_band', 'outliers_relative', 'cap_rows') for o in res[k])
+    # 分账：召来的从敌倒下、被控、出手都不算到首领头上；疑似即死只提示，不从首领掉血里扣
+    sp = split()
+    sp['boss']['1:900'] = {'can': 90, 'act': 0, 'lost': 90, 'forced': 0, 'fail': 0, 'took': 0, 'main': False, 'on': {'99': 80}, 'fon': {}}
+    sp['kills'].append([3, 20, '1', 72, '1:900', 'q'])
+    sp['foe'] = {**sp['foe'], 'q': 1344000}
+    x = SPEC.pool_split([{'split': sp}], 168)
+    y = SPEC.pool_split([{'split': split()}], 168)
+    assert not SPEC.split_problem(sp) and x['add_kills'] == {'1/72/q': 1} and x['suspect'] > 0 and all(x[k] == y[k] for k in ('foe_loss', 'kills', 'boss_can', 'boss_act', 'boss_lost', 'cover')), (x, y)
+    for edit in (lambda s: s['seal']['168'].update(mute=99), lambda s: s['seal']['168'].update(cut=99), lambda s: s['foe'].pop('q'), lambda s: s['boss']['0:532'].update(took=99), lambda s: s['boss']['0:532'].pop('main')):
+        bad = split()
+        edit(bad)
+        assert SPEC.split_problem(bad), bad
+    # 符文：关着那几场他没打出伤害，除不出倍率，写明有效几对，不许当 0 或崩
+    for seeds, n in (((1,), 1), ((1, 2), 0)):
+        docs = bundle()
+        each(docs, 'B', 'rows', case('a168_rw3_off'), put(focus_dpt=0), seeds)
+        res = judge(docs, {**man, 'support': []})
+        pair = SUM.aggregate([('B', docs['B'][1]), ('B2', docs['B'][2])], [], man)['rune_pairs'][0] if not res['rune_pairs'] else res['rune_pairs'][0]
+        assert (pair['n'], pair['n_ratio']) == (2, n) and (pair['ratio'] is None) == (n == 0), pair
+    # 自晕的人另开一格，同档中位和队友中位照旧
+    res = judge(bundle(), {**man, 'stun': [171]})
+    cells = res['for_t608_foe_tune']['boss_by_cell']
+    assert cells['stun|lianyu|28']['n'] == 2 and cells['rep|lianyu|28']['n'] == 2
+    # 等级、装备上限跟游戏的表一致
+    assert [SPEC.gear_cap(f) for f in (28, 29, 34, 36)] == [70, 75, 80, 81] and [SPEC.level_cap(f) for f in (28, 36)] == [70, 81]
+    print('PASS 没有基线、分账归属、符文有效对数、招名、自晕单列、行数')
+
+
 def test_bad_data():
     for name, key, word, fn in BAD:
         docs = bundle()
@@ -493,6 +552,35 @@ def test_every_field():
             expect(at, lambda row: row.update(breaker(row)), text, [text, '对不上'])
     print('PASS 字段表自动造坏值：%d 种行、%d 处坏值，全部点名，没有崩' % (len(SPEC.SCHEMA), n))
     return n
+
+
+def test_plan_commands():
+    """计划里每条命令真会跑的楼层、人数、行数都等于收表要的；故意少传、多传要当场拦住。"""
+    for run in BENCH.PLAN + BENCH.SMOKE:
+        line, bad = BENCH.check_command(run, BENCH.cloud_command(run))
+        assert not bad, (line, bad)
+    rune = next(r for r in BENCH.PLAN if r['name'] == 't1017-rune')
+    line, _ = BENCH.check_command(rune, BENCH.cloud_command(rune))
+    assert '楼层 28，' in line and '共 864／864 行' in line, line
+    keep = dict(BENCH.B_FLOORS)
+    BENCH.B_FLOORS.pop('rune')   # 命令和台子参数都不带楼层，就是这次漏传的样子：台子按默认三层跑
+    try:
+        naked = {k: v for k, v in rune.items() if k != 'floors'}
+        _, bad = BENCH.check_command(rune, BENCH.cloud_command(naked))
+    finally:
+        BENCH.B_FLOORS.update(keep)
+    assert len(bad) == 1 and 'B 表多跑 144 行' in bad[0], bad   # ×12 种子＝1728
+    stun = next(r for r in BENCH.PLAN if r['name'] == 't1017-stun')
+    for wrong, why in (({**stun, 'floors': [28]}, '少跑 5 行'), ({**stun, 'actors': stun['actors'][:4]}, '少跑 2 行'), ({**stun, 'seeds': '1-10'}, '种子 1-10')):
+        _, bad = BENCH.check_command(stun, BENCH.cloud_command(wrong))
+        assert bad and why in ''.join(bad), (why, bad)
+        try:
+            BENCH.main(BENCH.shlex.split(BENCH.cloud_command(wrong))[2:])
+        except SystemExit as e:
+            assert '没有开跑' in str(e), e
+        else:
+            raise AssertionError('对不上还是开跑了：' + why)
+    print('PASS 计划命令对账 %d 条，漏传楼层／少人／少种子都拦住' % len(BENCH.PLAN + BENCH.SMOKE))
 
 
 def test_doc_level():
@@ -772,8 +860,8 @@ def test_low_and_support():
     res = judge(docs, man)
     assert res['ok'] and [(x['rune'], x['ratio'], x['used']) for x in res['rune_pairs']] == [(3, 1.1, True), (17, 1.0, False)] and '没用上' in SUM.render_md(res), (res['anomalies'], res['rune_pairs'])
     # 分账：几场的次数相加再除，分母是首领本该行动的次数；命中次数不当覆盖
-    x = plain['for_t608_foe_tune']['split_by_focus']['rep|168|28']
-    assert x['boss_can'] == 30 and x['cover'] == {'22': round(9 / 30, 4), 'b3': round(4 / 30, 4)} and x['put']['22']['add'] == 4 and x['seal'] == {'turns': 18, 'stuck': 4, 'down': 0, 'mute': 2, 'self': 0} and x['kills'] == {'168/3333/n': 2}
+    x = plain['for_t608_foe_tune']['split_by_focus']['rep|lianyu|a168|28|first']
+    assert x['boss_can'] == 30 and x['boss_act'] == 28 and x['boss_forced'] == 8 and x['cover'] == {'22': round(9 / 30, 4), 'b3': round(4 / 30, 4)} and x['put']['22']['add'] == 4 and x['seal'] == {'turns': 18, 'stuck': 4, 'down': 0, 'cut': 0, 'mute': 2, 'self': 0} and x['kills'] == {'168/3333/n': 2}
     assert '### 5.0 分账' in SUM.render_md(plain)
     assert BENCH.build_manifest()['support'] == [16, 31, 34, 40, 44, 56, 81, 117]  # 93、162、71 职业表也是空的，但改写表里全是直伤招
     print('PASS 真弱不报错、少写零点名、纯奶纯辅单列')
@@ -788,9 +876,10 @@ def test_split():
     for r in BENCH.plan_rows(BENCH.PLAN):
         assert r['longest_min'] * 60 <= BENCH.JOB_LIMIT and r['timeout'] >= 2 * r['longest_min'] * 60, r['name']
     lanes = BENCH.LANES
-    assert sorted(x[2] for x in lanes) == sorted(r['name'] for r in BENCH.PLAN)  # 六条命令一条不漏、不重
-    for b in {x[0] for x in lanes}:
-        assert sum(max(n for bb, ln, _, n in lanes if (bb, ln) == (b, lane)) for lane in {x[1] for x in lanes if x[0] == b}) <= CLOUD.MAX_SHARDS
+    stage = {x['name']: x['stage'] for x in BENCH.PLAN + BENCH.OTHERS}
+    assert sorted((x[3], x[0]) for x in lanes) == sorted(stage.items())  # 十三条命令一条不漏、不重，都排在自己那一段
+    for b in {x[:2] for x in lanes}:
+        assert sum(max(n for *bb, ln, _, n in lanes if (tuple(bb), ln) == (b, lane)) for lane in {x[2] for x in lanes if x[:2] == b}) <= CLOUD.MAX_SHARDS
     man = BENCH.build_manifest()
     assert len(man['rows']['A']) == len(ids) == 156 and man['rows']['A']['actor:1'] == '1-10'
     assert sum(k.startswith('rep|') for k in man['rows']['B']) == 44 * 3 + 5 * 2 and man['rows']['A']['actor:175'] == '1-10,11-30' and sum(k.startswith('rune|') for k in man['rows']['B']) == 36 * 2 and all('rep|lianyu|a%d@f28' % a in man['rows']['B'] for a in man['support']) and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
@@ -801,6 +890,7 @@ def test_split():
 
 if __name__ == '__main__':
     test_clean()
+    test_t1017_counterexamples()
     test_bad_data()
     test_immune_zero()
     test_peers()
@@ -813,6 +903,7 @@ if __name__ == '__main__':
     test_refill_cap()
     test_line_edge()
     test_split_jobs()
+    test_plan_commands()
     test_doc_level()
     auto = test_every_field()
     print('ALL_BLIND_TESTS_PASSED（手写坏法 %d 种，照字段表自动造 %d 处）' % (len(BAD), auto))

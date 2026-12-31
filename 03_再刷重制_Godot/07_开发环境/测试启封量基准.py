@@ -12,7 +12,7 @@ spec.loader.exec_module(m)
 
 def doc(f, d='jianxian', seed=1, h=100, e=1000, kit='snapshot', **over):
     row = {'floor': f, 'diff': d, 'seed': seed, 'team_idx': 0, 'H': h, 'E': e, 'G': {'2': 150, '3': 180, '4': 200, '5': 220}, 'A': {'atk': 50, 'mat': 60}, 'S': 10, 'L': 5, 'a_fill': '',
-           'team': [{'id': seed}], 'split_ok': True, 'stand': {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, 'lv': 10, 'gear_lv': 1, 'prog': f, 'squad': 'first', 'supply': 'none'}, 'per_foes': {'1': {'read_hp': 0, 'dot': 0}}}
+           'team': [{'id': seed}], 'split_ok': True, 'stand': {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, 'lv': 10, 'gear_lv': 1, 'prog': f, 'squad': 'first', 'supply': 'none', 'line': 'war', 'troop': 1, 'who': [seed], 'lv_cap': m.SPEC.level_cap(f), 'gear_cap': m.SPEC.gear_cap(f), 'lead': 'none'}, 'per_foes': {'1': {'read_hp': 0, 'dot': 0}}}
     row.update(over)
     return '%d-%s-%d' % (f, d, seed), {'freeze': {'K': 0.5, 'kit': kit}, 'errors': [], 'rows': [row]}
 
@@ -24,6 +24,12 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(out['base']['11']['jianxian']['H'], 5000)
         self.assertNotIn('12', out['base'])
         self.assertTrue(any(n.startswith('11 层') for n in out['notes']))
+
+    def test_stand_without_lead(self):
+        bad = doc(1)
+        del bad[1]['rows'][0]['stand']['lead']
+        with self.assertRaises(SystemExit):
+            m.merge([bad])
 
     def test_zero_side_goes_linear(self):
         out = m.merge([doc(1, L=0), doc(5, L=8)])

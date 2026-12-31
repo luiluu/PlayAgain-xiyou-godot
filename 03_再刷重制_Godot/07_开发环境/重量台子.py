@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """T984 全员重量统一入口：A 峰值、B 首领实战、C 队伍与专属、D 装备特效，每组走云端或本机跑一小份。
 
-  重量台子.py plan [--out-json 清单]            六条云端命令、作业数、时限，和给 重量汇总.py --plan 用的核对清单
+  重量台子.py plan --stage 1|2|3 [--out-json 清单]   第一段调怪前必须、第二段看完第一段名单再选、3 留给总验收：各出命令、作业数、时长和给 重量汇总.py --plan 用的清单
   重量台子.py plan --smoke                     走通用的小份：六条命令各挑最短的几条、1 个种子
   重量台子.py names                            让 A 组台子重新导出全员名单和档位（角色开放、档位改了才要跑，占 1 个 Godot 槽）
   重量台子.py A --cloud --name <名> --sub roster --seeds 1-10
@@ -11,10 +11,14 @@
 """
 import argparse
 import ast
+import contextlib
+import importlib.util
+import io
 import json
 import math
 import os
 import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -56,24 +60,39 @@ TIMEOUT_X = 4
 TIMEOUT_MIN = 1200
 TIMEOUT_MAX = 20000  # 云端单片最长 350 分钟
 
-# 「一趟量完」九条：每条一个云端量数名。首领实战（B 组）给 12 个种子：单种子能差一半，至少要 10 个；战线按种子轮，12 个正好四条线各 3 个。A 组量的是单招峰值、D 组是定靶循环，不受整场胜负拖累，种子少些够用。C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
+# 会自晕的人：分账里要看「没出手」的回合，另开一条，不进代表人的同类中位
+STUN = [6, 64, 122, 123, 153]
+# 补量分三份，各自一份清单、各自收表。stage 1＝调怪前必须；2＝看完第一段名单再选；3＝推到总验收。
+# 首领实战（B 组）给 12 个种子：单种子能差一半，至少要 10 个；战线按种子轮，12 个正好四条线各 3 个。A 组量的是单招峰值、D 组是定靶循环，不受整场胜负拖累，种子少些够用。
+# C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
 PLAN = [
-    {'group': 'A', 'name': 't1017-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
-    {'group': 'A', 'name': 't1017-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
-    {'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-12', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾'},
-    {'group': 'B', 'name': 't1017-b-extra', 'subs': B_EXTRA, 'seeds': '1-12', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
-    {'group': 'C', 'name': 't1017-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
-    {'group': 'D', 'name': 't1017-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
-    {'group': 'B', 'name': 't1017-rune', 'subs': ['rune'], 'seeds': '1-12', 'desc': '36 条符文之语逐条开关配对，28 层首领实战'},
-    {'group': 'A', 'name': 't1017-a8', 'subs': ['roster'], 'actors': [175, 95, 92, 67, 83, 5, 156, 49], 'seeds': '11-30', 'desc': '贴着线、10 个种子分不清的 8 人加量，接全员那条的种子'},
-    {'group': 'B', 'name': 't1017-stun', 'subs': ['rep'], 'actors': [6, 64, 122, 123, 153], 'floors': [28, 36], 'seeds': '1-12', 'desc': '会自晕的 5 人首领实战，看分账里没出手的回合'},
+    {'stage': 1, 'group': 'A', 'name': 't1017-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
+    {'stage': 1, 'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-12', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾、分账'},
+    {'stage': 1, 'group': 'C', 'name': 't1017-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
+    {'stage': 1, 'group': 'D', 'name': 't1017-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
+    {'stage': 2, 'group': 'A', 'name': 't1017-a8', 'subs': ['roster'], 'actors': [175, 95, 92, 67, 83, 5, 156, 49], 'seeds': '11-30', 'desc': '贴着线、10 个种子分不清的 8 人加量，接全员那条的种子（名单照第一段的结果换）'},
+    {'stage': 2, 'group': 'B', 'name': 't1017-stun', 'subs': ['rep'], 'actors': STUN, 'floors': [28, 36], 'seeds': '1-12', 'desc': '会自晕的 5 人首领实战，看分账里没出手的回合'},
+    {'stage': 2, 'group': 'A', 'name': 't1017-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
+    {'stage': 2, 'group': 'B', 'name': 't1017-b-extra', 'subs': B_EXTRA, 'seeds': '1-12', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
+    {'stage': 3, 'group': 'B', 'name': 't1017-rune', 'subs': ['rune'], 'floors': [28], 'seeds': '1-12', 'desc': '36 条符文之语逐条开关配对，28 层首领实战'},
 ]
-# 两路错峰：(第几批, 第几路, 命令名, 片数)。同一批两路片数相加不超过 云端量数.py 的 12 片；同一路里按写的先后接着跑
-LANES = [(1, 1, 't1017-a-roster', 8), (1, 2, 't1017-d', 4), (1, 2, 't1017-a-special', 4),
-         (2, 1, 't1017-b-rep', 7), (2, 2, 't1017-c', 5),
-         (3, 1, 't1017-b-extra', 12),
-         (4, 1, 't1017-rune', 12),
-         (5, 1, 't1017-a8', 8), (5, 2, 't1017-stun', 4)]
+# 不归这份台子收表的四条：各有自己的收表命令。args 从仓根起跑；jobs 是照种子和格子该有的作业数，出计划时真拆一遍命令来对
+_RW = 'run tests/virtual_player/%s.tscn --name %s --seeds 20261123 --each f=28,31,36 --each t=%s --each m=%s --shards 12 --wait 20000 -- --ladder --templates={t} --floors={f} --teams=4 --seeds=1,2,3 --%s={m} --out={OUT}.json'
+OTHERS = [
+    {'stage': 1, 'name': 't1017-base', 'tool': '03_转换工具/启封调怪/量基准.py', 'args': 'run --name t1017-base --seeds 1-3 --wait 20000', 'jobs': 18 * 5 * 3, 'min': (33, 131), 'desc': '量基准 18 个锚点（含 34 层）× 5 档 × 3 个种子',
+     'collect': 'merge 04_验证/本地结果/云端量数/t1017-base/merged.json --out 04_验证/本地结果/t984/量基准.json'},
+    {'stage': 1, 'name': 't1017-heart', 'tool': '07_开发环境/调怪验场.py', 'args': 'run xinmo --name t1017-heart --seeds 1-3 --n 4 --wait 20000', 'jobs': 6 * 3, 'min': (20, 47), 'desc': '心魔 6 档 × 3 个种子，每条 4 支队、各打心魔和同层守层者',
+     'collect': 'report t1017-heart'},
+    {'stage': 2, 'name': 't1017-rw-core', 'tool': '07_开发环境/云端量数.py', 'args': _RW % ('t675_runeword_bench', 't1017-rw-core', 'A,B,C,D', 'off,on', 't675'), 'jobs': 3 * 4 * 2, 'min': (60, 120), 'desc': '四套成品符文配方，镶和不镶，28／31／36 层，每格 4 队 × 3 个种子'},
+    {'stage': 3, 'name': 't1017-rw-sig', 'tool': '07_开发环境/云端量数.py', 'args': _RW % ('t680_runeword_ablation', 't1017-rw-sig', 'X,A,B,C,D', 'all_on,sig_off,no_2l,no_2m,no_2n,no_2o', 'ablation'), 'jobs': 3 * 5 * 6, 'min': (86, 86), 'desc': '招牌分批开关归因，28／31／36 层'},
+]
+# 收表时还要一起读的前一段命令：a8 接全员那条的种子，同档中位也要全员的
+WITH = {2: ['t1017-a-roster']}
+STAGES = {1: '第一段（调怪前必须）', 2: '第二段（看完第一段名单再选）', 3: '推到总验收'}
+# 每一段分批错峰：(段, 第几批, 第几路, 命令名, 片数)。同一批两路片数相加不超过 云端量数.py 的 12 片；同一路里按写的先后接着跑。OTHERS 那几条自己占满 12 片，单独一批
+LANES = [(1, 1, 1, 't1017-base', 12), (1, 2, 1, 't1017-heart', 12), (1, 3, 1, 't1017-b-rep', 7), (1, 3, 2, 't1017-c', 5), (1, 4, 1, 't1017-a-roster', 8), (1, 4, 2, 't1017-d', 4),
+         (2, 1, 1, 't1017-a8', 8), (2, 1, 2, 't1017-stun', 4), (2, 2, 1, 't1017-a-special', 12), (2, 3, 1, 't1017-b-extra', 12), (2, 4, 1, 't1017-rw-core', 12),
+         (3, 1, 1, 't1017-rune', 12), (3, 2, 1, 't1017-rw-sig', 12)]
 # 短彩排：六条命令一条不少，名单和行号照真实清单（全员那片含 152 徐凤年），各挑最短的几条、1 个种子
 SMOKE = [
     {'group': 'A', 'name': 't984-re-a-roster', 'subs': ['roster'], 'part': '11-39', 'seeds': '1'},
@@ -230,7 +249,7 @@ def build_manifest(runs=None):
                 at = rows.setdefault(table, {})
                 at[i] = at[i] + ',' + run['seeds'] if i in at else run['seeds']   # 加量那几条接着同一行的种子往后排
     rules = data_json('balance_table.json')['combat_rules']
-    return {'rows': rows, 'tiers': actor_tiers(), 'support': support_actors(), 'roles': actor_roles(), 'base_damage': float(rules['base_damage'])}
+    return {'rows': rows, 'tiers': actor_tiers(), 'support': support_actors(), 'stun': STUN, 'roles': actor_roles(), 'base_damage': float(rules['base_damage'])}
 
 
 # ---------- 拆片和时限 ----------
@@ -256,7 +275,7 @@ def seed_count(text):
 
 
 def shards_of(name):
-    return next((n for _, _, x, n in LANES if x == name), 12)
+    return next((n for _, _, _, x, n in LANES if x == name), 12)
 
 
 def cloud_command(run, extra=''):
@@ -271,6 +290,118 @@ def cloud_command(run, extra=''):
     if shards_of(run['name']) != 12:
         cmd += ' --shards %d' % shards_of(run['name'])
     return cmd + extra
+
+
+def gd_floors(suite):
+    """命令没带 --floors 时，B 组台子自己会跑哪几层：读台子源码，不拿 B_FLOORS 当答案。"""
+    if suite == 'nanoha2x2':
+        text = (VP / 't984_group_b_boss.gd').read_text(encoding='utf-8')
+        return json.loads(re.search(r'var n_floors := .* else (\[[\d, ]+\])', text).group(1))
+    return json.loads(re.search(r'^\tfloors = (\[[\d, ]+\])', (VP / 't867_boss_bench.gd').read_text(encoding='utf-8'), re.M).group(1))
+
+
+def command_rows(cmd):
+    """把一条命令照真的开跑那样拆成台子参数，再算它每个种子会出哪些行。返回 (行, 楼层, 人数, 种子)。"""
+    a = make_parser().parse_args(shlex.split(cmd)[2:])
+    a.parts = 1
+    got = dict(x[2:].split('=', 1) for x in build_probe_args(a.cmd, a, 'OUT', 'SEED') if '=' in x)
+    ids = [int(x) for x in got.get('actors', '').split(',') if x]
+    out, floors = {}, set()
+    for sub in (a.sub if a.cmd == 'A' else a.suite).split(','):
+        run = {'group': a.cmd, 'subs': [sub]}
+        if ids and sub != 'rune':   # 符文之语台子不认 --actors
+            run['actors'] = ids
+        if 'part' in got:
+            run['part'] = got['part']
+        if a.cmd == 'B':
+            run['floors'] = [int(x) for x in got['floors'].split(',')] if 'floors' in got else gd_floors(sub)
+        for table, rows in expected_rows(run).items():
+            out.setdefault(table, []).extend(rows)
+            floors |= {int(m) for r in rows for m in re.findall(r'@f(\d+)$', r)}
+    return out, sorted(floors), row_people(out), a.seeds
+
+
+def row_people(rows):
+    """行号里有几个不同的人（B 组的 a168／sh176／n108，A 组的 actor:168）；三队、武器、招式那几张表没有本人，按行号去掉楼层数。"""
+    out = set()
+    for table, ids in rows.items():
+        for r in ids:
+            body = re.sub(r'@f\d+$', '', r)
+            m = re.search(r'(?:^actor:|\|a|\|sh|\|n|aoe3_|b3b_|abyss6:a|t898:|realm5777:)(\d+)', body)
+            out.add(m.group(1) if m else table + body)
+    return len(out)
+
+
+def check_command(run, cmd):
+    """计划里的一条和它的命令对账：楼层、人数、行数、种子和收表要的逐条相等。返回 (一行说明, 对不上的地方)。"""
+    want = expected_rows(run)
+    got, floors, people, seeds = command_rows(cmd)
+    bad = []
+    for table in sorted(want.keys() | got.keys()):
+        more, less = sorted(set(got.get(table, [])) - set(want.get(table, []))), sorted(set(want.get(table, [])) - set(got.get(table, [])))
+        if more or less or len(got.get(table, [])) != len(want.get(table, [])):
+            bad.append('%s 表多跑 %d 行%s、少跑 %d 行%s' % (table, len(more), '（如 %s）' % more[0] if more else '', len(less), '（如 %s）' % less[0] if less else ''))
+    if seed_count(seeds) != seed_count(run['seeds']) or seeds != run['seeds']:
+        bad.append('种子 %s，计划是 %s' % (seeds, run['seeds']))
+    n, m = (sum(map(len, x.values())) for x in (got, want))
+    k = seed_count(run['seeds'])
+    return '%s：楼层 %s，人数 %d／%d，每种子 %d／%d 行，共 %d／%d 行' % (run['name'], '、'.join(map(str, floors)) or '不分层', people, row_people(want), n, m, n * seed_count(seeds), m * k), bad
+
+
+def other_command(o):
+    return 'python3 03_再刷重制_Godot/%s %s' % (o['tool'], o['args'])
+
+
+def other_jobs(cmd):
+    """台子外那几条命令真的会排几条作业：照它自己的入口走一遍，只把最后推云端那一下换掉。"""
+    words = shlex.split(cmd)[1:]
+    tool, argv, seen = ROOT / words[0], words[1:], []
+    cloud_mod = load_tool(CLOUD)
+
+    def count(args):
+        a = args[args.index('--') + 1:] if '--' in args else []
+        head = args[:args.index('--')] if '--' in args else args
+        each = [head[i + 1] for i, x in enumerate(head) if x == '--each']
+        seen.extend(cloud_mod.make_jobs(cloud_mod.parse_seeds(head[head.index('--seeds') + 1]), each, a))
+        return 0
+    if tool == CLOUD:
+        count(argv)
+        return seen
+    mod = load_tool(tool)
+    if hasattr(mod, 'make_spec'):   # 调怪验场：任务表自己排
+        mod.run_cloud = lambda jobs, *_: seen.extend(jobs) or 124
+        mod.cloud.state_dir = lambda name: Path('/nonexistent') / name
+    else:
+        mod.subprocess = type('S', (), {'call': staticmethod(lambda c, **_: count(c[2:]))})
+    with contextlib.redirect_stdout(io.StringIO()):
+        mod.main(argv)
+    return seen
+
+
+def load_tool(path):
+    spec = importlib.util.spec_from_file_location('tool_%s' % abs(hash(str(path))), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def check_other(o, cmd=None):
+    n = len(other_jobs(cmd or other_command(o)))
+    return '%s：%d／%d 条作业' % (o['name'], n, o['jobs']), [] if n == o['jobs'] else ['会跑 %d 条作业，计划是 %d 条' % (n, o['jobs'])]
+
+
+def check_plan(runs, others=()):
+    """全部命令对账，打印每条会跑的和收表要的；返回对不上的说明。"""
+    out = []
+    for o in others:
+        line, bad = check_other(o)
+        print('[对账] %s %s' % ('✗' if bad else '✓', line), flush=True)
+        out += ['%s：%s' % (o['name'], b) for b in bad]
+    for run in runs:
+        line, bad = check_command(run, cloud_command(run))
+        print('[对账] %s %s' % ('✗' if bad else '✓', line), flush=True)
+        out += ['%s：%s' % (run['name'], b) for b in bad]
+    return out
 
 
 def plan_rows(runs):
@@ -290,34 +421,48 @@ def plan_rows(runs):
 CLOUD_X = 1.3
 
 
-def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extra=''):
+def sum_command(runs, plan_json, name='汇总'):
+    return 'python3 %s --plan %s --out-md 04_验证/本地结果/t984/%s.md --out-json 04_验证/本地结果/t984/%s.json %s' % (
+        SUM_REL, plan_json, name, name, ' '.join('04_验证/本地结果/云端量数/%s/merged.json' % r['name'] for r in runs))
+
+
+def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extra='', stage=0):
+    """stage 0＝彩排那份，直接列命令；1～3＝那一段的命令、作业数、时长、收表命令。命令都从仓根起跑"""
     rows = plan_rows(runs)
-    lines = ['| 组 | 量什么 | 种子 | 作业 | 本机最长一条 | 单条时限 | 本机总机时 | 云端墙钟（估） |', '|---|---|---|---:|---:|---:|---:|---:|']
+    others = [o for o in OTHERS if o['stage'] == stage]
+    lines = ['# %s' % STAGES[stage], ''] if stage else []
+    lines += ['| 组 | 量什么 | 种子 | 作业 | 本机最长一条 | 单条时限 | 本机总机时 | 云端墙钟（估） |', '|---|---|---|---:|---:|---:|---:|---:|']
     for r in rows:
         lines.append('| %s `%s` | %s | %s | %d | %.0f 分 | %.0f 分 | %.1f 小时 | 约 %.0f 分 |' % (
             r['group'], r['name'], r.get('desc', '、'.join(r['subs'])), r['seeds'], r['jobs'], r['longest_min'], r['timeout'] / 60, r['machine_min'] / 60, r['wall_min']))
-    lines.append('| 合计 | | | %d | | | %.1f 小时 | %s |' % (sum(r['jobs'] for r in rows), sum(r['machine_min'] for r in rows) / 60, '见下' if runs is PLAN else ''))
-    by = {r['name']: r for r in rows}
-    if runs is PLAN:
-        lines += ['', '**以 T1016、T1017、T1018、T1020、T1021、T1023、T1025 都进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
-                  '', '两路错峰（同一批两路一起跑，片数相加不超过 12；一批两路都收完再开下一批）：', '']
-        total = 0
-        for batch in sorted({x[0] for x in LANES}):
-            lanes = {}
-            for b, lane, name, _ in LANES:
-                if b == batch:
-                    lanes.setdefault(lane, []).append(name)
-            mins = max(sum(by[n]['wall_min'] for n in names) + (by[lanes[1][0]]['check_min'] if lane > 1 else 0) for lane, names in lanes.items())  # 第 2 路等第 1 路本机对照完才发
-            total += mins
-            lines += ['第 %d 批，约 %.0f 分钟：' % (batch, mins), '']
-            for lane, names in sorted(lanes.items()):
-                lines += ['第 %d 路：' % lane, '', '```sh'] + [cloud_command(by[n], ' --wait 20000' + extra) for n in names] + ['```', '']
-        lines += ['合计约 %.1f 小时。' % (total / 60), '', '收完汇总：', '', '```sh']
-    else:
+    span = lambda x: '%d' % x[0] if x[0] == x[1] else '%d～%d' % x
+    lines += ['| `%s` | %s | | %d | | | | 约 %s 分 |' % (o['name'], o['desc'], o['jobs'], span(o['min'])) for o in others]
+    lines.append('| 合计 | | | %d | | | %.1f 小时 | %s |' % (sum(r['jobs'] for r in rows + others), sum(r['machine_min'] for r in rows) / 60, '见下' if stage else ''))
+    if not stage:
         lines += ['', '```sh'] + [cloud_command(r, extra) for r in rows]
-    lines += ['python3 %s plan%s --out-json %s' % (TOOL_REL, ' --smoke' if runs is SMOKE else '', plan_json),
-              'python3 %s --plan %s --out-md 04_验证/本地结果/t984/汇总.md --out-json 04_验证/本地结果/t984/汇总.json %s' % (
-                  SUM_REL, plan_json, ' '.join('04_验证/本地结果/云端量数/%s/merged.json' % r['name'] for r in rows)), '```']
+        lines += ['python3 %s plan --smoke --out-json %s' % (TOOL_REL, plan_json), sum_command(rows, plan_json), '```']
+        return '\n'.join(lines) + '\n'
+    by, more = {r['name']: r for r in rows}, {o['name']: o for o in others}
+    lines += ['', '**以 T1016、T1017、T1018、T1020、T1021、T1023、T1025 都进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
+              '', '全部从仓库根目录起跑。同一批两路一起跑，片数相加不超过 12；一批收完再开下一批：', '']
+    low = high = 0
+    mine = [x[1:] for x in LANES if x[0] == stage]
+    for batch in sorted({x[0] for x in mine}):
+        lanes = {}
+        for b, lane, name, _ in mine:
+            if b == batch:
+                lanes.setdefault(lane, []).append(name)
+        cost = lambda n, i: more[n]['min'][i] if n in more else by[n]['wall_min']
+        mins = [max(sum(cost(n, i) for n in names) + (by[lanes[1][0]]['check_min'] if lane > 1 else 0) for lane, names in lanes.items()) for i in (0, 1)]  # 第 2 路等第 1 路本机对照完才发
+        low, high = low + mins[0], high + mins[1]
+        lines += ['第 %d 批，约 %s 分钟：' % (batch, span((round(mins[0]), round(mins[1])))), '']
+        for lane, names in sorted(lanes.items()):
+            lines += ['第 %d 路：' % lane, '', '```sh'] + [other_command(more[n]) if n in more else cloud_command(by[n], ' --wait 20000' + extra) for n in names] + ['```', '']
+    want = [r for r in PLAN if r['name'] in WITH.get(stage, [])] + runs
+    lines += ['合计 %d 个作业，约 %s 小时，不含排队和重试。' % (sum(r['jobs'] for r in rows + others), '～'.join(dict.fromkeys('%.1f' % (x / 60) for x in (low, high)))), '', '收表%s：' % ('（连同 %s 一起读）' % '、'.join(WITH[stage]) if stage in WITH else ''), '', '```sh',
+              'python3 %s plan --stage %d --out-json %s' % (TOOL_REL, stage, plan_json), sum_command(want, plan_json, '汇总%d' % stage)]
+    lines += ['python3 03_再刷重制_Godot/%s %s' % (o['tool'], o['collect']) for o in others if o.get('collect')] + ['```']
+    lines += ['', '%s 没有收表命令，直接看 merged.json 里各格的胜率和伤害。' % '、'.join('`%s`' % o['name'] for o in others if not o.get('collect'))] if any(not o.get('collect') for o in others) else []
     return '\n'.join(lines) + '\n'
 
 
@@ -342,8 +487,9 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
             args.append('--suite={suite}' if (',' in a.suite and a.cloud) else '--suite=' + a.suite)
         if a.actors:
             args.append('--actors=' + a.actors)
-        if a.floors:
-            args.append('--floors=' + a.floors)
+        floors = a.floors or (','.join(map(str, B_FLOORS[a.suite])) if a.suite in B_FLOORS else '')   # 不写就按这里的层，不落到台子自己的默认三层
+        if floors:
+            args.append('--floors=' + floors)
         if a.part:
             args.append('--part=' + a.part)
         elif a.parts > 1 and a.cloud:
@@ -437,6 +583,12 @@ def run_cloud(group, a):
         a.timeout = a.timeout or auto_timeout(longest)
     a.parts = a.parts or 1
     a.timeout = a.timeout or TIMEOUT_MIN
+    plan = next((r for r in PLAN + SMOKE if r['name'] == a.name), None)
+    if plan:   # 用了计划里的名字就要跟收表要的一样多，多跑少跑都不开
+        cmd = shlex.join(['python3', TOOL_REL] + a.argv)
+        bad = ['组 %s，计划是 %s' % (group, plan['group'])] if group != plan['group'] else check_command(plan, cmd)[1]
+        if bad:
+            raise SystemExit('[重量台子] 这条命令和收表要的对不上，没有开跑：' + '；'.join(bad) + '。只想补一部分请换个 --name')
     probe_args = build_probe_args(group, a, '{OUT}.json', '{SEED}')
     cmd = [
         sys.executable, str(CLOUD), 'run', SCENES[group],
@@ -462,12 +614,13 @@ def run_cloud(group, a):
     return rc
 
 
-def main(argv=None):
+def make_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     pl = sub.add_parser('plan', help='打印或导出「一趟量完」作业清单、分片表与预期核对清单')
     pl.add_argument('--out-md', default='')
     pl.add_argument('--out-json', default='')
+    pl.add_argument('--stage', type=int, choices=[1, 2, 3], default=1, help='1 调怪前必须、2 看完第一段再选、3 总验收')
     pl.add_argument('--smoke', action='store_true', help='只列走通用的小份（每组最短一条、1 个种子）')
     pl.add_argument('--allow-pre-merge', action='store_true', help='命令里带上放行参数（只用来走通）')
     sub.add_parser('names', help='让 A 组台子重新导出全员名单和档位')
@@ -499,12 +652,21 @@ def main(argv=None):
         p.add_argument('--add', action='append', default=[], help='云端附加未提交文件')
         p.add_argument('--allow-pre-merge', action='store_true', help='允许在 T977/T978/T718 合入前验通（缺字段标 null）')
         p.add_argument('--out', default='', help='本机输出路径')
+    return ap
 
-    a = ap.parse_args(argv)
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    a = make_parser().parse_args(argv)
+    a.argv = argv
     if a.cmd == 'plan':
-        runs = SMOKE if a.smoke else PLAN
-        md = render_plan_md(runs, a.out_json or '04_验证/本地结果/t984/plan.json', ' --allow-pre-merge' if a.allow_pre_merge else '')
-        for path, text in ((a.out_md, md), (a.out_json, json.dumps(build_manifest(runs), ensure_ascii=False, indent=1))):
+        runs = SMOKE if a.smoke else [r for r in PLAN if r['stage'] == a.stage]
+        bad = check_plan(runs, [] if a.smoke else [o for o in OTHERS if o['stage'] == a.stage])
+        if bad:
+            print('[重量台子] 命令和收表要的对不上，计划没有导出：\n' + '\n'.join(bad), flush=True)
+            return 2
+        md = render_plan_md(runs, a.out_json or '04_验证/本地结果/t984/plan%s.json' % ('' if a.smoke else a.stage), ' --allow-pre-merge' if a.allow_pre_merge else '', 0 if a.smoke else a.stage)
+        for path, text in ((a.out_md, md), (a.out_json, json.dumps(build_manifest(runs if a.smoke else [r for r in PLAN if r['name'] in WITH.get(a.stage, [])] + runs), ensure_ascii=False, indent=1))):
             if path:
                 Path(path).parent.mkdir(parents=True, exist_ok=True)
                 Path(path).write_text(text, encoding='utf-8')

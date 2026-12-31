@@ -237,8 +237,30 @@ def db_name(table, i):
     return (rows[i] or {}).get('name', '') if 0 <= i < len(rows) else ''
 
 
+@functools.lru_cache(None)
+def _rework():
+    p = DB.parent.parent / 'tianqi_data/skill_rework.json'
+    return json.loads(p.read_text(encoding='utf-8')) if p.exists() else {'skills': {}, 'new_skills': {}}
+
+
+def skill_name(i):
+    """招名：启封改招表改过的用改后的，新号没写名的照它抄的那一招，再没有才查原库"""
+    d = _rework()
+    for row in (d['skills'].get(str(i)), d['new_skills'].get(str(i))):
+        if isinstance(row, dict) and row.get('name'):
+            return row['name'].split('*')[0]
+    new = d['new_skills'].get(str(i))
+    return db_name('Skills', int(new['from']) if isinstance(new, dict) and new.get('from') else i)
+
+
+def at_median(rs, key, high=False):
+    """报的是几个种子的中位，招就得是那一行的：取这一栏正好在中间的那一行（双数取低的一个；理论上限取高的）"""
+    rs = sorted((r for r in rs if is_num(r.get(key))), key=lambda r: r[key])
+    return rs[(len(rs) - (not high)) // 2] if rs else {}
+
+
 ROLE_MIN = 3   # 同档同定位至少几个人才比中位；正好这么多的标小样本
-BASE_FROM = {'natural': '自然出招', 'form': '摆好形态', 'learned': '开场放不出，硬量已学的招'}
+BASE_FROM = {'natural': '自然出招', 'form': '摆好形态', 'none': '无可用基线'}
 
 
 def pool_whole(rs):
@@ -254,7 +276,7 @@ def pool_whole(rs):
     full = {k: v for k, v in by.items() if sum(k in r['whole_by'] and bool(r['whole_by'][k]) for r in rs) == len(rs)} or by   # 只在个别种子里量到的招不和全种子的比
     win = max(full, key=lambda k: statistics.mean(full[k]))
     return {'whole_avg': statistics.mean(by[win]), 'whole_max': max(by[win]), 'whole_skill': int(win), 'whole_n': len(by[win]),
-            'whole_name': db_name('Skills', int(win)),   # 行里的名字过云端会被滤掉，照选定的招号从数据取
+            'whole_name': skill_name(int(win)),   # 行里的名字过云端会被滤掉，照选定的招号从数据取
             'whole_wins': dict(collections.Counter(str(r['whole_skill']) for r in rs).most_common())}
 
 
@@ -451,7 +473,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             'peak_min': round(min(peaks), 2) if peaks else None,
             'peak_max': round(max(peaks), 2) if peaks else None,
             'peak_seeds': [round(v, 2) for v in peaks],
-            'best_skill': int(rs[0].get('input_skill', rs[0].get('skill', 0)) or 0),
+            'best_skill': int(at_median(rs, 'peak').get('input_skill') or at_median(rs, 'peak').get('skill') or 0),
             'attack_peak_median': atk_med,
             'attack_peak_err_95': atk_err,
             'attack_peak_wan': to_wan(atk_med),
@@ -461,9 +483,10 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             'peak_with_echo_median': median_or_none(pwe_vals),
             # 整次＝招本身＋自动追加的。几个种子的样本并在一起选一招，均值、最高都是这一招的；最高只作参考，不当常规
             **pool_whole(rs),
-            'cap_peak_median': median_or_none([r['cap_peak'] for r in rs if 'cap_peak' in r]),
-            'cap_skill': rs[0].get('cap_skill'),
-            'cap_learned': rs[0].get('cap_learned'),
+            'cap_peak_median': at_median(rs, 'cap_peak', True).get('cap_peak'),
+            'cap_skill': at_median(rs, 'cap_peak', True).get('cap_skill'),
+            'cap_learned': at_median(rs, 'cap_peak', True).get('cap_learned'),
+            'n_no_base': sum(r.get('base_from') == 'none' for r in rs),
             'base_from': sorted({r['base_from'] for r in rs if 'base_from' in r}),
             'role': roles.get(aid),
             'peak_with_echo_wan': to_wan(median_or_none(pwe_vals)),
@@ -494,7 +517,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         by_id = collections.defaultdict(list)
         for r in tables[name]:
             for field in ('peak', 'off_peak', 'on_peak'):
-                if field in r:
+                if r.get(field) is not None:
                     by_id[(TABLES[name][2](r), field)].append((r[field], r[field] / max(r['atk'], r['mat'], 1)))
         for (rid, field), pairs in by_id.items():
             vals, per_panel = [v for v, _ in pairs], [round(x, 5) for _, x in pairs]
@@ -520,7 +543,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
     mates_dpt = lambda r: r['team_dpt'] - r['focus_dpt']
     mates_base = collections.defaultdict(list)  # 直伤代表人的队友在同一层每回合打多少，纯辅的增益跟它比（队友是同一套人）
     for r in group_b_rows:
-        if r['suite'] == 'rep' and r['focus'] not in support:
+        if r['suite'] == 'rep' and r['focus'] not in support and r['focus'] not in set(manifest.get('stun', [])):
             mates_base[r['floor']].append(mates_dpt(r))
     mates_base = {fl: median_or_none(v) for fl, v in mates_base.items()}
     for aid_s, info in actors_summary.items():
@@ -539,6 +562,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
                                  **{k: median_or_none([r[k] for r in b_rs]) for k in ('heal_per_turn', 'max_shield', 'self_team_shield_turns', 'team_dpt')}})
             continue
         by_role = info['role'] in ROLE_LOW
+        if by_role and len(role_peaks[(t, info['role'])]) < ROLE_MIN:   # 同档同定位不到三个人：哪条线都不判，只列人数和原数（role_few）
+            info['t867_band_status'] = '不判'
+            continue
         if by_role and pk is not None:
             mates = role_peaks[(t, info['role'])]
             rmed = median_or_none(mates)
@@ -605,7 +631,11 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
     # 理论上限：不管学没学、放不放得出硬量的最高招。比基线高出三成以上的列出来给人看，不进判线
     cap_rows = sorted(({'actor': i['actor'], 'tier': i['tier'], 'peak_wan': i['peak_wan'], 'cap_wan': to_wan(i['cap_peak_median']), 'x_cap': round(i['cap_peak_median'] / i['peak_median'], 2),
                         'cap_skill': i['cap_skill'], 'cap_learned': i['cap_learned'], 'base_from': i['base_from']}
-                       for i in actors_summary.values() if i['cap_peak_median'] and i['peak_median'] and (i['cap_peak_median'] > i['peak_median'] * 1.3 or 'learned' in i['base_from'])), key=lambda x: -x['x_cap'])
+                       for i in actors_summary.values() if i['cap_peak_median'] and i['peak_median'] and i['cap_peak_median'] > i['peak_median'] * 1.3), key=lambda x: -x['x_cap'])
+
+    # 自己一招都放不出的：没有基线，不拿硬放的顶替，不进中位、不判线
+    no_base = [{'actor': i['actor'], 'tier': i['tier'], 'n': i['n_no_base'], 'n_seeds': i['n_seeds'], 'cap_wan': to_wan(i['cap_peak_median']), 'cap_skill': i['cap_skill'], 'cap_learned': i['cap_learned']}
+               for i in actors_summary.values() if i['n_no_base']]
 
     # 单列重点角色表（P3-1）
     spotlight_rows = []
@@ -624,6 +654,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         })
 
     # 8. 组 B 汇总：按 难度＋专项＋楼层 分格（P2-2），T594 代表人与护盾专项彻底分开（P2-3）
+    stun = set(manifest.get('stun', []))   # 会自晕的人：不进代表人的中位，分格单列一栏 stun
     boss_rep_by_actor = collections.defaultdict(list)
     boss_by_cell = collections.defaultdict(list)
     shield_rows = []
@@ -633,7 +664,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         st = str(r.get('suite', 'rep'))
         df = str(r.get('diff', 'lianyu'))
         fl = int(r.get('floor', 0) or 0)
-        cell = f'{st}|{df}|{fl}'
+        cell = f"{'stun' if st == 'rep' and r['focus'] in stun else st}|{df}|{fl}"
         if r['focus'] not in support:  # 纯奶纯辅坐的是输出位，混进来会把调怪用的胜率和伤害中位拉低；他们在 4.3 节单列
             boss_by_cell[cell].append(r)
         if st == 'rep' and int(r.get('focus', 0) or 0) > 0:
@@ -665,8 +696,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
 
     split_by = collections.defaultdict(list)
     for r in group_b_rows:
-        split_by[(r['suite'], r['focus'] if r['focus'] > 0 else r['case'], r['floor'])].append(r)
-    split_cells = {'%s|%s|%s' % k: v for k, v in ((k, SPEC.pool_split(rs, k[1])) for k, rs in sorted(split_by.items(), key=str)) if v}
+        split_by[(r['suite'], r['diff'], r['case'], r['floor'], (r.get('stand') or {}).get('squad', ''))].append(r)   # case 里带着人、哪条符文开还是关、奈叶哪种组合
+    split_cells = {'|'.join(map(str, k)): v for k, v in ((k, SPEC.pool_split(rs, rs[0]['focus'])) for k, rs in sorted(split_by.items(), key=str)) if v}
 
     # 符文之语逐条：同种子开÷关，逐对算倍率再取中位；胜负、回合一起列
     rune_by = collections.defaultdict(dict)
@@ -677,10 +708,11 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
     for (rid, fl), got in sorted(rune_by.items()):
         both = [(got[sd, True], got[sd, False]) for sd, on in sorted(got) if on and (sd, False) in got]
         if both:
-            rs = lambda k: [a[k] / b[k] for a, b in both if b[k] > 0]
+            rs = lambda k: [a[k] / b[k] for a, b in both if b[k] > 0]   # 关着那场他一点没打出来的，除不出倍率
+            mid = lambda v: round(statistics.median(v), 3) if v else None
             ons = [a for a, _ in both]
-            rune_pairs.append({'rune': rid, 'floor': fl, 'actor': ons[0]['focus'], 'n': len(both), 'ratio': round(statistics.median(rs('focus_dpt') or [0]), 3), 'ratio_err_95': err_half_95(rs('focus_dpt')),
-                               'team_ratio': round(statistics.median(rs('team_dpt') or [0]), 3), 'turns': round(statistics.median(a['turns'] - b['turns'] for a, b in both), 1), 'wins': [sum(a['won'] for a in ons), sum(b['won'] for _, b in both)],
+            rune_pairs.append({'rune': rid, 'floor': fl, 'actor': ons[0]['focus'], 'n': len(both), 'n_ratio': len(rs('focus_dpt')), 'ratio': mid(rs('focus_dpt')), 'ratio_err_95': err_half_95(rs('focus_dpt')),
+                               'team_ratio': mid(rs('team_dpt')), 'turns': round(statistics.median(a['turns'] - b['turns'] for a, b in both), 1), 'wins': [sum(a['won'] for a in ons), sum(b['won'] for _, b in both)],
                                'casts': sum(a['rune_casts'] for a in ons), 'fired': dict(sum((collections.Counter(a['rune_fired']) for a in ons), collections.Counter())),
                                'used': any(a['rune_casts'] or a['rune_fired'] for a in ons)})
 
@@ -903,6 +935,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         'whole_cast': whole_rows,
         'rune_pairs': rune_pairs,
         'cap_rows': cap_rows,
+        'no_base': no_base,
+        'n_rows': [sum(len(r) for r in tables.values()) + n_excluded + len(immune_rows), sum(len(parse_seeds(v)) for t in manifest['rows'].values() for v in t.values())],
         'support_actors': support_rows,
         'outliers': outliers_relative,
         'outliers_relative': outliers_relative,
@@ -940,6 +974,7 @@ def render_md(s):
     status = '通过（全部作业格齐全、无缺种子、无重复、无单位异常、无中止/报错、无放行降级）' if s['ok'] else '发现数据缺陷（已逐条点名并退出非 0，未做任何默默剔除）'
     lines.append(f"- **完整度判定**：{status}")
     lines.append(f"- **样本计数**：组A {s['counts']['group_a_rows']} 条（{s['counts']['group_a_actors']} 人）｜组B {s['counts']['group_b_rows']} 条｜组C {s['counts']['group_c_rows']} 条｜组D {s['counts']['group_d_rows']} 条" + (f"｜另有 {s['counts']['excluded_rows']} 条坏行或重复行点名后没进统计" if s['counts']['excluded_rows'] else ''))
+    lines.append('- **行数**：收到 %d 行，清单要 %d 行%s' % (*s['n_rows'], '' if s['n_rows'][0] == s['n_rows'][1] else '（对不上，看下面点名）'))
     lines.append('')
 
     lines.append('## 一、数据缺陷与异常点名清单（禁止默默剔除）')
@@ -1032,6 +1067,9 @@ def render_md(s):
             lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']} | {o['whole_avg_wan']} | {o['x_avg']}× | {o['whole_max_wan']} | {o['x_max']}× | {o['whole_skill']} {o['whole_name']} | {o['whole_n']} | {'、'.join(f'{k}×{v}' for k, v in o['whole_wins'].items())} |")
     lines.append('')
 
+    if s['no_base']:
+        lines += ['### 4.2.2.1 无可用基线（开场一招都放不出；不进中位、不判线，下面是硬量的上限，不能当他的强度）', '', '| 角色ID | 档位 | 放不出的种子 | 上限(万) | 上限那招 | 学会了没 |', '|---:|---|---:|---:|---|---|']
+        lines += [f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['n']}/{o['n_seeds']} | {o['cap_wan']} | {o['cap_skill']} {skill_name(o['cap_skill'])} | {'学会了' if o['cap_learned'] else '没学'} |" for o in s['no_base']] + ['']
     lines.append('### 4.2.3 理论上限（不管学没学、开场放不放得出，硬量的最高招；只列比基线高三成以上的，不进判线）')
     lines.append('- 学会了的：要攒资源、进形态才放得出，看实战。没学会的：是另一条路线，不能和这套配装算在一起。')
     if not s['cap_rows']:
@@ -1040,7 +1078,7 @@ def render_md(s):
         lines.append('| 角色ID | 档位 | 基线等效万 | 上限(万) | ÷基线 | 上限那招 | 学会了没 | 基线怎么来的 |')
         lines.append('|---:|---|---:|---:|---:|---:|---|---|')
         for o in s['cap_rows']:
-            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']} | {o['cap_wan']} | {o['x_cap']}× | {o['cap_skill']} | {'学会了' if o['cap_learned'] else '没学'} | {'、'.join(BASE_FROM[k] for k in o['base_from'])} |")
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']} | {o['cap_wan']} | {o['x_cap']}× | {o['cap_skill']} {skill_name(o['cap_skill'])} | {'学会了' if o['cap_learned'] else '没学'} | {'、'.join(BASE_FROM[k] for k in o['base_from'])} |")
     lines.append('')
 
     lines.append('### 4.3 无直伤技（纯奶、纯辅；不进档位中位、不判线、不判离群，看治疗、护盾、增益）')
@@ -1076,20 +1114,20 @@ def render_md(s):
     if cells:
         nm = lambda k: PARAM_DOWN[int(k[1:])] if k[0] == 'b' else db_name('States', int(k)) or k
         pct = lambda v: f'{v * 100:.1f}%'
-        lines += ['### 5.0 分账', '', '首领出手＝真出手的次数÷本该行动的次数（被控得没轮到也算本该行动）。减益在场的分母也是它。即死是按战报认的，拿不准的看 split 原行。', '',
-                  '| 专项 | 人／队 | 楼层 | 场次 | 敌人掉血 普通／即死／回合末 | 首领出手 | 本人没出手的回合 | 减益在场（前五） | 挂上／刷新／挡掉／没掷中／被清／到期 |', '|---|---|---:|---:|---|---:|---:|---|---|']
+        lines += ['### 5.0 分账', '', '首领出手＝自己真出手的次数÷本该行动的次数（被控得没轮到也算本该行动）；场上事件强制它放的招单列，不算在里面。减益在场的分母也是它。首领几栏只算首领自己，召唤出来、陪打的不算。即死只记有明确来源的；「疑似」是战报解释不到一半、又找不到来源的，已经算在前面几类里，只作提示，不许拿它去扣首领的伤害。', '',
+                  '| 专项 | 难度 | 人／队、方案 | 楼层 | 队型 | 场次 | 敌人掉血 普通／即死／回合末 | 疑似 | 首领出手 | 事件强制（顶掉自己几格） | 本人没出手的回合 | 减益在场（前五） | 挂上／刷新／挡掉／没掷中／被清／到期 |', '|---|---|---|---:|---|---:|---|---:|---:|---:|---:|---|---|']
         for cell, x in cells.items():
-            su, who, fl = cell.split('|')
+            su, df, who, fl, squad = cell.split('|')
             f, tot = x['foe_loss'], collections.Counter()
             for v in x['put'].values():
                 tot.update(v)
-            lines.append(f"| {su} | {who} | {fl} | {x['n']} | {pct(f['n'])}／{pct(f['i'])}／{pct(f['e'])} | {x['boss_act']}/{x['boss_can']} | {x['seal'].get('stuck', 0)}/{x['seal'].get('turns', 0)} | "
+            lines.append(f"| {su} | {df} | {who} | {fl} | {SPEC.SQUADS.get(squad, squad)} | {x['n']} | {pct(f['n'])}／{pct(f['i'])}／{pct(f['e'])} | {pct(x['suspect'])} | {x['boss_act']}/{x['boss_can']} | {x['boss_forced']}（{x['boss_forced_took']}） | {x['seal'].get('stuck', 0)}/{x['seal'].get('turns', 0)} | "
                          + '、'.join(f'{nm(k)} {pct(v)}' for k, v in list(x['cover'].items())[:5]) + ' | ' + '／'.join(str(tot[k]) for k in ('add', 'again', 'immune', 'miss', 'gone', 'out')) + ' |')
         lines.append('')
     if s['rune_pairs']:
-        lines += ['### 5.0.1 符文之语逐条开关（同种子配对）', '', '| 编号 | 持有人 | 楼层 | 对数 | 本人伤害 开÷关(±筛查半宽) | 全队伤害 开÷关 | 回合差 | 胜场 开／关 | 对应的招放了几次 | 招牌触发 |', '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']
+        lines += ['### 5.0.1 符文之语逐条开关（同种子配对）', '', '| 编号 | 持有人 | 楼层 | 对数（算得出倍率的） | 本人伤害 开÷关(±筛查半宽) | 全队伤害 开÷关 | 回合差 | 胜场 开／关 | 对应的招放了几次 | 招牌触发 |', '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']
         for x in s['rune_pairs']:
-            lines.append(f"| {x['rune']} | {x['actor']} | {x['floor']} | {x['n']} | {fmt_val_err(x['ratio'], x['ratio_err_95'])} | {x['team_ratio']} | {x['turns']} | {x['wins'][0]}／{x['wins'][1]} | {x['casts']} | "
+            lines.append(f"| {x['rune']} | {x['actor']} | {x['floor']} | {x['n']}（{x['n_ratio']}） | {fmt_val_err(x['ratio'], x['ratio_err_95']) if x['n_ratio'] else '算不出：关着时他没打出伤害'} | {x['team_ratio']} | {x['turns']} | {x['wins'][0]}／{x['wins'][1]} | {x['casts']} | "
                          + (json.dumps(x['fired'], ensure_ascii=False) if x['fired'] else '—' if x['used'] else '没用上，比值不算数') + ' |')
         lines.append('')
     if s['shield_special']:

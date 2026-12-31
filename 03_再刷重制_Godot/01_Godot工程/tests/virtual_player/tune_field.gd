@@ -213,7 +213,7 @@ func _elastic(kind: String, f: int, line: String, arg: String, diff: String, fs:
 ## 分栏（杂兵～深渊、七印、龙）：照战斗入口.py 给的敌群、地图、进度开
 func _column(s: XState, a: PackedStringArray, diff: String, fs: int) -> Dictionary:
 	XState._become_current(s)
-	RF.enter(s, int(s.flags[RF.KEY]), int(a[2]), int(a[1]))   # 建档时站的是这一格的层；图、进度照战斗入口.py
+	RF.enter(s, int(s.flags[RF.KEY]), int(a[2]), int(a[1]), {"squad": "field"})   # 建档时站的是这一格的层；图、进度照战斗入口.py
 	seed(fs + 55555)
 	if a.size() > 4:
 		if not XTianqiQiyinRule.prepare(a[3], a[4] == "1", {}):

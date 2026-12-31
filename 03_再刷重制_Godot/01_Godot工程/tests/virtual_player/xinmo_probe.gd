@@ -58,7 +58,7 @@ func _ready() -> void:
 func _state(p: Dictionary, c: int, seed_val: int, hall := true) -> XState:
 	var b := LB.build(c + 1, difficulty, difficulty, p.team, p.helper, seed_val)
 	missing.append_array(b.report.missing)
-	RF.enter(b.state, c, c + 1, RF.HALL if hall else 0)
+	RF.enter(b.state, c, c + 1, RF.HALL if hall else 0, {"squad": "heart"})
 	return b.state
 
 
@@ -82,7 +82,7 @@ static func start_xinmo(s: XState, a: XActor, c: int) -> int:
 func _fight(s: XState, troop: int, who: XActor = null) -> Dictionary:
 	XState.current = s
 	var logic := XBattleLogic.new()
-	RF.arm(s)
+	RF.arm(s, troop)
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
 	RF.guard(logic, s)
 	logic.auto = true

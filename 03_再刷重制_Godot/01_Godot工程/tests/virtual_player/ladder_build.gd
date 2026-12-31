@@ -149,6 +149,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 	XState._become_current(s)
 	if ids.has(95):
 		s.set_variable(1490, 10)   # 三笠按成长完成的超强者算（同 c_tier.JOIN_ALL）
+	NEED.join(s, ids)
 	s._ensure_slots()
 	for i in ids.size():
 		if not s.party.has(int(ids[i])):
@@ -200,7 +201,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 	if rev > 0:
 		s.gain_item(rev, 5 if prac == "zhengdao" else 3)   # 同 t438
 	XState._become_current(s)
-	RF.enter(s, f)
+	RF.enter(s, f, f, 0, {"line": line, "goods": goods, "squad": "first"})
 	NEED.finish(s, f)
 	return {"state": s, "report": rep}
 

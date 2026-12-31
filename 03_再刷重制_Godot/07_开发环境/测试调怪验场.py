@@ -19,14 +19,15 @@ FREEZE = {'kit': 'ladder_v0.3', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 
 
 def stand(f, **kw):
     """站在这一层守层者那张图、天平货照真实生效"""
-    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, 'lv': m.SPEC.level_cap(f), 'gear_lv': 1, 'prog': f, 'squad': 'first', 'supply': 'none', **kw}
+    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'x']] if 6 <= f <= 33 else [], 'grow': True, 'goods': 'on', 'given': False, 'lv': m.SPEC.level_cap(f), 'gear_lv': 1, 'prog': f, 'squad': 'first', 'supply': 'none',
+            'line': 'war', 'troop': 2, 'who': [1, 2, 3, 4], 'lead': 'on', 'lv_cap': m.SPEC.level_cap(kw.get('prog', f)), 'gear_cap': m.SPEC.gear_cap(kw.get('prog', f)), **kw}
 
 
 STAND = stand(22)
 
 
-LOSS = {'n': 900, 'i': 100, 'e': 0, 's': 0, 'o': 0, 'g': 0, 'bal': 0}
-SPLIT = {'foe': LOSS, 'ours': LOSS, 'kills': [[9, 80, '168', 3333, '0:532', 'n']], 'acts': 80, 'boss': {'0:532': {'can': 10, 'act': 9, 'lost': 1, 'on': {'22': 6}}}, 'put': {}, 'seal': {}}
+LOSS = {'n': 900, 'i': 100, 'e': 0, 's': 0, 'o': 0, 'g': 0, 'q': 0, 'bal': 0}
+SPLIT = {'foe': LOSS, 'ours': LOSS, 'kills': [[9, 80, '168', 3333, '0:532', 'n']], 'acts': 80, 'boss': {'0:532': {'can': 10, 'act': 9, 'lost': 1, 'forced': 0, 'fail': 0, 'took': 0, 'main': True, 'on': {'22': 6}, 'fon': {}}}, 'put': {}, 'seal': {}}
 
 
 def rows(n, wins, turns=10, **over):
@@ -245,17 +246,25 @@ class GatherTests(unittest.TestCase):
             self.assertNotIn('过线', text)
 
     def test_xinmo_stand(self):
-        """心魔在大厅打，守层者站通关层那张图，两场都算通关的那一层；六档都要过"""
-        spec = {'mode': 'xinmo', 'name': 'x', 'seeds': [1], 'passed': [5], 'teams': 1, 'n': {}}
-        def run(a, b, c=5, hall=4):
+        """心魔在大厅打，守层者站通关层那张图，两场都算通关的那一层、都是进度多一层的队；六档都要过；行里写的层、种子、难度、队号要跟作业一样"""
+        spec = {'mode': 'xinmo', 'name': 'x', 'seeds': [1], 'passed': [5], 'teams': 2, 'diff': 'jianxian', 'n': {}}
+        def run(c=5, edit=lambda rows: None):
             spec['passed'] = [c]
-            row = {'passed': c, 'xinmo': {'won': True, 'lost': False, 'to': False, 'real': stand(a, map=hall, given=True, goods='none')}, 'guardian': {'won': True, 'real': stand(b)}}
-            return m.gather({'jobs': {'a': {'seed': 1, 'each': {'passed': str(c)}, 'ok': True, 'result': {'x': {'rows': [row], 'missing': []}}}}}, spec)[2]
+            heart = lambda **kw: stand(c, prog=c + 1, squad='heart', **kw)
+            rs = [{'passed': c, 'floor': c, 'seed': 1, 'diff': 'jianxian', 'team_idx': i, 'xinmo': {'won': True, 'lost': False, 'to': False, 'real': heart(map=4, given=True, goods='none')}, 'guardian': {'won': True, 'real': heart()}} for i in (0, 1)]
+            edit(rs)
+            return ''.join(m.gather({'jobs': {'a': {'seed': 1, 'each': {'passed': str(c)}, 'ok': True, 'result': {'x': {'rows': rs, 'missing': []}}}}}, spec)[2])
         for c in (5, 10, 15, 20, 25, 30):
-            self.assertEqual(run(c, c, c), [])
-            self.assertTrue(run(c + 1, c, c))
-            self.assertTrue(run(c, c - 1, c))
-        self.assertTrue(run(5, 5, 5, 10))
+            self.assertEqual(run(c), '')
+            self.assertIn('心魔那场', run(c, lambda rs: rs[1]['xinmo'].update(real=stand(c + 1, map=4, given=True, prog=c + 2, squad='heart'))))
+            self.assertIn('守层者那场', run(c, lambda rs: rs[1]['guardian'].update(real=stand(c - 1, prog=c, squad='heart'))))
+            self.assertIn('队型不对', run(c, lambda rs: rs[0]['guardian'].update(real=stand(c))))
+        self.assertIn('该在大厅打', run(5, lambda rs: rs[0]['xinmo']['real'].update(map=10)))
+        for key, bad in (('passed', 99), ('floor', 99), ('seed', 99), ('seed', '1'), ('diff', 'lianyu'), ('floor', None)):   # 小o 的反例：真结果只改这几栏
+            self.assertIn('行里%s 写的是 %s' % (key, bad), run(5, lambda rs: rs[1].update({key: bad})))
+        for bad in (0, 2, None):
+            self.assertIn('队号是', run(5, lambda rs: rs[1].update(team_idx=bad)))
+        self.assertIn('没写站在', run(5, lambda rs: rs[1].pop('guardian')))
 
     def test_bleed_must_be_a_finite_number(self):
         """小A P1-4 的坏例：字符串、布尔、空、NaN、无穷、缺字段，写在 freeze 或行里，放不放行都返回 2、不抛异常"""

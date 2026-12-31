@@ -1,6 +1,6 @@
 extends RefCounted
 ## 【cc·T1017】量数台子的配装：角色玩法靠门派、路线、专属法宝、专属衣服、随身道具、剧情招撑着的，在这里统一补上。所有台子共用，不各写各的。
-## 用法：升完级、进阶完调 learn（选武器、挑装备要看招，得在穿装备之前）；专属法宝穿完调 wear；建完档调 finish（刷光环共享、羁绊、领袖，再自检），没配全打印原因、停进程，不出数。
+## 用法：写完启封标记和种子先调 join（开局阵容重新入队）；升完级、进阶完调 learn（选武器、挑装备要看招，得在穿装备之前）；专属法宝穿完调 wear；建完档调 finish（刷光环共享、羁绊、领袖，再自检），没配全打印原因、停进程，不出数。
 ##
 ## 口径（协调 2026-12-31 定）：
 ## - 只给启封里真拿得到的；拿不到的在 GAPS 里列着，那是游戏里的缺口。
@@ -14,9 +14,10 @@ const L := preload("res://modes/xiyou/core/tianqi_fukong_relic.gd")
 const ROLES := ["输出", "坦克", "辅助", "均衡"]
 const OPEN_EXTRA := [180, 181, 182, 183]   # 要解锁的人，解锁了也得能量
 
-## 过了这一层才有的剧情招：角色 → [[层, 学会的招, 忘掉的招]]（层＝变量 20 至少多少，即前一层已经打过）
+## 过了这一层才有的剧情招：角色 → [[层, 学会的招, 忘掉的招, 要先会的招]]（层＝变量 20 至少多少，即前一层已经打过）。
+## 第四格：狗逍遥的心法邪练（公共事件 1053）要拿第四阶进阶给的 3632 去换，3520 是同一阶给的、换完还在，认它；没进到第四阶就没有
 const STORY := {
-	1: [[10, [4752], [3632]], [26, [6214], []]], 7: [[26, [6215], []]],
+	1: [[10, [4752], [3632], [3520]], [26, [6214], []]], 7: [[26, [6215], []]],
 	12: [[8, [2839, 2840], [318]]],
 	45: [[16, [6162], []]], 58: [[16, [6140, 6132], []]], 73: [[16, [6142, 6154], []]],
 	41: [[16, [2845], []], [21, [2846], []], [26, [2847], []]], 42: [[16, [2845], []], [21, [2846], []], [26, [2847], []]],
@@ -42,14 +43,15 @@ const BY_LEVEL := {
 	149: [[35, [10604], []], [50, [10606], []], [70, [10609], []], [80, [10611], []], [81, [10612], [10604, 10605, 10606, 10607, 10608, 10609, 10610, 10611]]],
 }
 ## 练出来的：总级数、满级要多少次的那个变量和每级门槛。招号＝first＋级数−1（中间有跳号的写 ids）
+## lv＝入门那招几级才学会，没到就没得练
 const TRAIN := {
 	3: {"ids": [[4397], [4398], [4399], [4400], [4401], [4402], [4403], [4404], [4405], [4406], [4407], [4408]], "note": "十二信徒"},
 	22: {"ids": [[3769, 3780], [3770, 3781], [3771, 3782], [3772, 3783], [3773, 3784], [3774, 3785], [3775, 3786], [3776, 3787], [3777, 3788]],
-		"drop0": [3768, 3779], "vars": [316], "need": [500, 1500, 3000, 5000, 7500, 10500, 14000, 18000, 22500], "note": "挥拳"},
+		"drop0": [3768, 3779], "lv": 30, "vars": [316], "need": [500, 1500, 3000, 5000, 7500, 10500, 14000, 18000, 22500], "note": "挥拳"},
 	58: {"levels": 20, "vars": [375], "steps": [[5, 6128], [10, 6129], [15, 6130], [20, 6131]], "note": "六灭秘本"},   # steps：练到第几级顺带学会（公共事件 1314）
 	79: {"ids": [[4415], [4416], [4417], [4418], [4419], [4420], [4421], [4422], [4423], [4424]], "vars": [366, 367],
 		"need": [200, 500, 1000, 2000, 5000, 10000, 15000, 20000, 25000, 30000], "keep": [4375, 4376, 4377, 4378, 4379], "note": "练武、练气"},
-	142: {"ids": [[10579], [10580], [10581], [10582], [10583], [10585], [10586], [10587], [10588], [10589, 10590]], "drop0": [10113], "note": "神农琉璃功"},
+	142: {"ids": [[10579], [10580], [10581], [10582], [10583], [10585], [10586], [10587], [10588], [10589, 10590]], "drop0": [10113], "lv": 35, "note": "神农琉璃功"},
 }
 const TRAIN_FULL_FLOOR := 28   # 这一层起按养成比例给足，之前按层数折
 const SWORDS := {14: [1584, 1585], 21: [1580, 1581], 23: [1586, 1587], 27: [1588, 1589], 29: [1582, 1583]}   # 狂千年争锋赢下的剑，照地图事件在哪一层
@@ -86,16 +88,46 @@ static func stage(n: int, f: int, pct: int) -> int:
 	return floori(n * pct * mini(f, TRAIN_FULL_FLOOR) / (100.0 * TRAIN_FULL_FLOOR))
 
 
-## 这个人在这一层、这个养成比例该有的：{learn, forget, vars, items}
-static func want(id: int, f: int, lv: int, pct: int) -> Dictionary:
+## 开局阵容照真玩家重新入队：台子拿 new_game 建档时启封标记还没写，前四个人没走号角入队，少了入队给的招和东西（助力位是后加的，一直是对的）。
+## 写完 flags.tianqi、种子、进度之后，升级之前调；已经入过队的不动
+static func join(s: XState, ids: Array) -> void:
+	if legacy:
+		return
+	s.party.clear()
+	s.battle_slots = [0, 0, 0, 0, 0]
+	XTianqi._joining = true
+	for id in ids:
+		s.actors.erase(int(id))
+		s.add_actor(int(id))
+	XTianqi._joining = false
+
+
+## 入队该给的招（号角公共事件里的）。进阶、剧情会拿走的不算少
+static func _join_bad(s: XState, a: XActor, w: Dictionary) -> Array:
+	var id := int(a.actor_id)
+	var g := XTianqi.horn_gifts(id)
+	var bad := []
+	if (XTianqi._MODULE_JOIN.has(id) or not g.gear.is_empty() or not g.skills.is_empty()) and not (s.flags.tianqi.get(XTianqi.JOIN_GIFTS_KEY, []) as Array).has(id):
+		bad.append("join:%d" % id)
+	var lost: Array = w.forget.duplicate()
+	for r in XAdvance.rows().filter(func(r): return int(r.actor) == id):
+		lost.append_array(r.forget)
+	for sid in g.skills:
+		if not a.skill_ids.has(int(sid)) and not lost.has(int(sid)):
+			bad.append("join_skill:%d:%d" % [id, sid])
+	return bad
+
+
+## 这个人在这一层、这个养成比例该有的：{learn, forget, vars, items}。has＝他现在会的招，认要先会的那一格
+static func want(id: int, f: int, lv: int, pct: int, has: Array) -> Dictionary:
 	var learn := []
 	var forget := []
 	var vars := {}
-	for r in STORY.get(id, []).filter(func(r): return f >= int(r[0])) + BY_LEVEL.get(id, []).filter(func(r): return lv >= int(r[0])):
+	for r in STORY.get(id, []).filter(func(r): return f >= int(r[0]) and (r.size() < 4 or r[3].all(func(x): return has.has(x)))) + BY_LEVEL.get(id, []).filter(func(r): return lv >= int(r[0])):
 		forget.append_array(r[2])
 		learn = learn.filter(func(x): return not (r[2] as Array).has(x))
 		learn.append_array(r[1])
-	if TRAIN.has(id) and (id != 58 or f >= 16):
+	if TRAIN.has(id) and (id != 58 or f >= 16) and lv >= int(TRAIN[id].get("lv", 0)):
 		var t: Dictionary = TRAIN[id]
 		var n := stage(int(t.get("levels", (t.get("ids", []) as Array).size())), f, pct)
 		if n > 0 and t.has("ids"):
@@ -143,7 +175,7 @@ static func learn(s: XState, a: XActor, f: int) -> void:
 	if legacy:
 		return
 	var id := int(a.actor_id)
-	var w := want(id, f, int(a.level), pct_of(s))
+	var w := want(id, f, int(a.level), pct_of(s), a.skill_ids)
 	for sid in w.forget:
 		if a.skill_ids.has(int(sid)):
 			a.forget_skill(int(sid))
@@ -223,7 +255,8 @@ static func check(s: XState, f: int) -> Array:
 		bad.append("lead：单人台带着领袖技")
 	for a in s.battle_members():
 		var id := int(a.actor_id)
-		var w := want(id, f, int(a.level), pct_of(s))
+		var w := want(id, f, int(a.level), pct_of(s), a.skill_ids)
+		bad.append_array(_join_bad(s, a, w))
 		for sid in w.learn:
 			if not a.skill_ids.has(int(sid)):
 				bad.append("skill:%d:%d" % [id, sid])

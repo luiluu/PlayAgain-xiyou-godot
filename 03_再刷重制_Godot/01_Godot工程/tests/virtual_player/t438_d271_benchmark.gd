@@ -94,6 +94,8 @@ func _ready() -> void:
 			artifact_mode = a.substr(11)
 		elif a.begins_with("--out="):
 			out_path = a.substr(6)
+		elif a == "--grad":
+			grad = true
 		elif a == "--verbose":
 			verbose = true
 		elif a == "--hp-audit":
@@ -178,6 +180,7 @@ func _run() -> void:
 			"label": template_label(str(tpl)) if _ladder() == null else str(tpl),
 			"difficulty": diff,
 			"artifact_mode": artifact_mode,
+			"grad": grad,
 			"teams": team_list,
 			"floors": {},
 			"gear_summary": {},
@@ -512,15 +515,13 @@ static func _pick_one(list: Array, used: Dictionary, rng: RandomNumberGenerator)
 # ---- 2. 状态、严格 req_level 装备、神器成长构造 ----
 
 func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
-	if grad:
-		var g := _build_d271_state(tpl, diff, tinfo, 36, floor_level_cap(36), ln, sd, {})
-		RF.stand(g.state, f)
-		return g
-	var LB := _ladder()
+	var LB: GDScript = load("res://tests/virtual_player/ladder_build.gd") if grad else _ladder()
 	if LB != null:
-		var b: Dictionary = LB.build(f, diff, diff, tinfo.field, int(tinfo.helper), sd, ln)
+		var b: Dictionary = LB.build(36 if grad else f, diff, diff, tinfo.field, int(tinfo.helper), sd, ln)
 		for m in b.report.missing:
 			push_error("T438: 建档缺 " + str(m))
+		if grad:
+			RF.enter(b.state, f, 36, 0, {"squad": "grad"})
 		var rows := []
 		for a in b.state.battle_members():
 			for it in a.equips:
@@ -543,6 +544,7 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 	s.set_variable(20, f)
 	s.actor_max_level = lv
 	XState._become_current(s)
+	NEED.join(s, all_ids)
 	for id in all_ids:
 		if not s.party.has(int(id)):
 			XTianqi._joining = true
@@ -605,7 +607,7 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 		s.gain_item(rev_id, 5 if tpl == "D" else 3)
 
 	XState._become_current(s)
-	RF.enter(s, f)
+	RF.enter(s, f, f, 0, {"line": ln, "goods": goods, "squad": "first"})
 	NEED.finish(s, f)
 	return {"state": s, "gear_stats": _summarize_gear_rows(gear_rows), "artifacts": art_desc}
 
@@ -1318,6 +1320,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 
 func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLogic) -> Dictionary:
 	XState._become_current(s)
+	RF.expect(f, ln)
 	seed(sd + 55555)
 	var troop := 0
 	var run_events := f <= 34
@@ -1355,7 +1358,7 @@ static func strip_runes(s: XState) -> void:
 
 ## 开一场打到分出胜负（最多 max_turns 回合），调用前 seed 和特殊战的 prepare 都做好
 func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) -> Dictionary:
-	RF.arm(s)
+	RF.arm(s, troop)
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
 	RF.guard(logic, s)
 	logic.auto = true
