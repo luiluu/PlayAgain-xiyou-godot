@@ -446,7 +446,7 @@ static func patch_table(name: String, data) -> void:
 		if not by_id.is_empty() and r.get("note") is String and by_id.has(str(int(r.get("id", 0)))):
 			r["note"] = _fix_tq_by_id(r["note"], by_id[str(int(r.get("id", 0)))])
 		if tq_on_now and name == "Items":
-			_fix_head_cost(r)
+			_fix_price_text(r)
 		match name:
 			"CommonEvents":
 				_fix_list(r.get("list"))
@@ -558,16 +558,25 @@ static func _fix_tq_by_id(note: String, pairs: Array) -> String:
 	return note
 
 
-## T1024：血脉书写「需要15个……头颅兑换」、实收数在 <item N Buy Price: k> 里，按实收数改写说明和备注（天启篇）。
-## 从简：「诸神头颅」那一处兑换（技能书）不在本单范围，要一起改时去掉 (?!诸神)
-static func _fix_head_cost(r: Dictionary) -> void:
-	var price := RegEx.create_from_string("<item \\d+ Buy Price: (\\d+)>").search(str(r.get("note", "")))
+## T1024：兑换道具卡写的需求数和货币按实收改（天启篇）。实收在备注的 <item N Buy Price: k>／<Variable 206 Buy Price: k> 里：
+## 道具兑换只改数字；变量 206 是肝帝积分，卡上还写着已经并进去的心法碎片，连单位一起改。
+static func _fix_price_text(r: Dictionary) -> void:
+	var price := RegEx.create_from_string("(?i)<(item|variable) (\\d+) Buy Price: (\\d+)>").search(str(r.get("note", "")))
 	if price == null:
 		return
-	var said := RegEx.create_from_string("需要\\d+个(?!诸神)(?=[^\\n<]*头颅[^\\n<]*兑换)")
+	var said: RegEx
+	var to: String
+	if price.get_string(1).to_lower() == "item":
+		said = RegEx.create_from_string("需要\\d+(?=[个张][^\\n<>。，]{0,16}兑换)")
+		to = "需要" + price.get_string(3)
+	elif price.get_string(2) == "206":
+		said = RegEx.create_from_string("需要\\d+个心法(秘籍)?碎片兑换")
+		to = "需要%s肝帝积分兑换" % price.get_string(3)
+	else:
+		return
 	for k in ["description", "note"]:
 		if r.get(k) is String:
-			r[k] = said.sub(r[k], "需要%s个" % price.get_string(1), true)
+			r[k] = said.sub(r[k], to, true)
 
 
 static func _fix_pos_line(line: String) -> String:

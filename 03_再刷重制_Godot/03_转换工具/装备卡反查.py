@@ -992,7 +992,6 @@ def check(d):
     live_pool = {int(e["id"]): e for e in dl_data.get("state_confirm_class", {}).get("pool", [])}
     bt_data = json.loads((MODE / "tianqi_data/balance_table.json").read_text(encoding="utf8"))
     combat_rules = bt_data.get("combat_rules", {})
-    steal_scale = 6.0 / (float(combat_rules.get("enemy_hp_pct", 40)) / 100.0)  # 同 XTianqiNoX6.steal_mult = 1 / (1/6 * enemy_hp_pct/100)
     raw_w, raw_a = load("Weapons"), load("Armors")
     res = {"on": [], "none": [], "miss": [], "open": []}
     for k, v in d.items():
@@ -1015,15 +1014,12 @@ def check(d):
         v["amp0"] = lambda e, v=v: not v["yep"].get("elementAmplify", {}).get(str(e)) and not v["yep"].get("elementAmplifyN", {}).get(str(e))   # 实战视图里这一系已经是 0
         # 通道五：状态六维、增伤/封顶、承伤(含敌方屏蔽/我方相加)、命中闪避(含敌方暴击上限)、回血/首领掉血封顶、归池/停用、再动清理、复活概率、吸血倍率、持续回合、效果程序逐项比对
         check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, split_caps, live_pool, combat_rules, put)
-        # 通道 5f（P2-12）：换普攻招式自带 <HP Life Steal> 按启封实算倍率核对（如 W:466 30% -> 450%）
+        # 通道 5f（P2-12、T1024）：换普攻招式自带 <HP Life Steal> 的，普攻行写「吸血」、不写百分比（实回多少随怪的折血倍数变）
         for m_ra in re.finditer(r"<Replace Attack:\s*(\d+)>", v["note"]):
-            sk_ra = skills.get(int(m_ra.group(1)), {})
-            m_ls = re.search(r"(?i)<HP Life Steal:\s*([\d.]+)%>", str(sk_ra.get("note", "")))
-            if m_ls:
-                want_ls = fmt_num(float(m_ls.group(1)) * steal_scale) + "%"
+            if re.search(r"(?i)<HP Life Steal:", str(skills.get(int(m_ra.group(1)), {}).get("note", ""))):
                 atk_rows_txt = "；".join(b for a, b in card["rows"] if a == "普攻")
-                if ("吸取造成伤害的 %s 生命" % want_ls) not in atk_rows_txt:
-                    put("miss", "普攻吸血换算（SK %s）" % m_ra.group(1), "启封实算应为「吸取造成伤害的 %s 生命」，卡面为「%s」" % (want_ls, atk_rows_txt[:80]))
+                if "吸血" not in atk_rows_txt or "吸取造成伤害" in atk_rows_txt:
+                    put("miss", "普攻吸血（SK %s）" % m_ra.group(1), "应写「吸血」且不写百分比，卡面为「%s」" % atk_rows_txt[:80])
         # 一、标签
         for m in re.findall(r"<([^<>\n]+)>", v["note"]):
             tag = re.split(r"[:：]", m)[0].strip()

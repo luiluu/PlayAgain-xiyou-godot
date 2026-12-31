@@ -689,19 +689,14 @@ static func _add_id(a: Array, v: int) -> void:
 # 换普攻、挂状态、套装
 # ======================================================================
 
-## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的按启封实际吸血倍率算）
+## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的只写「吸血」和单段上限：实回多少随怪的折血倍数变，写不出一个对所有怪都对的百分比，T1024）
 static func attack_rows(note: String, actor) -> Array:
 	var out := []
 	for m in _rx("<Replace Attack:\\s*(\\d+)>").search_all(note):
 		var sid := int(m.get_string(1))
 		out.append({"label": "普攻", "text": skill_line(sid, actor), "color": XUiSkin.TEXT})
-		var sk := XDB.rec("Skills", sid)
-		var ms := _rx("(?i)<HP Life Steal:\\s*([\\d.]+)%>").search(str(sk.get("note", "")))
-		if ms != null:
-			var pct := float(ms.get_string(1))
-			if XTianqiNoX6.scaled() and XTianqiNoX6.enemy_unit() > 0.0:  # 同 battle_logic._life_steal / XTianqiNoX6.steal_mult
-				pct /= XTianqiNoX6.enemy_unit()
-			var steal_txt := "吸取造成伤害的 %s%% 生命" % _n(pct)
+		if _rx("(?i)<HP Life Steal:").search(str(XDB.rec("Skills", sid).get("note", ""))) != null:
+			var steal_txt := "吸血"
 			if XTianqiAffixBattle.WEAPON_STEAL_SKILLS.has(sid):
 				steal_txt += "，每段回复上限为最大生命 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
 			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
