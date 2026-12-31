@@ -1,0 +1,168 @@
+extends "res://tests/xiyou_tianqi_t850_old_skills.gd"
+## T1021 四个角色的接线毛病专项。每项关开关（改前）和开开关（改后）各量一遍：
+## 一、朵莉亚逐浪先开泳池再欢歌·再施放（次数不变）；二、天籁、悦耳对队友必中；三、全库对友方的主动技不走命中判定；
+## 四、雷加尔投石术、兽魂、苍龙物攻魔攻取高；五、顾应剑法回 10 TP；六、爽世能拿法杖、书；七、卡面；八、西游档原样。
+
+const DUET := 8151
+const TIDE := 8153
+## 10448 铜焰蓄息是西游试炼巨龙（敌人）的招；2542 四海平生只由公共事件 364 强制放出，启封里挂 364 的 2529 已去掉那条效果
+const ENEMY_OR_UNREACHABLE := [10448, 2542]
+
+
+func _sw(on: bool) -> void:
+	XTianqiBase.TUNE_T1021 = on
+	XTianqiSkills.reload_table()
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	var kit := Kit.new("xiyou_t1021_wiring")
+	seed(20261231)
+	XTianqiSkills.reload_table()
+	_tide_order()
+	_ally_hit()
+	_ally_scan()
+	_shaman()
+	_liu()
+	_soyo()
+	_cards()
+	_raw()
+	_sw(true)
+	kit.teardown()
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		print(("PASS " if r.passed else "FAIL "), r.name, " ", JSON.stringify(r.detail))
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1021_wiring", "passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+func _tide_order() -> void:
+	var dmg := {}
+	for on in [false, true]:
+		_sw(on)
+		var lg := _logic([96, 13], {96: [8152]})
+		var u := lg.state.actor(96)
+		var e = lg.enemies[0]
+		e.measure_hp_mult = 1e6
+		var seen := []
+		var total := 0.0
+		var logs := lg.act(u, XDB.rec("Skills", 8152), null)
+		logs.append_array(lg.run_events(u))
+		for x in logs:
+			if x is Dictionary and str(x.get("type", "")) == "action" and is_same(x.get("user"), u):
+				seen.append(int(x.skill.id))
+			if x is Dictionary and str(x.get("type", "")) == "hit" and int(x.get("skill", {}).get("id", 0)) == DUET:
+				total += float(x.get("hp", 0.0))
+		dmg[on] = total
+		_check("tide_order_%s" % on, seen == ([8152, TIDE, DUET] if on else [8152, DUET, TIDE]), seen)
+	_check("tide_pool_doubles", dmg[false] > 0.0 and dmg[true] > dmg[false] * 1.6, dmg)
+
+
+## 队友幸运远高于施放者时：改前挂不上，改后每次都挂上
+func _ally_hit() -> void:
+	for row in [[96, 8155, 1124], [96, 4442, 704]]:
+		for on in [false, true]:
+			_sw(on)
+			var lg := _logic([row[0], 13], {row[0]: [row[1]]})
+			var u := lg.state.actor(row[0])
+			var t := lg.state.actor(13)
+			t.add_param(7, 100000.0)
+			var got := 0
+			for i in 12:
+				t.remove_state(row[2])
+				u.mp = u.mmp
+				lg.execute(u, XDB.rec("Skills", row[1]), t, true)
+				got += int(t.is_state_affected(row[2]))
+			_check("ally_%d_%s" % [row[1], on], got == (12 if on else 0), got)
+
+
+## 我方能用的技能里，对队友、对自己的主动技都不走命中判定
+func _ally_scan() -> void:
+	for on in [false, true]:
+		_sw(on)
+		_state([96])
+		var ids := {}
+		for i in XDB.table("Skills").size():
+			ids[i] = true
+		for k in XTianqiSkills.data().get("new_skills", {}):
+			ids[int(k)] = true
+		var bad := []
+		for i in ids:
+			var s := XDB.rec("Skills", i)
+			if s.is_empty() or int(s.get("stypeId", 0)) == 4 or s.get("meta", {}).has("Hide in Battle"):
+				continue
+			if int(s.get("scope", 0)) >= 7 and int(s.get("hitType", 0)) != 0 and not ENEMY_OR_UNREACHABLE.has(i):
+				bad.append([i, str(s.get("name", ""))])
+		print("友方走命中判定（开关 %s）：" % on, bad)
+		_check("ally_scan_%s" % on, bad.is_empty() == on, bad)
+
+
+## 物攻拉到远高于魔攻：改后跟物攻走，改前跟魔攻走
+func _shaman() -> void:
+	for on in [false, true]:
+		_sw(on)
+		for id in [227, 5135, 5136, 5137, 5138, 5140]:
+			var lg := _logic([25, 13], {25: [id]})
+			var u := lg.state.actor(25)
+			u.add_param(2, 1000000.0)
+			var e = lg.enemies[0]
+			var coef := float(XTianqiSkills.spec(id).damage.coef)
+			var v := XTianqiSkills.formula(u, e, XDB.rec("Skills", id))
+			var by_atk: float = v / (u.atk * coef)
+			var by_mat: float = v / (u.mat * coef)
+			var near := by_atk if on else by_mat
+			# 等级缩放等公共乘区两边相同：只要除完是同一个小数量级的数就说明跟的是这一项
+			_check("shaman_%d_%s" % [id, on], (u.atk > u.mat * 20) and near > 0.0 and (by_atk < by_mat * 0.1) and (v > u.mat * coef * 10.0) == on, [v, u.atk, u.mat, by_atk, by_mat])
+
+
+func _liu() -> void:
+	for on in [false, true]:
+		_sw(on)
+		var lg := _logic([13, 25])
+		var u := lg.state.actor(13)
+		var e = lg.enemies[0]
+		e.measure_hp_mult = 1e6
+		u.tp = 0.0
+		var atk := u.attack_skill_id()
+		lg.act(u, u.attack_skill(), e)
+		_check("liu_tp_%s" % on, atk == 2864 and is_equal_approx(u.tp, floorf(10.0 * u.tcr) if on else 0.0), [atk, u.tp, u.tcr])
+
+
+func _soyo() -> void:
+	for on in [false, true]:
+		_sw(on)
+		var a := _state([130]).actor(130)
+		for w in [6, 10]:
+			var fit: Array = XDB.table("Weapons").filter(func(x): return x is Dictionary and int(x.get("wtypeId", 0)) == w and str(x.get("name", "")) != "")
+			_check("soyo_wtype_%d_%s" % [w, on], a.traits_set(51).has(w) == on and fit.any(func(x):
+				var it := XGear.template("weapon", int(x.id))
+				return not it.is_empty() and a.can_equip(it)) == on, a.traits_set(51))
+
+
+func _cards() -> void:
+	for on in [false, true]:
+		_sw(on)
+		_state([96])
+		var halo := str(XDB.rec("Skills", 8149).note)
+		_check("card_halo_%s" % on, halo.contains("寒冰伤害 +10%") == on and halo.contains("寒冰伤害 +20%") != on, halo)
+		_check("halo_real", str(XDB.rec("Skills", 5804).note).contains("<passiveELUP03:10%>"))
+		var mask := str(XTianqiSkills.gear_view(XGear.template("armor", 3834)).get("note", ""))
+		_check("card_mask_%s" % on, mask.contains("专属:人鱼歌姬") == on and mask.contains("专属:半边天") != on, mask)
+		_check("card_tide_%s" % on, str(XDB.rec("Skills", 8152).note).contains("欢歌·再施放") == on)
+		_check("card_shaman_%s" % on, [227, 5134, 5135, 5136, 5137, 5138, 5139, 5140].all(func(i): return str(XDB.rec("Skills", i).note).contains("取高") == on))
+
+
+func _raw() -> void:
+	_sw(true)
+	var s := XState.new_game_blank(false)
+	XState._become_current(s)
+	var raw: Array = XDB.table("Skills")
+	var ids: Array = XTianqiSkills.data().tune.T1021.skills.keys().map(func(k): return int(k))
+	var bad := ids.filter(func(i): return i != 10637 and i < raw.size() and str(XDB.rec("Skills", i)) != str(raw[i]))
+	_check("xiyou_skills_raw", bad.is_empty() and not XTianqi.active(s), bad)
+	var ce: Array = XDB.table("CommonEvents")[1222].list
+	_check("xiyou_tide_raw", XTianqiOldSkills.edit(1222, ce) == ce)
+	XTianqi._joining = true
+	s.add_actor(130)
+	XTianqi._joining = false
+	_check("xiyou_no_staff", s.actor(130) != null and not s.actor(130).traits_set(51).has(6))
