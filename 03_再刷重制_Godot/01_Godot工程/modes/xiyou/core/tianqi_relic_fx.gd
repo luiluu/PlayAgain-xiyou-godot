@@ -1,7 +1,7 @@
 class_name XTianqiRelicFx
 extends RefCounted
 ## 【cc·天启篇·T1027·未经审查】专属法宝特效（设计《启封_专属法宝特效_设计_v0.2》第九节，Kyo D577 点头）。
-## 第一批 A＋B＋C 共 18 件；D、E 两类另有一单。
+## 第一批 A＋B＋C 共 18 件（T1027）；第二批 D＋E 共 16 件（T1028）。
 ## - 只在启封档、期四角色卡开着时生效；只认本人身上穿着的那一件（worn）。别人穿、没穿、西游档都不动。
 ## - 卡面在 skill_rework.json 的 tune.T1022.gear；炭治郎、希格雯、金狐的「下一招」加成写在 actors.conds／skills.crit_if，读这里挂的状态。
 ## - 这场战斗里的次数、冷却存在战斗对象上（fx），换一场就没了；挂的状态战斗结束就掉。
@@ -11,7 +11,8 @@ extends RefCounted
 # 角色号 → 法宝底号
 const RELIC := {93: 4528, 98: 4526, 120: 4567,
 	81: 3638, 117: 4556, 129: 4568, 131: 4570, 162: 123,
-	88: 1905, 92: 4518, 95: 4522, 100: 4559, 103: 4527, 107: 4571, 123: 4576, 158: 119, 159: 120, 164: 125}
+	88: 1905, 92: 4518, 95: 4522, 100: 4559, 103: 4527, 107: 4571, 123: 4576, 158: 119, 159: 120, 164: 125,
+	74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047}
 
 # 挂的状态（skill_rework.json 的 states／new_states）
 const ST_SUN := 11721      # 日息：刚放过日之呼吸，下一招水之呼吸 +15%
@@ -22,6 +23,7 @@ const ST_READ := 11725     # 余读：下次受击 −25%
 const ST_SAKURA := 11726   # 樱闪：闪避 +10%，闪避回 TP
 const ST_FLASH := 11727    # 飞雷印：闪避下次非必中单体攻击
 const ST_COIL := 11728     # 电磁障：下次受敌方攻击 −40%
+const ST_SEASON := 11729   # 移时：本回合「落尘定相笑」按换过的季节放
 const ST_LIFE_GATE := 10816  # 生门（云霄挂给敌人）
 const ST_FIVE := 1828        # 五绝护体
 const ST_UNDYING := 2554     # 不死之躯（琴里不灭之躯开战给的）
@@ -68,6 +70,28 @@ const BURN_SHIELD_PCT := 12
 const DRUM_TP := 10
 const DRUM_GAP := 2                      # 每 2 回合限 1 次
 
+# D 类
+const DRAGON := 2613                     # 升龙霸
+const CALM := 266                        # 凝神
+const POOL_GAP := 2
+const POOL_TP := 10
+const SEASONS := [4938, 4939, 4940, 4941]  # 落尘定相笑：春、夏、秋、冬
+const SEASON_NAMES := ["春", "夏", "秋", "冬"]
+const SHIFT := 11715                     # 移时
+const ELBOW := 5762                      # 无情铁肘
+const ELBOW_RAGE := 5764                 # 暴怒肘击
+const ELBOW_TP := [0, 0, 10, 20]         # 第几次连着放 → 多回的 TP
+const BLADES := [6021, 6022, 6023, 6024, 6025, 6026, 6027, 6028, 6039]  # 狂刀的刀招
+const BLADE_TP := 50
+const BLADE_KINDS := 3
+const MOON_FANG := 10551                 # 月牙天冲
+const BANKAI := [10540, 10528, 10539]    # 卍解-月牙天冲、卍解-真月牙天冲、王虚的闪光
+const FANG_CUT := 10
+const FANG_MAX := 3
+const SPELLS := [9954, 9955, 9956, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 9964, 9965, 9966, 9967]  # 单放法术、三连、钢琴卡
+const SPELL_ULT := [9959, 9960]          # 混沌陨石、阳炎冲击
+const SPELL_NEED := 3
+
 
 static func on(s = null) -> bool:
 	return XTianqiBase.TUNE_T1022 and XTianqiSkills.cards_flag() and XTianqiSkills.cards_on() and XTianqi.active(s if s != null else XState.current)
@@ -83,6 +107,26 @@ static func fx(logic) -> Dictionary:
 	if not logic.has_meta("relic_fx"):
 		logic.set_meta("relic_fx", {})
 	return logic.get_meta("relic_fx")
+
+
+## 主动那一招真正出手时开帧（XBattleLogic._execute_body，变招之后）。强制行动、追加、反击都不开
+static func begin(logic, u, skill: Dictionary, primary: bool) -> void:
+	if not primary or not on(logic.state):
+		return
+	fx(logic).act = {"u": u, "skill": skill, "calm": _has(u, CALM)}
+
+
+## 每 gap 回合限 1 次：到点了就记下这一次
+static func _once(logic, key: String, gap: int) -> bool:
+	var f := fx(logic)
+	if int(logic.turn) - int(f.get(key, -gap)) < gap:
+		return false
+	f[key] = int(logic.turn)
+	return true
+
+
+static func _tp(logic, b, v: int) -> void:
+	b.tp = float(b.tp) + XTianqiFamineAlien.tp_gain(logic, b, v)
 
 
 static func _has(b, id: int) -> bool:
@@ -102,8 +146,11 @@ static func act_end(logic, u, skill) -> Array:
 	if u is XActor:  # 「1 回合」的两种撑到自己下一次行动。不用状态自带的行动计数：复制招、公共事件放的招也会减它
 		_drop(logic, u, ST_READ)
 		_drop(logic, u, ST_SAKURA)
+	var act: Dictionary = fx(logic).get("act", {})
+	fx(logic).erase("act")
 	if u is XActor and u.is_alive() and skill is Dictionary and not XBattleLogic.is_item(skill):
 		_cast_done(logic, u, int(skill.get("id", 0)), logs)
+		_cast_done_d(logic, u, act if not act.is_empty() and is_same(act.u, u) else {"u": u, "skill": skill}, logs)
 	_drum(logic, logs)
 	settle(logic)
 	logs.append_array(flush(logic))
@@ -167,7 +214,7 @@ static func _cast_done(logic, u, id: int, _logs: Array) -> void:
 				fx(logic).domain = int(logic.turn)
 				for t in logic.alive(logic.actors):
 					_give_shield(u, t, float(u.mhp) * DOMAIN_SHIELD_PCT / 100.0)
-					t.tp = float(t.tp) + XTianqiFamineAlien.tp_gain(logic, t, DOMAIN_TP)
+					_tp(logic, t, DOMAIN_TP)
 		162:
 			if id == BURN_BLOOD and worn(u, 162):  # 这时生命已经降到 1 点（XTianqiSkills.end_action）
 				_give_shield(u, u, float(u.mhp) * BURN_SHIELD_PCT / 100.0)
@@ -269,13 +316,14 @@ static func dodges(logic, u, skill: Dictionary, t) -> bool:
 
 ## 赤染樱：樱闪期间躲开一次攻击回 TP，每回合 1 次。本作的闪避并进了命中率，敌人没打中就算闪开
 static func after_apply(logic, u, t, r: Dictionary) -> void:
+	_note_hit(logic, u, t, r)
 	if not (t is XActor) or not (u is XEnemy):
 		return
 	if int(t.actor_id) == 159:
 		_note_undying(logic, t)
 	if (bool(r.get("missed", false)) or bool(r.get("evaded", false))) and _has(t, ST_SAKURA) and worn(t, 92) and int(fx(logic).get("dodge_turn", -1)) != int(logic.turn):
 		fx(logic).dodge_turn = int(logic.turn)
-		t.tp = float(t.tp) + XTianqiFamineAlien.tp_gain(logic, t, DODGE_TP)
+		_tp(logic, t, DODGE_TP)
 
 
 ## 承伤：敌人打我方时单独乘（XDamage 天启篇乘区、骑士的 _strike）
@@ -379,3 +427,124 @@ static func flush(logic) -> Array:
 		logs.append({"type": "battle_text", "text": "%s 的「%s」生效，重新站了起来！" % [a.display_name(), str(XDB.rec("Armors", int(RELIC[int(a.actor_id)])).get("name", ""))]})
 		logs.append({"type": "regen", "target": a, "hp": -float(a.hp), "views": logic.views([a])})
 	return logs
+
+
+## 主动那一招自己打中了谁：回响、追加、多打的尾段、别的模块放的招都不记
+static func _note_hit(logic, u, t, r: Dictionary) -> void:
+	if not logic.has_meta("relic_fx"):
+		return
+	var act: Dictionary = fx(logic).get("act", {})
+	if act.is_empty() or not is_same(act.u, u) or bool(r.get("missed", false)) or bool(r.get("evaded", false)) \
+			or int(r.get("skill", {}).get("id", 0)) != int(act.skill.get("id", 0)) or XTianqiSuits._is_non_direct_context(logic) or XTianqiAttackLine.is_tail(logic):
+		return
+	if not act.has("hit"):
+		act.hit = {}
+	act.hit[t] = true
+
+
+# ---- D 类：省耗、回能、不占行动 ----
+
+## act.skill＝变招之后真正放出去的那一招（防御不出手，就是防御自己）
+static func _cast_done_d(logic, u, act: Dictionary, logs: Array) -> void:
+	var skill: Dictionary = act.skill
+	var id := int(skill.get("id", 0))
+	var f := fx(logic)
+	match int(u.actor_id):
+		74:  # 「醉步」的两份凝神在收根时已经结算完，这里才返
+			if id == DRAGON and bool(act.get("calm", false)) and worn(u, 74) and _once(logic, "pool_turn", POOL_GAP):
+				if XTianqiWeakB5A.wears(logic, u, "w74"):
+					XTianqiWeakB5A._gain_calm(logic, u)
+				elif not _has(u, CALM):
+					logic._state_add(u, CALM)
+				_tp(logic, u, POOL_TP)
+		82:
+			if id == SHIFT and worn(u, 82):
+				_shift(logic, u, logs)
+		109:
+			if id == ELBOW and worn(u, 109):
+				f.elbow = mini(int(f.get("elbow", 0)) + 1, ELBOW_TP.size() - 1)
+				if not (act.get("hit", {}) as Dictionary).is_empty():
+					_tp(logic, u, ELBOW_TP[f.elbow])
+			elif id != ELBOW_RAGE:
+				f.erase("elbow")
+		122:
+			if not worn(u, 122):
+				return
+			if bool(f.get("blade_free", false)):  # 用掉的这一招不算进下一轮
+				if BLADES.has(id) and base_tp(u, skill) >= BLADE_TP:
+					f.blade_free = false
+					f.blades = []
+			elif _deals(skill) and not u.is_attack(skill):
+				var seen: Array = f.get("blades", [])
+				f.blades = [id] if seen.has(id) else seen + [id]
+				f.blade_free = f.blades.size() >= BLADE_KINDS
+		148:
+			if BANKAI.has(id):
+				f.erase("fang")
+			elif id == MOON_FANG and worn(u, 148):
+				f.fang = mini(int(f.get("fang", 0)) + 1, FANG_MAX)
+		149:
+			if SPELLS.has(id) and int(f.get("spell", 0)) != id and worn(u, 149):
+				f.spells = int(f.get("spells", 0)) + 1
+				if f.spells >= SPELL_NEED:
+					f.spells = 0
+					for k in SPELL_ULT:
+						if u.cooldowns.has(k):
+							u.cooldowns[k] = maxf(0.0, float(u.cooldowns[k]) - 1.0)
+			f.spell = id
+		176:
+			if XTusu.key_of(skill).begins_with("yiwu.") and worn(u, 176) and _once(logic, "yiwu_turn", 1):
+				XTianqiLedger.note_free(logic, u)
+				logic.current_order.push_front(u)
+
+
+static func _deals(skill: Dictionary) -> bool:
+	return int(skill.get("damage", {}).get("type", 0)) in [1, 2, 5, 6]
+
+
+## 卡面写的 TP 消耗（没减过）
+static func base_tp(a, skill: Dictionary) -> float:
+	var nc := XBattleLogic.note_costs(skill)
+	return float(nc.get("tpCost", skill.get("tpCost", 0))) + a.max_tp() * float(nc.get("tpCostPer", 0.0))
+
+
+## 狂刀攒满三种、一护攒着月牙时的 TP 消耗（XBattleLogic._skill_cost 最后）。界面、能不能放、自动战斗都走这一处
+static func cost(logic, a, skill: Dictionary, c: Dictionary) -> Dictionary:
+	if not (a is XActor) or int(c.tp) <= 0 or not logic.has_meta("relic_fx"):
+		return c
+	var f := fx(logic)
+	var id := int(skill.get("id", 0))
+	if bool(f.get("blade_free", false)) and BLADES.has(id) and base_tp(a, skill) >= BLADE_TP and worn(a, 122):
+		return {"mp": c.mp, "tp": 0}
+	if int(f.get("fang", 0)) > 0 and BANKAI.has(id) and worn(a, 148):
+		return {"mp": c.mp, "tp": maxi(0, int(c.tp) - int(f.fang) * FANG_CUT)}
+	return c
+
+
+## 止戈环：这回合已经白换过一次，不能再易武（XTusu.meets、auto_action）
+static func yiwu_done(logic, a) -> bool:
+	return logic != null and logic.has_meta("relic_fx") and int(fx(logic).get("yiwu_turn", -1)) == int(logic.turn) and worn(a, 176)
+
+
+static func _shift(logic, u, logs: Array) -> void:
+	var i: int = (SEASONS.find(int(logic.change_to(u, XDB.rec("Skills", SEASONS[0])).id)) + 1) % SEASONS.size()
+	fx(logic).season = [int(logic.turn), SEASONS[i]]
+	logic._state_add(u, ST_SEASON)
+	logs.append({"type": "battle_text", "text": "%s 移时换季：%s" % [u.display_name(), SEASON_NAMES[i]]})
+
+
+## 移时换过的季节，只管这一回合（XBattleLogic.change_to 最前面）；没换过返回 {}
+static func season(logic, u, skill: Dictionary) -> Dictionary:
+	if not (u is XActor) or int(skill.get("id", 0)) != SEASONS[0] or not logic.has_meta("relic_fx") or not worn(u, 82):
+		return {}
+	var row: Array = fx(logic).get("season", [])
+	return XDB.rec("Skills", row[1]) if not row.is_empty() and int(row[0]) == int(logic.turn) else {}
+
+
+## 回合末
+static func turn_end(logic) -> void:
+	if fx(logic).has("season"):
+		fx(logic).erase("season")
+		for a in logic.actors:
+			_drop(logic, a, ST_SEASON)
+	settle(logic)

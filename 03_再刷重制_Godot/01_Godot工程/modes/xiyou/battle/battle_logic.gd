@@ -957,7 +957,8 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 	cost = XTianqiQiyinEffects.cost(a, skill, cost)  # 天启篇七印装备：黑印 2 件少耗、天平翻倍、默印 5 件免耗
 	cost = XTianqiAffixBattle.cost(a, skill, cost)  # 天启篇词条「技能消耗」（全身最多 −50%）
 	cost = XTianqiTrumpet.cost(a, skill, cost)  # 天启篇号卷六号：第 1 回合技能不花消耗
-	return {"mp": XRaceBattle.cost(a, int(cost.mp)), "tp": XRaceBattle.cost(a, int(cost.tp))}
+	cost = {"mp": XRaceBattle.cost(a, int(cost.mp)), "tp": XRaceBattle.cost(a, int(cost.tp))}
+	return XTianqiRelicFx.cost(self, a, skill, cost)  # T1028 狂龙、代理死神战斗许可证：别的减耗都算完再减
 
 ## paySkillHpCost：直接减生命（_hp -= 费用，不走伤害）；异化连命扣池、嫁祸扣保护者、空壳扣护盾（Adv:128）
 func pay_hp(u: XBattler, skill: Dictionary) -> void:
@@ -1993,7 +1994,7 @@ func _audit_log_states(prefix: String, logs: Array, from_idx: int) -> void:
 func end_turn() -> Array:
 	_tp_once.clear()  # T1021：回合末的强制出手另算一次
 	var out := _end_turn_body()
-	XTianqiRelicFx.settle(self)
+	XTianqiRelicFx.turn_end(self)  # T1022：换过的季节、挨打记号到此为止
 	out.append_array(XTianqiRelicFx.flush(self))  # T1022 专属法宝复活：回合末掉血倒下的
 	out.append_array(XTianqiReid.flush(self))  # T915 转世：回合末掉血倒下的
 	XTianqiMaSpar.refill(self)  # T880 切磋：回合末的掉血记「其他」、回满
@@ -3189,6 +3190,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XTianqiQiyinEffects.begin_action(self, u, skill)  # 天启篇七印装备：行动帧（砝码、倾囊、换系、舍身、蓄势）
 	XTianqiAffixBattle.begin_action(self, u, skill)  # 天启篇词条：先声、本次行动的目标与击杀
 	XTianqiSkills.begin_action(self, u, skill)  # 天启篇技能重构：记本次行动，追加释放用
+	XTianqiRelicFx.begin(self, u, skill, primary)  # T1028 专属法宝特效：主动那一招的帧
 	XTianqiSkillPeak.begin(self, u, skill, primary)  # T884：主动帧（余势、孤敌、破绽先手、熟手）
 	XTianqiRunewordSigs.begin_action(self, u, skill)  # T680（2L～2O）：递增行动序号次段管控、捆仙绳计次、致密帧
 	XTianqiOrbSets.begin_action(self, u, skill)  # T764：递增行动序号，剑魄物理攻击锁定本次行动全程生效
@@ -3523,6 +3525,9 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 func change_to(u: XBattler, skill: Dictionary) -> Dictionary:
 	if XTianqiEnemyLine.side(u, skill, "ignore_change_to"):
 		return skill  # T993
+	var season := XTianqiRelicFx.season(self, u, skill)  # T1028 乱时「移时」
+	if not season.is_empty():
+		return season
 	for e in change_to_conditions(skill):
 		if _change_to_test(u, str(e[1])):
 			return XDB.rec("Items" if is_item(skill) else "Skills", int(e[0]))

@@ -1,0 +1,276 @@
+extends "res://tests/xiyou_t1027_relic_fx.gd"
+## T1028 专属法宝特效第二批 D＋E 16 件（XTianqiRelicFx、tune.T1022）。台子沿用第一批：每件都跑戴着、不戴、别人穿、关开关四种；
+## 另有首领、回响、换一场不残留、存读档、自动打一场、西游档原样、卡面。
+## 只跑其中几件：-- --only=74,122；0＝卡面、换场、自动、西游档；1＝回响
+
+func _run() -> void:
+	WHO = {74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047}
+	XMessageBox.auto = true
+	var kit := Kit.new("xiyou_t1028_relic_fx")
+	seed(20261231)
+	var only := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = Array(a.trim_prefix("--only=").split(",")).map(func(x): return int(x))
+	XTianqiSkills.reload_table()
+	for id in WHO:
+		if only.is_empty() or only.has(id):
+			call("_t%d" % id)
+			_sw(true)
+	if only.is_empty() or only.has(0):
+		_cards()
+		_fresh()
+		_auto()
+		_raw()
+	if only.is_empty() or only.has(1):
+		_echo()
+	_sw(true)
+	kit.teardown()
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		print(("PASS " if r.passed else "FAIL "), r.name, " ", JSON.stringify(r.detail))
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1028_relic_fx", "passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+## 放一招，前后 TP 的差（魔法给满、TP 先归零、冷却不动）
+func _gain(lg: XBattleLogic, u, sid: int, t = null) -> float:
+	u.mp = u.mmp
+	u.tp = 0.0
+	lg.act(u, _sk(sid), t)
+	return snappedf(u.tp, 0.1)
+
+
+func _tp_of(lg: XBattleLogic, u, sid: int) -> int:
+	return int(lg.skill_cost(u, _sk(sid)).tp)
+
+
+func _t74() -> void:
+	for troop in [2, BOSS_TROOP]:
+		_four("74_back_%d" % troop, 74, [2612, 2613], func(lg):
+			var u = lg.state.actor(74)
+			var out := [_gain(lg, u, 2613, lg.enemies[0]), u.is_state_affected(266)]  # 没有凝神：不返
+			for i in 4:  # 第 1、3 回合返，第 2、4 回合不返
+				lg.turn = 10 + i
+				if not u.is_state_affected(266):
+					u.add_state(266)
+				out.append([_gain(lg, u, 2613, lg.enemies[0]), u.is_state_affected(266)])
+			return out,
+			func(a, b): return a[0] == b[0] and not a[1] and range(4).all(func(i): return b[2 + i][1] == false and a[2 + i][1] == (i % 2 == 0) and _near(a[2 + i][0] - b[2 + i][0], 10.0 if i % 2 == 0 else 0.0, 0.0)), troop)
+	# 和弱者专属词条「醉步」一起：两份用光之后只返 1 份，多出来的那一段照打一次
+	_four("74_drunk", 74, [2611, 2612, 2613, 2619], func(lg):
+		var u = lg.state.actor(74)
+		_weak(u, "w74")
+		u.add_state(266)
+		XTianqiWeakB5A._stock(lg, u, "w74").extra = 1
+		var had := XTianqiWeakB5A.calm(lg, u)
+		var logs: Array = lg.act(u, _sk(2613), lg.enemies[0])
+		return [had, XTianqiWeakB5A.calm(lg, u), JSON.stringify(logs.map(func(x): return x.get("text", "") if x is Dictionary else "")).count("一并砸出")],
+		func(a, b): return a == [2, 1, 1] and b == [2, 0, 1])
+
+
+## 给一条弱者专属词条
+func _weak(a: XActor, key: String) -> void:
+	var e: Dictionary = XTianqiWeakAffix.data().get("entries", {}).get(key, {}).duplicate(true)
+	e.enabled = true
+	XTianqiWeakAffix.test_entries[key] = e
+	a.keep_unequippable = true
+	var inst: Dictionary = a.equips[0].duplicate(true) if a.equips[0] is Dictionary else {"kind": "weapon", "base": 1, "etypeId": 1, "name": "测试兵器", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "wtypeId": 1}
+	inst[XTianqiWeakAffix.ITEM_KEY] = {"key": key}
+	a.equips[0] = inst
+	a.param_mark_dirty()
+	a.param_refresh()
+
+
+func _t82() -> void:
+	_four("82_shift", 82, [4938, 4949], func(lg):
+		var u = lg.state.actor(82)
+		var has: bool = lg.battle_skills(u).any(func(k): return int(k.id) == 11715)
+		var seen := func(rate: float) -> int:
+			u.hp = u.mhp * rate
+			return int(lg.change_to(u, _sk(4938)).id)
+		var plain := [1.0, 0.7, 0.4, 0.2].map(seen)
+		var next := []
+		for r in [1.0, 0.7, 0.4, 0.2]:
+			lg.turn += 1
+			u.hp = u.mhp * r
+			u.cooldowns.clear()
+			lg.current_order.clear()
+			lg.act(u, _sk(11715), u)
+			next.append([seen.call(r), lg.current_order.count(u), lg.can_use(u, _sk(11715)), u.is_state_affected(Fx.ST_SEASON)])
+		u.hp = u.mhp
+		var cast: Array = lg.act(u, _sk(4938), lg.enemies[0]).filter(func(x): return x is Dictionary and str(x.get("type", "")) == "action").map(func(x): return int(x.skill.id))
+		lg.end_turn()
+		lg.start_turn()
+		return [has, plain, next, cast, seen.call(1.0), u.is_state_affected(Fx.ST_SEASON), lg.can_use(u, _sk(11715))],
+		func(a, b): return a[0] and not b[0] and a[1] == [4938, 4939, 4940, 4941] and a[2] == [[4939, 1, false, true], [4940, 1, false, true], [4941, 1, false, true], [4938, 1, false, true]] \
+			and a[4] == 4938 and not a[5] and a[6] and b[2].map(func(x): return x[0]) == b[1] and b[2].all(func(x): return not x[3]))
+
+
+func _t109() -> void:
+	var learn := [5762, 5763, 5764]
+	_four("109_chain", 109, learn, func(lg):
+		var u = lg.state.actor(109)
+		var e = lg.enemies[0]
+		var out := []
+		for sid in [5762, 5762, 5764, 5762, 5762, 5763, 5762, 5762, 2, 5762]:
+			out.append(_gain(lg, u, sid, e))
+		return out, func(a, b): return range(10).map(func(i): return snappedf(a[i] - b[i], 1.0)) == [0.0, 10.0, 0.0, 20.0, 20.0, 0.0, 0.0, 10.0, 0.0, 0.0])
+	# 打空：算次数，不回 TP
+	_four("109_miss", 109, learn, func(lg):
+		var u = lg.state.actor(109)
+		var e = lg.enemies[0]
+		_gain(lg, u, 5762, e)
+		var miss := _sk(5762).duplicate(true)
+		miss.successRate = 0
+		u.tp = 0.0
+		lg.act(u, miss, e)
+		var none: float = u.tp
+		return [none, _gain(lg, u, 5762, e)], func(a, b): return a[0] == b[0] and _near(a[1] - b[1], 20.0, 0.0))
+
+
+func _t122() -> void:
+	var learn := [6021, 6022, 6023, 6024, 6025, 6026, 6027]
+	for troop in [2, BOSS_TROOP]:
+		_four("122_free_%d" % troop, 122, learn, func(lg):
+			var u = lg.state.actor(122)
+			var e = lg.enemies[0]
+			var out := []
+			for sid in [6022, 6023, 6024]:
+				out.append(_tp_of(lg, u, 6025))
+				_act(lg, u, sid, e)
+			out.append([_tp_of(lg, u, 6025), _tp_of(lg, u, 6027), _tp_of(lg, u, 6022)])
+			u.tp = 0.0
+			out.append(lg.can_use(u, _sk(6025)))
+			lg.act(u, _sk(6025), e)
+			out.append(u.tp >= 0.0)
+			out.append(_tp_of(lg, u, 6025))
+			for sid in [6022, 6023, 6022, 6023]:  # 重复同一招从这招重新数
+				_act(lg, u, sid, e)
+			out.append(_tp_of(lg, u, 6025))
+			_act(lg, u, 2)
+			_act(lg, u, 6024, e)
+			out.append(_tp_of(lg, u, 6025))
+			return out, func(a, b): return a.slice(0, 3) == b.slice(0, 3) and a[3][0] == 0 and a[3][1] == 0 and a[3][2] == b[3][2] and b[3][2] > 0 and a[4] and not b[4] and a[6] == b[6] and a[6] > 0 and a[7] == b[7] and a[8] == 0 and b[8] > 0, troop)
+
+
+func _t148() -> void:
+	for troop in [2, BOSS_TROOP]:
+		_four("148_cut_%d" % troop, 148, [10551, 10540, 10528, 10539], func(lg):
+			var u = lg.state.actor(148)
+			var out := [_tp_of(lg, u, 10540)]
+			for i in 4:
+				_act(lg, u, 10551, lg.enemies[0])
+				out.append(_tp_of(lg, u, 10540))
+			out.append_array([_tp_of(lg, u, 10528), _tp_of(lg, u, 10539), _tp_of(lg, u, 10551)])
+			_act(lg, u, 10540, lg.enemies[0])
+			out.append(_tp_of(lg, u, 10540))
+			return out, func(a, b): return range(9).map(func(i): return b[i] - a[i]) == [0, 10, 20, 30, 30, 30, 30, 0, 0] and b[0] > 30, troop)
+
+
+func _t149() -> void:
+	var f := func(seq: Array) -> Callable:
+		return func(lg):
+			var u = lg.state.actor(149)
+			var out := []
+			for sid in seq:
+				_act(lg, u, sid, lg.enemies[0])  # 会清冷却，下面当场量
+				u.cooldowns[9959] = 3.0
+				u.cooldowns[9960] = 6.0
+				u.mp = u.mmp
+				u.tp = 100.0
+			u.cooldowns[9959] = 3.0
+			lg.act(u, _sk(9956), lg.enemies[0])
+			return [u.cooldown_left(9959), u.cooldown_left(9960)]
+	var learn := [9954, 9956, 9957, 9959, 9960, 9961, 9964, 9965, 9966, 9967]
+	for troop in [2, BOSS_TROOP]:
+		_four("149_three_%d" % troop, 149, learn, f.call([9954, 9961]), func(a, b): return b == [3, 6] and a == [2, 5], troop)
+	_four("149_same", 149, learn, f.call([9954, 9954]), func(a, b): return a == b)
+	_four("149_card", 149, learn, f.call([9967]), func(a, b): return a == b)  # 钢琴卡只算起手 1 次，加上飓风才 2 次
+	_four("149_card3", 149, learn, f.call([9967, 9954]), func(a, b): return b == [3, 6] and a == [2, 5])
+
+
+func _t176() -> void:
+	_four("176_free", 176, [], func(lg):
+		var u = lg.state.actor(176)
+		for w in ["sword", "bow", "shield"]:
+			for k in ["huawu.", "yiwu."]:
+				var sid := XTusu.skill_id(k + w)
+				if not u.skill_ids.has(sid):
+					u.learn_skill(sid)
+		lg.start_turn()
+		lg.act(u, XDB.rec("Skills", XTusu.skill_id("huawu.sword")), lg.state.actor(13))
+		var bound := XBinding.is_bound(u)
+		var out := [bound]
+		for i in 2:
+			lg.turn += 1
+			lg.current_order.clear()
+			var want: String = ["bow", "shield"][i]
+			var ok: bool = lg.can_use(u, XDB.rec("Skills", XTusu.skill_id("yiwu." + want)))
+			lg.act(u, XDB.rec("Skills", XTusu.skill_id("yiwu." + want)), u)
+			out.append([ok, lg.current_order.count(u), str(XTusu.data(u).reserve), lg.can_use(u, XDB.rec("Skills", XTusu.skill_id("yiwu.sword"))), lg.can_use(u, XDB.rec("Skills", XTusu.skill_id("yiwu.book")))])
+			lg.current_order.clear()
+			lg.act(u, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), u)
+			out.append(lg.current_order.count(u))
+		return out, func(a, b): return a[0] and b[0] and a[1] == [true, 1, "bow", false, false] and a[3] == [true, 1, "shield", false, false] and a[2] == 0 and b[1][1] == 0 and b[1][0] and b[1][3])
+
+
+func _cards() -> void:
+	for on in [true, false]:
+		_sw(on)
+		_state([13])
+		var bad := []
+		for id in WHO:
+			var note := str(XTianqiSkills.gear_view(XDB.rec("Armors", WHO[id]).merged({"kind": "armor", "base": WHO[id]})).note)
+			var want: Array = XTianqiSkills.data().tune.T1022.gear["armor:%d" % WHO[id]].desc
+			if want.all(func(x): return note.contains(x)) != on or note.contains("暂未实装"):
+				bad.append([id, note.right(200)])
+		_check("cards_%s" % on, bad.is_empty(), bad)
+	_sw(true)
+	for st in [Fx.ST_SEASON]:
+		var r := XDB.rec("States", st)
+		_check("state_%d" % st, str(r.name) != "" and str(r.note).contains(str(XTianqiSkills.data().states[str(st)].state_note)) and bool(r.removeAtBattleEnd), [r.name, r.iconIndex])
+
+
+func _fresh() -> void:
+	var lg := _fight(148, "on", [10551, 10540])
+	var u := lg.state.actor(148)
+	var full := _tp_of(lg, u, 10540)
+	_act(lg, u, 10551, lg.enemies[0])
+	var less := _tp_of(lg, u, 10540)
+	var again := XBattleLogic.new()
+	again.setup(2, lg.state, XBattleRandom.create("0000000000000851"))
+	_check("fresh_fight", less == full - 10 and _tp_of(again, u, 10540) == full, [full, less])
+	var s2 := XState.from_dict(JSON.parse_string(JSON.stringify(lg.state.to_dict())))
+	XState._become_current(s2)
+	_check("save_load", Fx.worn(s2.actor(148), 148) and not Fx.worn(s2.actor(13), 148))
+
+
+## 回响多放一遍：计数、返还都只算一次
+func _echo() -> void:
+	Dice.echo = true
+	_four("echo_148", 148, [10551, 10540], func(lg):
+		var u = lg.state.actor(148)
+		var full := _tp_of(lg, u, 10540)
+		var n: int = _echo_cast(lg, 148, 10551)[0]
+		return [n, full - _tp_of(lg, u, 10540)], func(a, b): return a == [1, 10] and b == [1, 0])
+	_four("echo_122", 122, [6022, 6023, 6025], func(lg):
+		var u = lg.state.actor(122)
+		var n: int = _echo_cast(lg, 122, 6022)[0] + _echo_cast(lg, 122, 6023)[0]
+		return [n, (lg.get_meta("relic_fx") as Dictionary).get("blades", []) if lg.has_meta("relic_fx") else []], func(a, b): return a == [2, [6022, 6023]] and b == [2, []])
+	_four("echo_109", 109, [5762], func(lg):
+		var u = lg.state.actor(109)
+		var n: int = _echo_cast(lg, 109, 5762)[0]
+		_echo_on(u)
+		u.tp = 0.0
+		lg.act(u, _sk(5762), lg.enemies[0])
+		return [n, snappedf(u.tp, 1.0)], func(a, b): return a[0] == 0 and b[0] == 0 and a[1] - b[1] == 10.0)  # 铁肘带回能，本来就不回响
+	_four("echo_74", 74, [2613], func(lg):
+		var u = lg.state.actor(74)
+		u.add_state(266)
+		var n: int = _echo_cast(lg, 74, 2613)[0]
+		return [n, u.state_ids.count(266)], func(a, b): return a == [1, 1] and b == [1, 0])
+	_four("echo_149", 149, [9954, 9956, 9959, 9961], func(lg):
+		var n: int = _echo_cast(lg, 149, 9954)[0] + _echo_cast(lg, 149, 9961)[0]
+		return [n, int(Fx.fx(lg).get("spells", 0))], func(a, b): return a == [2, 2] and b == [2, 0])
+	Dice.echo = false
