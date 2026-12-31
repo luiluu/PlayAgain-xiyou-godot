@@ -93,6 +93,8 @@ static var TUNE_T1023 := true
 static var TUNE_T1030 := true
 ## T1032：卡面写了数、实战没有的装备补标签（承伤、爆伤、伤害、治疗值、两件元素伤），坐骑删元素伤害句；数值和卡面一起退。回退：false＋XTianqiSkills.reload_table()
 static var TUNE_T1032 := true
+## T1035：接着 T1032，又认出来的 11 件（10 件补标签，退役专武 92 删掉那句）；数值和卡面一起退。回退：false＋XTianqiSkills.reload_table()
+static var TUNE_T1035 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
 ## T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：吃敏捷、幸运、双攻的招不再扣两道。开着时我方角色卡招：敏捷、幸运、对半的双攻先按 base_line.json 的

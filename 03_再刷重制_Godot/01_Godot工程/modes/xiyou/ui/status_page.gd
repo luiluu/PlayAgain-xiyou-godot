@@ -498,7 +498,7 @@ static func global_bonuses(a: XActor) -> Array:
 	var gaze := XTianqiBase.gaze_row()  # 「天启注视」启封已去掉（T996，K＝1 时返回空、没有这一行）；只在把 base_damage 调回 K＜1 时写「伤害压制 N%」
 	if XTianqi.active(XState.current):
 		var tq_rows := ([] if gaze.is_empty() else [gaze]) + [
-			["爆伤加成", pct.call(float(cache.get("critHarmRi", 0.0)))],
+			["爆伤加成", pct.call(float(cache.get("critHarmRi", 0.0)) - XTianqiLedger.panel_crit_cut(a, cache))],
 			["伤害加成", pct.call(float(cache.get("globalHarmRi", 0.0)))],
 			["全队掉宝率", drop_rate_text()],
 		]
