@@ -69,8 +69,8 @@ func _neg() -> int:
 		[182, func(s, _a): XTianqiFukong.set_miemiezi_king(s.actor(182), false), "route:182"], [1, func(s, _a): s.gain_item(915, -99), "item:1:915"],
 		[174, func(_s, a): a.equips[a.equip_slots().find(4)] = null, "robe:174"], [96, func(_s, a): a.equips[a.equip_slots().find(13)] = null, "fabao:96"],
 		[22, func(s, _a): s.set_variable(316, 0), "var:22:316"], [12, func(_s, a): a.learn_skill(318), "old_skill:12:318"],
-		[1, func(_s, _a): XTianqiBase.line_data().placeholders.erase("182"), "role:182"],
 		[3, func(s, _a): s.party_skills = {}, "share"],
+		[1, func(_s, _a): XTianqiBase.line_data().placeholders.erase("182"), "role:182"],   # 改的是全局表，放最后
 	]
 	var missed := 0
 	for c in cases:
