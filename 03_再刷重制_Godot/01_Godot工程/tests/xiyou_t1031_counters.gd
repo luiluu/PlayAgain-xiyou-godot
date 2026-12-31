@@ -15,6 +15,8 @@ func _run() -> void:
 	for e in _entries():
 		if only == "" or only.contains(e.name):
 			_entry(e)
+	if only == "":
+		_edges()
 	for r in log_rows:
 		print("COUNTER ", r)
 	var failed := results.filter(func(r): return not r.passed)
@@ -229,3 +231,46 @@ func _king(lg: XBattleLogic, _a: XActor) -> void:
 func _cnt(a: XActor, v: float) -> void:
 	_trait(a, 6, v - a.cnt)
 	_traited.append(a)
+
+
+## 附则 G：几个反击同时在、夹着别的行动、差一点、到期
+func _edges() -> void:
+	var all := func(lg, a):
+		_cnt(a, 1.0)
+		_with(a, 1072, true)
+		_iron(lg, a)
+		a.shield = 50.0
+	var e := {"name": "几个反击同时在", "who": [1, 2, 3], "set": all}
+	var c := _case(e, 0.001)
+	_check("同时在 破产全禁", _blow(c, "bankrupt", e) == 0.0)
+	_check("同时在 下一招照还", _blow(c, "bash", e) > 0.0)
+	# 破产打完，轮到他自己普攻、防御、被控跳过，再挨打：照还，不带着旧标记
+	for mid in ["普攻", "防御", "被控"]:
+		c = _case(e, 0.001)
+		_blow(c, "bankrupt", e)
+		var kn = XTianqiHorsemen.fight(c.lg).knight
+		if mid == "被控":
+			c.a.add_state(29)
+		c.lg.act(c.a, XDB.rec("Skills", 2 if mid == "防御" else 1), kn if mid != "防御" else c.a)
+		_check("破产后夹%s 倍率复原" % mid, XTianqiHorsemen.counter_mult(c.lg, c.a) == 1.0)
+		if mid == "被控":
+			c.a.remove_state(29)
+		_check("破产后夹%s 照还" % mid, _blow(c, "bash", e) > 0.0)
+	# 差一点：0.5 × 0.67 ＝ 0.335
+	for row in [[0.33, true], [0.34, false]]:
+		for f in [{"name": "原生", "who": [1, 2, 3], "set": func(_lg, a): _cnt(a, 0.5)}, {"name": "逆鳞", "who": [1, 2, 3], "set": func(_lg, a): _with(a, 1072, true)}]:
+			c = _case(f, row[0])
+			XTianqiHorsemen._mark(XTianqiHorsemen.fight(c.lg), c.a).seen = 2
+			_check("%s 识破 抽到 %s" % [f.name, row[0]], (_blow(c, "bash", f) > 0.0) == row[1])
+	# 真招挂上识破：挂它的那一下按没识破算，之后 2 回合生效，到期复原
+	var n := {"name": "到期", "who": [1, 2, 3], "set": func(_lg, a): _with(a, 1072, true)}
+	c = _case(n, 0.42)
+	_check("挂识破的那一下照还", _blow(c, "sea", n) > 0.0)
+	var got := []
+	for i in 3:
+		got.append(_blow(c, "bash", n) > 0.0)
+		c.lg.end_turn()
+		c.lg.turn += 1
+		XStateEffects._counter_turn.clear()
+	_check("识破只管 2 回合", got == [false, false, true], got)
+	print("COUNTER 识破之后三回合还手：", got)

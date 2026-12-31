@@ -1149,16 +1149,18 @@ static func _famine_pick(logic, f: Dictionary, i: int) -> Array:
 	return [_skill("landing", "上岸剑法", 1, 1, float(k.landing.coef), false, int(k.landing.get("element", 0))), null]
 
 
-## XBattleLogic.act 开头：轮到我方，之后打到混子的才算他自己打的
+## XBattleLogic.act 开头：上一次行动连同收尾、公共事件都完了，挨打时的反击倍率作废；轮到我方后打到混子的才算他自己打的
 static func act_begin(logic, u) -> void:
-	if u is XActor and active(logic):
+	if not active(logic):
+		return
+	fight(logic).counter_now = {}
+	if u is XActor:
 		fight(logic).foe_turn = false
 
 
 ## 执行一次骑士／小怪的行动，返回日志（action、hit、battle_text、regen、collapse）
 static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 	var f := fight(logic)
-	f.counter_now = {}
 	f.foe_turn = true
 	XTianqiSkills.begin_action(logic, u, skill)  # T1031：记第几次行动，「同一次敌人行动最多反击一次」认它
 	XTianqiRunewordSigs.begin_action(logic, u, skill)
@@ -1502,7 +1504,7 @@ static func hit_value(power: float, def: float, base: float, taken: float, rate 
 ## 骑士的招一律打得中、不找人掩护（合成招 hitType 0，照旧），只放开反射和反击
 static func _hit(logic, u, t, skill: Dictionary, base: float, critical: bool) -> Array:
 	var cast := cast_of(skill)
-	fight(logic).counter_now[t] = _counter_marks(logic, t)
+	fight(logic).get_or_add("counter_now", {})[t] = _counter_marks(logic, t)
 	cast["_hm_strike"] = func(to) -> Dictionary: return _strike(logic, u, to, skill, base, critical)
 	return logic._invoke(u, cast, t)
 
@@ -1546,7 +1548,7 @@ static func counter_mult(logic, t) -> float:
 
 
 static func _counter_marks(logic, t) -> float:
-	var m: Dictionary = fight(logic).marks.get(t, {})
+	var m: Dictionary = fight(logic).get("marks", {}).get(t, {})
 	if m.get("bankrupt", false):
 		return 0.0
 	return 1.0 - float(knight("famine").seen.counter_down) if int(m.get("seen", 0)) > 0 else 1.0
@@ -1852,6 +1854,10 @@ static func battle_rules(logic) -> Array:
 			o = base.duplicate()
 			o.merge({"counter": "禁回 MP／TP", "tone": "warn"}, true)
 			out.append(XTianqiBattleRules.entry("horsemen:famine:starve", "horsemen", "绝粮", "本场我方魔法（MP）与 TP 均无法恢复。", o))
+			o = base.duplicate()
+			o.merge({"counter": "2 回合", "priority": 30}, true)
+			out.append(XTianqiBattleRules.entry("horsemen:famine:seen", "horsemen", "识破",
+				"被「题海战术」「上岸剑法」打中后，2 回合内防御 −22%，按概率触发的反击概率 −33%。挨打必定还手的反击、反弹和魔法反射不受影响。", o))
 			if mode == "body":
 				var k := knight("famine")
 				var sen := int(f.get("seniority", 0))
@@ -1862,7 +1868,7 @@ static func battle_rules(logic) -> Array:
 					var rem := (every - turn % every) % every
 					o.merge({"badge": "百亿剑雨", "tone": "warn", "detail_extra": "每 %d 回合施放「百亿剑雨」（%s）" % [every, XTianqiBattleRules.countdown_text(rem)]}, true)
 				out.append(XTianqiBattleRules.entry("horsemen:famine:seniority", "horsemen", "资历",
-					"每层技能伤害 +3%；满 5 层升至 +6% 并解锁「破产一剑」；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
+					"每层技能伤害 +3%；满 5 层升至 +6% 并解锁「破产一剑」（挨这一剑时双防 −66%、不能反击，反弹和魔法反射不受影响）；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
 			if not f.adds.is_empty():
 				var n := 0
 				for e in f.adds:
