@@ -84,6 +84,14 @@ static func enter(n: int) -> void:
 	_at = n
 
 
+## 切档、读档、回标题（XTianqiSave.reset_save_caches）：正在跑的层、下一场的标记、上一场的记录全清，不带进别的存档
+static func reset() -> void:
+	enter(0)
+	_pending = ""
+	_rechallenge = 0
+	_last = ""
+
+
 ## 34～36 层和开场生存战借的图按第几层算（XDungeon.map_floor、XZhenqi.map_floor 先问这里，别处不要另判）。
 ## 借来的图名不作数：Map158 沿地图树会认成 20 层，Map157 会认成 33 层。
 ## 正在跑的那一层；开场没打完时的 158＝生存战那一层；158 上两样都不是给 0（认不出，调用处按修行进度）；-1＝不归这里管，照地图认
