@@ -671,9 +671,12 @@ func _battle_start_states_now(list = null) -> void:
 	for a in (actors if list == null else list):
 		XTianqiElements.hold(a)  # T943：开战状态没有行动者，记下是谁带来的
 		for tag in a.battle_start_state_tags():
-			if _float("start_state") * 100.0 >= float(tag[2]):
+			var start_roll := _float("start_state")
+			var foe_tag: bool = str(tag[0]) in ["StartRomEmePushState", "StartAEPushState"] and XTianqiCombat.debuff_luck_on(self)
+			if start_roll * 100.0 >= float(tag[2]) and not foe_tag:
 				continue
 			var sid := int(tag[1])
+			var start_p := float(tag[2]) / 100.0  # 启封（T1020 返修 1）：挂给对面的看目标抗性、免疫、幸运
 			match str(tag[0]):
 				"StartPushState":
 					_state_add(a, sid)
@@ -684,13 +687,18 @@ func _battle_start_states_now(list = null) -> void:
 				"StartRomEmePushState":
 					var foes := alive(enemies)
 					if not foes.is_empty():
-						_state_add(foes[_mod(foes.size(), "start_enemy")], sid)
+						var foe: XBattler = foes[_mod(foes.size(), "start_enemy")]
+						if not foe_tag or XTianqiCombat.foe_lands(self, a, foe, sid, start_p, {}, {}, start_roll):
+							_state_add(foe, sid)
 				"StartRomPushState":
 					var all: Array = actors + alive(enemies)
-					_state_add(all[_mod(all.size(), "start_any")], sid)
+					var any: XBattler = all[_mod(all.size(), "start_any")]
+					if XTianqiCombat.foe_lands(self, a, any, sid):  # 几率上面已经掷过；抽到自己人照挂
+						_state_add(any, sid)
 				"StartAEPushState":
 					for e in alive(enemies):
-						_state_add(e, sid)
+						if not foe_tag or XTianqiCombat.foe_lands(self, a, e, sid, start_p, {}, {}, start_roll):
+							_state_add(e, sid)
 				"StartWTPushState":
 					for x in actors:
 						_state_add(x, sid)
@@ -4356,7 +4364,10 @@ func _push_rows(u: XBattler, t: XBattler, sign: float, skill := {}, hit_row := {
 		rows = []  # 天启篇弱者专属词条 娜莎「连环电」（T882）：传出去的电不再判附加状态
 	for row in rows:
 		var push_roll := _float("push_state") * 100.0
-		if push_roll < float(row.probability):
+		if sign > 0.0 and XTianqiCombat.foe_debuff(self, u, t):  # 启封（T1020 返修 1）：装备、被动的「命中时挂」和技能同一条判定（抗性、免疫、幸运、该系通过率）
+			if XTianqiCombat.foe_lands(self, u, t, int(row.stateId), float(row.probability) / 100.0, skill, hit_row, push_roll / 100.0):
+				_push_row_state(t, int(row.stateId))
+		elif push_roll < float(row.probability):
 			if sign > 0.0 and float(row.probability) < 100.0:  # 启封（T891）：写明几率的该系状态看目标该系抗性，技能、装备一样；掷中了才算，不挪随机
 				var through := XTianqiElementEffects.old_state_through(self, u, t, skill, int(row.stateId), hit_row)
 				if through < 1.0 and push_roll >= float(row.probability) * through:
@@ -4682,9 +4693,10 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				# 指定状态（YEP_BattleEngineCore itemEffectAddNormalState）对必中（hitType 0）的技能／物品不乘状态有效度与幸运差
 				var chance := v1
 				if sid == 0:
-					chance *= state_rate(t, id) * by.attack_states_rate(id) * _luk_rate(u, t)
-				elif int(r.skill.get("hitType", 0)) != 0:
-					chance *= state_rate(t, id) * _luk_rate(u, t)
+					var atk_rate := by.attack_states_rate(id)
+					chance *= state_rate(t, id) * atk_rate * _luk_rate(u, t, v1 * atk_rate >= 1.0)
+				elif int(r.skill.get("hitType", 0)) != 0 or XTianqiCombat.foe_debuff(self, u, t):  # 启封（T1020）：对面挂的状态，必中的招也看目标抗性
+					chance *= state_rate(t, id) * _luk_rate(u, t, v1 >= 1.0)
 				if sid != 0 and v1 < 1.0 and chance > 0.0 and not is_item(r.skill):
 					chance *= XTianqiElementEffects.old_state_through(self, u, t, r.skill, id, r.get("best_row", {}))  # 启封（T891）：写明几率的旧状态看该系抗性；写必定的不动
 				var base_chance := chance
@@ -4835,9 +4847,14 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 		t.param_mark_dirty()  # krz 包了 addBuff／removeBuff，没包 addDebuff
 
 
+## 能力下降挂上的总几率：rate（1＝必定，启封里不看幸运）× 减益有效度 × 幸运差 × 不染境底（T514）× 曜岳异常抗性（T764）
+func debuff_chance(u: XBattler, t: XBattler, pid: int, rate := 1.0) -> float:
+	return rate * t.debuff_rate(pid) * _luk_rate(u, t, rate >= 1.0) * XTianqiBrandRealm.debuff_rate(t) * XTianqiOrbSets.debuff_rate(t)
+
+
 ## Game_Action.itemEffectAddDebuff：减益有效度 × 幸运差掷一次，中了才加减益
 func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dictionary = {}) -> bool:
-	var base_rate := t.debuff_rate(pid) * _luk_rate(u, t) * XTianqiBrandRealm.debuff_rate(t) * XTianqiOrbSets.debuff_rate(t)  # 天启篇不染境底（T514）＋T764 曜岳异常抗性
+	var base_rate := debuff_chance(u, t, pid)
 	var rate := base_rate
 	var rw_add := 0.0
 	if u is XActor and t is XEnemy and base_rate > 0.0 and not item.is_empty():
@@ -4861,8 +4878,11 @@ func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dic
 	return true
 
 
-## Game_Action.lukEffectRate：1 + (行动者幸运 − 目标幸运) × 0.001，不低于 0
-static func _luk_rate(u: XBattler, t: XBattler) -> float:
+## Game_Action.lukEffectRate：1 + (行动者幸运 − 目标幸运) × 0.001，不低于 0。启封走 XTianqiCombat.debuff_luck（T1020）；
+## certain＝写「必定」或几率 100%
+func _luk_rate(u: XBattler, t: XBattler, certain := false) -> float:
+	if XTianqiCombat.debuff_luck_on(self):
+		return XTianqiCombat.debuff_luck(self, u, t, certain)
 	return maxf(1.0 + (u.luk - t.luk) * 0.001, 0.0)
 
 

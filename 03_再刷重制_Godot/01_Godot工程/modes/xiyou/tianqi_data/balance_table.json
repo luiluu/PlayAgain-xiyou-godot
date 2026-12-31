@@ -57,6 +57,7 @@
    ],
    "toji_cev_pct": 50
   },
+  "debuff_luck": {"_note": "T1020：启封里敌我互挂的状态和能力下降，写明几率的按幸运修正（XTianqiCombat.debuff_luck）：倍数＝1＋(出手方−目标)÷标准幸运×swing_pct%，限在 1±swing_pct%；敌人的幸运一律当成该层标准幸运。写必定或 100% 的不读这里。std＝[层, 标准角色幸运]，取自 00_设计/启封调怪/基准线_试算.json 的 L（参考队四人幸运中位，只在这六层量过），中间按直线连、30 层以上取 30 层；E2 重量基准线后一起换。", "swing_pct": 25, "std": [[1, 231], [5, 359], [11, 716], [18, 1361], [25, 1953], [30, 2995]]},
   "boss_neg_hrg_cap_pct": 5,
   "boss_neg_hrg_cap_note": "T405（D273，Kyo 11-23）＋T453＋T456＋T944：天启篇守层者与首领（含变身后守层者、鸿钧、四骑士、七印首领、七首之龙、副本首领；普通小怪不封）回合末负 HP 再生（灼伤、中毒、湮灭等）与 XExtDot 里按持有者生命算的那一份，合计每回合最多扣这个整数百分比的最大生命（5＝−5%）；正再生照旧（XExtDot 已用预算前置扣减到 XEnemy.cap_neg_hrg，负再生不吃正再生），西游档零变化。T944 起不再点名状态号：由 XExtDot.life_share 从 abs_rescale.json 的 state_dot 和公式认「底数含持有者生命」的那一份，只夹这一份，按施加者面板算的照常；元素灼烧、寄生、燃霜、灼瞳、裂伤、疫、火痕、骨毒按命中或面板算，不花预算。开关 XTianqiCombat.BOSS_NEG_HRG_CAP。依赖：再生这一路挂在 XTianqiCombat.DOT_NO_WAREHOUSE（T332 regen_unscaled）下，关 T332 会连带关掉再生封顶（含 cap_regen_after_dots 兜底，仅清账）；XExtDot 一路只看 BOSS_NEG_HRG_CAP，不依赖 T332；两路合计一个预算（⌊最大生命×pct%⌋），先按状态先后扣 XExtDot 再扣再生。"
  },

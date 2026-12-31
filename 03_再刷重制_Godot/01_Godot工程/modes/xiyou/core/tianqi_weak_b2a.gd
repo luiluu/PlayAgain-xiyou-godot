@@ -540,7 +540,8 @@ class You:
 		var n := maxi(had, int(t.state_turns.get(from, 0)))
 		if t is XEnemy and XTianqiCombat.boss_or(t, t.boss_difficulty_boss):
 			n = maxi(n, XTianqiWeakB2A.pi("w91", "cold_boss"))  # 首领减半后只剩 1 回合等于没用，合流的这一下也留 2 回合（同致残的记号）
-		logic._state_add(t, to)
+		if XTianqiCombat.foe_lands(logic, u, t, to):
+			logic._state_add(t, to)
 		if not t.is_state_affected(to):
 			return []  # 这一档免疫：留着原来的
 		t.state_turns[to] = n

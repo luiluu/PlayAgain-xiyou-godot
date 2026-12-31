@@ -898,8 +898,9 @@ static func _finish_cast(logic, u, id: int) -> Array:
 					logic._state_add(u, ST_FIELD)
 		MM_BRUTAL_CHARGE, MM_KING_CHARGE:
 			if main_hit and main.is_alive():
-				logic._state_add(main, ST_ARMOR_BREAK)
-				if id == MM_KING_CHARGE or bool(_cast.get("black", false)):
+				if XTianqiCombat.foe_lands(logic, u, main, ST_ARMOR_BREAK):
+					logic._state_add(main, ST_ARMOR_BREAK)
+				if (id == MM_KING_CHARGE or bool(_cast.get("black", false))) and XTianqiCombat.foe_lands(logic, u, main, STUN_STATE):
 					logic._state_add(main, STUN_STATE)
 		MM_RUINER_DIVE, MM_KING_DIVE:
 			for _i in BLACK_THORN_COUNT:
@@ -958,7 +959,8 @@ static func _finish_cast(logic, u, id: int) -> Array:
 				set_diamond(logic, u, SPIKE_MAX)
 				logic._state_add(u, ST_ROAR_KING)
 				for e in logic.alive(logic.enemies):
-					logic._state_add(e, ST_COWER)
+					if XTianqiCombat.foe_lands(logic, u, e, ST_COWER):
+						logic._state_add(e, ST_COWER)
 			MM_KING_SLASH:
 				set_diamond(logic, u, diamond(u) - SLASH_STRIP)  # 先算完伤害暴击再扣；放出去就扣
 				logs.append_array(XTianqiFukongRelic.after_strip(logic, u))  # T918 万龙头骨

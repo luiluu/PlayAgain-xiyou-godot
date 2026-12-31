@@ -301,22 +301,21 @@ static func after_hp(logic, u, t, value: float, hp_before: float, item := {}) ->
 				XTianqiBrand.sear_add(logic, t, _p(c, "even_turn_sear_add"))
 
 
+## 一次总几率：几率 × 减益有效度 × 幸运倍数 × 不染 × 曜岳（T1020 返修 1，和别的写几率的减益同一条式子）；已是弱化时同样这一掷，只刷新回合，不往下压（上限 −1 级）
 static func _zhanchen(logic, c: Dictionary, u, t) -> void:
-	var roll: float = force_roll if force_roll >= 0.0 else logic._float("xinmo_zhanchen") * 100.0
-	if roll >= float(_p(c, "chance_pct")):
-		return
 	var cands: Array = c.p.get("debuff_params", [])
 	if cands.is_empty():
 		return
+	var roll: float = force_roll if force_roll >= 0.0 else logic._float("xinmo_zhanchen") * 100.0
 	var i: int = force_param if force_param >= 0 else logic._mod(cands.size(), "xinmo_zhanchen_param")
 	var pid := int(cands[i % cands.size()])
+	if roll >= logic.debuff_chance(u, t, pid, float(_p(c, "chance_pct")) / 100.0) * 100.0:
+		return
 	var turns := _p(c, "debuff_turns")
 	if t.buffs[pid] < 0:
-		# 已是弱化：只刷新回合，不往下压（上限 −1 级）；刷新也照常吃减益有效度、幸运差（T318 P3，同 add_debuff_effect 的掷法）
-		if logic._float("add_debuff") < t.debuff_rate(pid) * XBattleLogic._luk_rate(u, t):
-			t.buff_turns[pid] = maxi(t.buff_turns[pid], turns)
-		return
-	logic.add_debuff_effect(u, t, pid, turns)  # 照常吃减益有效度、幸运差
+		t.buff_turns[pid] = maxi(t.buff_turns[pid], turns)
+	elif not XTianqiFukong.blocks_debuff(logic, u, t, pid):  # 芙空异常转化（T649）
+		logic.sequence_buff(t, pid, true, false, turns)
 
 
 static func _tougu(logic, c: Dictionary, t, hp_before: float) -> void:
