@@ -2772,6 +2772,15 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 				detail.append(str(r).trim_prefix("· "))
 		for r in XTianqiQiyinGear.detail_rule_rows(obj):
 			detail.append(str(r).trim_prefix("· "))
+	if mount and XTianqiBase.TUNE_T1023:  # T1023：坐骑教的招卡上也写名字（普通坐骑不走上面的 skill_rows）
+		var taught := []
+		for m in _rx("<Share(?:Learn)?Skill:(\\d+)>").search_all(note):
+			_add_id(taught, int(m.get_string(1)))
+		for t in obj.get("traits", []):
+			if int(t.get("code", 0)) == 43:
+				_add_id(taught, int(t.dataId))
+		if not taught.is_empty():
+			kv.append({"label": "习得", "text": "".join(PackedStringArray(taught.map(func(id): return "「%s」" % XDB.rec("Skills", id).name))), "color": XUiSkin.TEXT})
 	kv = _tidy(kv)
 	for q in kv + suits:
 		if not q.has("state_target"):

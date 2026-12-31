@@ -266,6 +266,14 @@ func _good(s: Dictionary) -> Array:
 	return out
 
 
+static func _gear_note(kind: String, id: int) -> String:
+	return str(XTianqiSkills.gear_view(XGear.template(kind, id)).get("note", ""))
+
+
+static func _has_all(text: String, parts: Array) -> bool:
+	return parts.all(func(p): return text.contains(p))
+
+
 func _run() -> void:
 	var kit := Kit.new("xiyou_t1023_card_bonus")
 	XState.current = Kit.new_game()
@@ -294,9 +302,11 @@ func _run() -> void:
 			if not good.is_empty():
 				found["帮了对面 %s 状态%d %s %s" % [pair[0], sid, s.name, " ".join(PackedStringArray(good))]] = true
 	var keys := found.keys()
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KNOWN)) if FileAccess.file_exists(KNOWN) else {}
+	var notes: Array = saved.get("备注", [])  # 人手写的提醒，--write 原样带着
 	if "--write" in OS.get_cmdline_user_args():
-		FileAccess.open(KNOWN, FileAccess.WRITE).store_string(JSON.stringify(keys, "\t") + "\n")
-	var known: Array = JSON.parse_string(FileAccess.get_file_as_string(KNOWN)) if FileAccess.file_exists(KNOWN) else []
+		FileAccess.open(KNOWN, FileAccess.WRITE).store_string(JSON.stringify({"备注": notes, "登记": keys}, "\t", false) + "\n")
+	var known: Array = saved.get("登记", [])
 	var passed := 0
 	var checks := {
 		"可达技能数正常": reach.size() > 1500,
@@ -304,6 +314,9 @@ func _run() -> void:
 		"登记里没有已经改好的": known.all(func(k): return found.has(k)),
 		"2184 不再带最终伤害": not str(XDB.rec("Skills", 2184).note).contains("passiveHarmRi"),
 		"803 是敌人伤害 -10%": str(XDB.rec("States", 803).note).contains("<passiveHarmRi:-10>") and XDB.rec("States", 803).traits.is_empty(),
+		"极光剑一的两个增益挂自己": _has_all(_gear_note("weapon", 4002), ["<PushsubState2728:", "<PushsubState2729:"]) and not _gear_note("weapon", 4002).contains("<PushState2729"),
+		"地域烙印开场不再给敌人挂必中": not _gear_note("weapon", 1659).contains("527") and not _gear_note("weapon", 1659).contains("鬼神印记"),
+		"坐骑卡写出教的招": [4473, 4486, 7998].all(func(id): return str(XTianqiGearCard.build(XGear.template("armor", id)).rows).contains("「白马过隙」「横戈跃马」")),
 	}
 	for name in checks:
 		passed += 1 if checks[name] else 0
