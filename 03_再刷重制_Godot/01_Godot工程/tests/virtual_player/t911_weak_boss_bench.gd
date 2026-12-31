@@ -66,8 +66,17 @@ class BenchLogic extends VPLogic:
 					fired["st%d" % id] = int(fired.get("st%d" % id, 0)) + 1
 		return res
 
+	var cur := 0  # 正在放的招（别人的记 0）
+
 	func act(u: XBattler, skill, target) -> Array:
-		return note(super(u, skill, target))
+		cur = int(skill.get("id", 0)) if skill is Dictionary and u is XActor and int(u.actor_id) == focus_aid else 0
+		var out := note(super(u, skill, target))
+		cur = 0
+		return out
+
+	func hurt_by(delta: float) -> void:  # 本人伤害按放的哪一招记（回合末、别人行动里打出的记在 0）
+		var k := "dmg%d" % cur
+		fired[k] = roundi(float(fired.get(k, 0)) + delta)
 
 	func end_turn() -> Array:
 		return note(super())
@@ -91,6 +100,7 @@ class BenchLogic extends VPLogic:
 			team_dmg += delta
 			if int((u as XActor).actor_id) == focus_aid:
 				focus_dmg += delta
+				hurt_by(delta)
 		return res
 
 	func gain_hp(b: XBattler, amount: float) -> void:
@@ -103,6 +113,7 @@ class BenchLogic extends VPLogic:
 				team_dmg += delta
 				if int((act as XActor).actor_id) == focus_aid:
 					focus_dmg += delta
+					hurt_by(delta)
 
 	func sequence_gain(t: XBattler, kind: String, value: float, subject: XBattler = null, resources: XResourceContext = null) -> float:
 		var before := float(t.hp)
@@ -112,6 +123,7 @@ class BenchLogic extends VPLogic:
 			team_dmg += delta
 			if int((subject as XActor).actor_id) == focus_aid:
 				focus_dmg += delta
+				hurt_by(delta)
 		return res
 
 
