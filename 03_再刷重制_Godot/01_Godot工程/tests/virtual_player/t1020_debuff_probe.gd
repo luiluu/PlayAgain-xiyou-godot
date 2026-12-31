@@ -12,20 +12,78 @@ var mode := "luck"
 var pairs: Array = []
 
 
+## audit 盯首领用：每一次 add_state／remove_state 真改了什么、是谁调的，都记一条（新增／刷新／没挂上／清除）
+class WatchEnemy extends XEnemy:
+	var log: Array = []
+
+	func add_state(id: int, random: XRandomStream = null) -> void:
+		if id == 1:  # 台子保活：要看的是整招打完挂了什么，打倒了就看不到后面几段
+			hp = mhp
+			log.append({"op": "保活", "key": "1", "by": caller()})
+			return
+		var had: Array = state_ids.duplicate()
+		var turns: int = int(state_turns.get(id, 0))
+		super(id, random)
+		var fresh := state_ids.filter(func(x): return not had.has(x))
+		var op := "新增" if fresh.has(id) else ("换成" if not fresh.is_empty() else ("刷新" if had.has(id) and state_ids.has(id) else "没挂上"))
+		log.append({"op": op, "key": str(id), "to": fresh, "turns": int(state_turns.get(id if fresh.is_empty() or fresh.has(id) else fresh[0], 0)), "was": turns, "by": caller()})
+
+	func remove_state(id: int) -> void:
+		var had: bool = state_ids.has(id)
+		super(id)
+		if had and not state_ids.has(id):
+			log.append({"op": "清除", "key": str(id), "by": caller()})
+
+	## 调用栈里第一个不是「转手」的函数
+	static func caller() -> String:
+		for fr in get_stack():
+			var file := str(fr.source).get_file()
+			if file.begins_with("t1020_") or file in ["battler.gd", "enemy.gd", "resource_context.gd"] or str(fr.function) in ["_state_add", "_state_remove", "sequence_buff", "add_debuff_effect"]:
+				continue
+			return "%s:%s" % [file, fr.function]
+		return "?"
+
+
 class CastLogic extends VPLogic:
 	var roll := -1.0
-	var tried := {}  # audit：这一招往盯着的首领身上试过哪些效果
+	var tried := {}  # audit：{效果: [每一次尝试的结果]}，多段各记各的
 	var foe: XBattler = null
+
 	func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> void:
-		if t == foe and int(eff.code) in [21, 32]:
-			var k := "%d:%d" % [int(eff.code), int(eff.dataId)]
-			var alive: bool = t.is_alive()
-			var before: Array = t.state_ids.duplicate()
+		if t != foe or not (t is WatchEnemy) or not int(eff.code) in [21, 32]:
 			super(u, t, eff, r)
-			# 结算当下就看：行动收尾首领「战」的异化可能再净化掉一个
-			tried[k] = "死" if not alive else ("挂" if t.state_ids.has(int(eff.dataId)) or (int(eff.code) == 32 and t.buffs[int(eff.dataId)] < 0) else "没挂:" + ",".join(t.state_ids.filter(func(x): return not before.has(x)).map(func(x): return str(x))))
 			return
+		var code := int(eff.code)
+		var ids: Array = [int(eff.dataId)] if code == 32 or int(eff.dataId) > 0 else u.attack_states()  # 0＝武器、被动的普攻附着，每个都算一次尝试
+		var why := {}
+		for id in ids:
+			why[id] = _why(u, t, code, int(id))
+		var alive: bool = t.is_alive()
+		var from: int = t.log.size()
 		super(u, t, eff, r)
+		for id in ids:
+			var key := ("b%d" if code == 32 else "%d") % int(id)
+			var hits: Array = t.log.slice(from).filter(func(x): return x.key == key and x.op != "清除")
+			tried.get_or_add(key, []).append("倒下" if not alive else (hits[0].op + (str(hits[0].to[0]) if hits[0].op == "换成" else "") if not hits.is_empty() else why[id]))
+
+	## 这一次没挂上的话是谁拦的（先看免疫，再看有效度，都没有就是骰子没过）
+	func _why(_u: XBattler, t: XBattler, code: int, id: int) -> String:
+		if code == 32:
+			return "拦:有效度0" if t.debuff_rate(id) <= 0.0 else "拦:几率"
+		if t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id):
+			return "拦:免疫"
+		return "拦:有效度0" if state_rate(t, id) <= 0.0 else "拦:几率"
+
+	func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, alien_routed := false) -> void:
+		var v0: int = t.buffs[pid]
+		var n0: int = t.buff_turns[pid]
+		super(t, pid, add, buff, turns, alien_routed)
+		if t is WatchEnemy and not buff:
+			var v: int = t.buffs[pid]
+			var op := ("新增" if v < v0 else ("刷新" if v < 0 else "没挂上")) if add else ("清除" if v0 < 0 and v >= 0 else "")
+			if op != "":
+				t.log.append({"op": op, "key": "b%d" % pid, "to": [], "turns": t.buff_turns[pid], "was": n0, "by": WatchEnemy.caller()})
+
 	func item_hit(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 		return 1.0 if roll >= 0.0 else super(u, skill, t)
 	func item_eva(u: XBattler, skill: Dictionary, t: XBattler) -> float:
@@ -189,6 +247,7 @@ func _audit() -> Array:
 			_begin(f, team, lg)
 			var u: XActor = lg.actors[0]
 			var t: XEnemy = lg.enemies.filter(func(e): return not e.hidden and XTianqiCombat.is_boss(e))[0]
+			_watch(t)
 			lg.foe = t
 			lg.start_turn()
 			lg.take_turn_start_logs()
@@ -217,9 +276,13 @@ func _audit() -> Array:
 							t.buffs[i] = 0
 							t.buff_turns[i] = 0
 						t.hp = t.mhp
+						var war := _war_unit(lg, t)
+						if not war.is_empty():
+							war.fervor = 0  # 每一招都从 0 层战意打起，前一招攒的不算到这一招头上
 						XTianqiCombat.DEBUFF_LUCK = luck
 						lg.roll = roll
 						lg.tried = {}
+						t.log = []
 						var had: Array = t.state_ids.duplicate()
 						lg.act(u, XDB.rec("Skills", sid), t)
 						lg.roll = -1.0
@@ -230,8 +293,26 @@ func _audit() -> Array:
 						for i in 8:
 							if t.buffs[i] < 0:
 								got["b%d" % i] = t.buff_turns[i]
-						row["%s_%s" % ["new" if luck else "old", "hi" if roll > 0.5 else "lo"]] = {"tried": lg.tried, "got": got, "alive": t.is_alive(), "had": had, "lost": base.filter(func(x): return not t.state_ids.has(x))}
+						row["%s_%s" % ["new" if luck else "old", "hi" if roll > 0.5 else "lo"]] = {"tried": lg.tried, "log": t.log.duplicate(), "got": got, "alive": t.is_alive(), "had": had, "fervor": int(war.get("fervor", -1))}
 				rows.append(row)
 			print("T1020_AUDIT %d %d" % [f, aid])
 	XTianqiCombat.DEBUFF_LUCK = true
 	return rows
+
+
+## 原地换成记账的子类：别处拿着的引用不变
+func _watch(t: XEnemy) -> void:
+	var keep := {}
+	for p in t.get_property_list():
+		if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			keep[p.name] = t.get(p.name)
+	t.set_script(WatchEnemy)
+	for k in keep:
+		t.set(k, keep[k])
+
+
+func _war_unit(lg: XBattleLogic, t: XEnemy) -> Dictionary:
+	if not XTianqiWarAlien.active(lg):
+		return {}
+	var r: Dictionary = XTianqiWarAlien.fight(lg).units.get(t, {})
+	return r if str(r.get("kind", "")) == "fervor" else {}
