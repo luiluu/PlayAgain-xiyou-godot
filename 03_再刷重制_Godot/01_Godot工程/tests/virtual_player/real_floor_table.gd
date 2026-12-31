@@ -46,7 +46,11 @@ func _event_map(troop: int, f: int) -> int:
 
 
 func _open(s: XState, f: int, ln: String) -> Dictionary:
-	XState._become_current(s)
+	XState._become_current(s)   # 切档会清掉「正在跑哪层」，要在它之后报层：台子走自己的 arm，真进图照 XTianqiSummit.run_floor
+	if s.flags.has(RF.KEY):
+		RF.arm(s)
+	else:
+		RF.summit_enter(f if tmode != "xinmo" else 0)
 	seed(4242 + f)
 	var troop := int(XGuardianRework.TROOPS.get(f, 0))
 	if tmode == "xinmo":
@@ -91,7 +95,6 @@ func _run() -> void:
 			real.flags.erase(RF.KEY)
 			real.map_id = RF.HALL if tmode == "xinmo" else _event_map(int(mine.troop), int(f)) if int(f) <= 33 else int(XTianqiSummit.floor_info(int(f)).map)
 			real.set_variable(20, prog)
-			RF.summit_enter(int(f) if tmode != "xinmo" else 0)
 			var game := _open(real, int(f), ln)
 			game.erase("bad")
 			var bad: Array = mine.bad
