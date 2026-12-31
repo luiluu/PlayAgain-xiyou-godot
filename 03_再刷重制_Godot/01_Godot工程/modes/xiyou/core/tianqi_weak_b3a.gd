@@ -13,7 +13,7 @@ extends RefCounted
 ## w15：怒吼减威走 reshape；打中的敌人本回合可引导单体招只打他，每这样打中一次回 tp。
 ## w26：飞身刺杀（含变成信念一击的）收尾藏住，turns 个回合末内有效；挨了打露馅；下一次真出招用掉，整招必暴（crit_verdict）。场上只剩他不藏也不必暴。
 ## w60：受击率 ×3 是角色自带特性（不在光明磊落那条技能里），aggro 按数据库里的数除掉；接的人记在这一根，敌人整根打完再还手。
-## w64：狂攻末尾无条件回 30% 生命（没学圣血伐天也回，原样如此），reshape 拿掉，等眩晕 234 没了、人还活着再回。眩晕没挂上、敌人已经打光：当场回。
+## w64：狂攻末尾无条件回 30% 生命（没学圣血伐天也回，原样如此），reshape 拿掉，等眩晕 234 到期、人还活着再回（净化不掉，T1012）。眩晕没挂上、敌人已经打光：当场回。
 ## w72：替身＝身上还有转化 969 的那名队友；魇惧 966 对首领也留 2 回合（折成 1 回合，当回合末就没了，她用不上；同卡 5A 冻疮、豹魂的定法）。
 ## w83：前 last 回合、学了造化不灭经、身上还有不灭 193 时引导，金璇波纹功给的反击、魔法反射同时扣掉（still_cut）；
 ##   本场第一次荒芜剑诀按宝骨份数多打几段（尾段另一份系数，XTianqiWeakC2B.seg_view），一份没有也算用过。
@@ -155,8 +155,10 @@ static func still_cut(logic, t) -> float:
 	return _n("w83", "ripple_pct") / 100.0
 
 
-## 各处按「减益」挑着净化前问：替身身上的转化是她给的免死，不许当异常洗掉
+## 各处按「减益」挑着净化前问：替身身上的转化是她给的免死，不许当异常洗掉；自己放招换来的控制也不洗（T1012）
 static func keeps(b, id: int) -> bool:
+	if XTianqiSkills.self_cost_only(b, id):
+		return true
 	if id != 969 or not (b is XActor):
 		return false
 	var logic = XTianqiWeakAffix._live.get_ref() if XTianqiWeakAffix._live != null else null

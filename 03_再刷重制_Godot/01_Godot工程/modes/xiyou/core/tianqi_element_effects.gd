@@ -861,8 +861,9 @@ static func _dispel_one(logic, src, b) -> String:
 			continue
 		if XTianqiPlagueAlien.purge_blocked(logic, src, b, id):
 			return ""
+		var turns := int(b.state_turns.get(id, 0))
 		logic._state_remove(b, id)
-		if not b.state_ids.has(id):
+		if not b.state_ids.has(id) or int(b.state_turns.get(id, 0)) < turns:  # T1012：同一状态里只清掉敌人多给的回合，也算净化了一个
 			return str(s.get("name", ""))
 	return ""
 

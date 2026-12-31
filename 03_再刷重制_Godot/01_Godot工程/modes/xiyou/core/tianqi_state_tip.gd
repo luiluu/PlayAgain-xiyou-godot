@@ -219,6 +219,10 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 		if not seen_nm.has(nm):
 			seen_nm[nm] = true
 			hint_exact.append([nm, id, true])
+		var bare := _short_name(id)
+		if bare.length() >= 2 and bare != nm and not _STOP_NAMES.has(bare) and not seen_nm.has(bare):
+			seen_nm[bare] = true
+			hint_base.append([bare, id, true])
 		# P2-1：同时登记去等级尾号基名与「灼伤→灼烧」别名，确保「碎甲」「冰冷」「灼烧」命中本招的「碎甲I」「冰冷II」「灼伤III」
 		var stripped := _rx("(?:MAX|EX|VIII|VII|VI|IV|III|II|IX|I|V|X|\\d+)$").sub(nm, "").strip_edges()
 		if stripped.length() >= 2 and stripped != nm and not _STOP_NAMES.has(stripped) and not seen_nm.has(stripped):
@@ -427,6 +431,50 @@ static func infer_text_target(text: String, label := "") -> String:
 	return ""
 
 
+## 行动序列一条指令的对象（["Add State 30", ["user"]] → "USER"）
+static func _seq_to(c: Array) -> String:
+	if c.size() < 2:
+		return ""
+	var to = c[1][0] if c[1] is Array and not c[1].is_empty() else c[1]
+	return str(to).strip_edges().to_upper()
+
+
+## 卡面上写的状态名：去掉括号里的出处（「眩晕（爆裂火球）」写作「眩晕」）
+static func _short_name(id: int) -> String:
+	return _rx("（[^（）]*）$").sub(XStatText.show(str(XDB.rec("States", id).get("name", "")).strip_edges()), "").strip_edges()
+
+
+## 这一行写的是不是这一招挂给出招者自己的状态（T1012）：看技能行 self_states 和行动序列里挂给 user 的控制，
+## 同名的状态这一招也挂给目标时分不清，不认
+static func _own_state_in(sk: Dictionary, text: String) -> bool:
+	if text == "":
+		return false
+	var own: Array = XTianqiSkills.spec(int(sk.id)).get("self_states", []).map(func(i): return int(i))
+	var foe := []
+	for e in sk.get("effects", []):
+		if int(e.get("code", 0)) == 21:
+			foe.append(int(e.dataId))
+	var seq = sk.get("yepSeq")
+	if seq is Dictionary:
+		var re_seq := _rx("(?i)^add[_ ]state\\s+(\\d+)")
+		for ph in ["setup", "whole", "target", "follow", "finish"]:
+			var cmds = seq.get(ph)
+			for c in cmds if cmds is Array else []:
+				var m := re_seq.search(str(c[0]).strip_edges()) if c is Array and not c.is_empty() else null
+				if m == null:
+					continue
+				var id := int(m.get_string(1))
+				if not _seq_to(c) in ["USER", "SUBJECT"]:
+					foe.append(id)
+				elif XTianqiSkills.control_state(id):
+					own.append(id)
+	var foe_names := foe.map(_short_name)
+	var shown := XStatText.show(text)
+	return own.any(func(id):
+		var nm := _short_name(id)
+		return nm != "" and shown.contains(nm) and not foe_names.has(nm))
+
+
 ## 从技能数据与该行文字推断状态的施加对象（明确对象返回 self/ally/party/enemy；分不清返回 ""，不猜）
 static func skill_state_target(sk: Dictionary, state_id := 0, text := "", label := "") -> String:
 	var sid := int(sk.get("id", 0)) if not sk.is_empty() else 0
@@ -444,8 +492,10 @@ static func skill_state_target(sk: Dictionary, state_id := 0, text := "", label 
 							var m := re_seq.search(str(c[0]).strip_edges())
 							if m != null:
 								var tail := m.get_string(1).to_upper()
-								if tail.contains("USER") or tail.contains("ACTOR"):
+								if tail.contains("USER") or tail.contains("ACTOR") or _seq_to(c) in ["USER", "SUBJECT"]:
 									return TARGET_SELF
+	elif sid > 0 and _own_state_in(sk, text):
+		return TARGET_SELF
 	var scope := int(sk.get("scope", 0)) if not sk.is_empty() else 0
 	var txt_t := infer_text_target(text, label)
 	if txt_t != "":
@@ -694,7 +744,7 @@ static func popup_data(state_id: int, turns_override := "", target := "") -> Dic
 	var stk := stack_text(st)
 	if stk != "":
 		kv.append({"label": "叠层", "text": stk, "color": XUiSkin.TEXT})
-	var cln := "" if only_what else cleanse_text(st)
+	var cln := "" if only_what else "不可净化" if target == TARGET_SELF and XTianqiSkills.control_state(state_id) else cleanse_text(st)  # T1012：自己放招换来的控制净化不掉
 	if cln != "":
 		kv.append({"label": "净化", "text": cln, "color": XUiSkin.UP if cln == "可净化" else XUiSkin.DOWN})
 	return {

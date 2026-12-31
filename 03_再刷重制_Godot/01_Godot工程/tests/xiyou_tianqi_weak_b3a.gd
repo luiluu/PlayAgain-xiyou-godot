@@ -292,6 +292,12 @@ func _ma() -> void:
 
 # ---- 64 ----
 
+## 只为接着放下一次：先清代价账再摘眩晕（正常战斗里只有到期、倒下、打完才清）
+func _clear_stun(lg, a: XActor) -> void:
+	XTianqiSkills.clear_self_costs(lg)
+	a.remove_state(234)
+
+
 func _jienuo() -> void:
 	var lg := _logic([1, 64, 2])
 	var a := _ready_actor(lg, 64, [2358], "")
@@ -301,7 +307,7 @@ func _jienuo() -> void:
 	a.hp = floorf(a.mhp * 0.5)
 	_act(lg, a, 2358, e)
 	_check("w64_bare", _near(float(a.hp) / a.mhp, 0.45) and _hit_by(lg, e, lg.actors[0]) == 1, float(a.hp) / a.mhp)
-	a.remove_state(234)
+	_clear_stun(lg, a)
 	_exclusive(a, "w64")
 	a.hp = floorf(a.mhp * 0.5)
 	_act(lg, a, 2358, e)
@@ -321,11 +327,13 @@ func _jienuo() -> void:
 	hp = a.hp
 	_tick(lg)
 	_check("w64_once", is_equal_approx(a.hp, hp))
-	# 眩晕被解：在下一次收尾回；中途倒下不回；卸下不回
+	# T1012（D575）：放招的眩晕净化不掉，不会提前回；到期才回。中途倒下不回；卸下不回
 	_act(lg, a, 2358, e)
 	hp = a.hp
 	a.remove_state(234)
-	_check("w64_cleansed", _hit_by(lg, e, lg.actors[0]) == 1 and _near(a.hp - hp, minf(a.mhp - hp, a.mhp * 0.3)))
+	_check("w64_not_cleansed", a.state_ids.has(234) and is_equal_approx(a.hp, hp) and _hit_by(lg, e, lg.actors[0]) == 64, [a.state_ids.duplicate(), a.hp, hp])
+	_clear_stun(lg, a)
+	_check("w64_stun_gone", _hit_by(lg, e, lg.actors[0]) == 1 and _near(a.hp - hp, minf(a.mhp - hp, a.mhp * 0.3)))
 	_act(lg, a, 2358, e)
 	a.hp = 0.0
 	lg._die(a)

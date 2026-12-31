@@ -1577,7 +1577,7 @@ static func is_stunned(b) -> bool:
 
 ## XBattler._add_state／_apply_effect 钩子（2N 镇定）：免疫魅惑／混乱／愤怒（restriction 1～3）
 static func blocks_state(b, id: int) -> bool:
-	if not batch_on("2N") or not (b is XActor) or id == DEATH_STATE:
+	if not batch_on("2N") or not (b is XActor) or id == DEATH_STATE or XTianqiSkills.paying(b, id):  # T1012：自己放招的代价不归镇定管
 		return false
 	var rec := XDB.rec("States", id)
 	if rec.is_empty():
@@ -1594,7 +1594,7 @@ static func blocks_state(b, id: int) -> bool:
 
 ## XBattler._add_state 钩子（2N 镇定）：其他控制（restriction 4 或沉默）命中时持续时间 -1 回合（最低 1 回合）
 static func on_state_added(b, id: int, _source) -> void:
-	if not batch_on("2N") or not (b is XActor) or id == DEATH_STATE:
+	if not batch_on("2N") or not (b is XActor) or id == DEATH_STATE or XTianqiSkills.paying(b, id):  # T1012：自己放招的代价不减
 		return
 	if not b.state_turns.has(id):
 		return

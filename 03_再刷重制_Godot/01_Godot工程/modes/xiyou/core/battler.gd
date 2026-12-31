@@ -105,6 +105,8 @@ var state_floors := {}
 var state_origins := {}
 ## T943：敌人身上哪些状态是我方挂的（状态 ID → true），元素承伤只读这些；敌人自己、敌群事件挂的不记（XTianqiElements.note_foe_state）
 var foe_states_ours := {}
+## T1012（D575）：自己放招换来的控制（状态 ID → 这份代价还剩几回合），镇定不减、净化去不掉（XTianqiSkills.self_cost_*）
+var self_costs := {}
 ## 状态脚本写在战斗者身上的私有字段，按原名存（如叠毒 `_stackingPoison`），所有状态共用；角色的随存档（stateData）
 var state_data := {}
 var buffs: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
@@ -598,6 +600,7 @@ func add_new_state(id: int) -> void:
 				state_ids.erase(sid)
 				state_turns.erase(sid)
 				foe_states_ours.erase(sid)  # T943
+				self_costs.erase(sid)  # T1012
 				XTianqiSkills.heal_cut_on_clear(self, sid)  # T963 返修 1：倒下清重伤加深层数
 		for pid in buffs.size():
 			if not XAlienBattle.keeps_buff(self, pid):
@@ -679,6 +682,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 	XTianqiSkillPeak.state_landed(self, id, source)  # T884：几级挂的，和施加者记在同一处
 	XTianqiTrumpet.state_added(self, id, source)  # 天启篇号卷三号：自己上的减益回合数 ×1.33
 	XTianqiRunewordSigs.on_state_added(self, id, source)  # T680（2N 镇定）：其他控制持续时间 -1 回合（最低 1，西游档／关开关无动作）
+	XTianqiSkills.self_cost_on_add(self, id, fresh)  # T1012：自己放招换来的控制记一份，放在回合数全定完之后
 	XTianqiSkills.state_cast(id, source)  # T570 R1：普通闪躲每次成功施放给绯红之夜一次保护
 	# Game_Battler.addState：新附加的状态 refresh 后由 krz 标 dirty；已有状态（_Fix_StackOverflow 分支）只续回合
 	if fresh:
@@ -716,6 +720,8 @@ func remove_state(id: int) -> void:
 		return  # 流萤 Game_Enemy.removeState／eraseState 包装：击破印记不可驱散
 	if XAlienBattle.blocks_removal(self, id, _leaving_state):
 		return  # 异化疫囊、囚厄、绝缘 removeState 包装：只能自然到期
+	if not _leaving_state and XTianqiSkills.self_cost_holds(self, id):
+		return  # T1012：自己放招换来的控制，净化、驱散去不掉，只能到期（倒下、战斗结束照清）
 	if id == 1 and state_ids.has(id) and hp <= 0.0 and XTianqiHorsemen.blocks_revive(self):
 		return  # 天启四骑士：死期死去的人本场不能复活（终焉）
 	if id == 1 and state_ids.has(id) and hp <= 0.0 and XTianqiDeathAlien.blocks_revive(self):
@@ -1374,6 +1380,7 @@ func clear_states() -> void:
 			state_ids.erase(sid)
 			state_turns.erase(sid)
 			foe_states_ours.erase(sid)  # T943
+			self_costs.erase(sid)  # T1012
 			if XTianqi.active(XState.current):
 				state_origins.erase(sid)  # T530 R3（小o P2-7）：天启篇清状态时来源一并清；R4（P2-8）西游档保留，React 热缓存要读施加者
 			XTianqiSkills.heal_cut_on_clear(self, sid)  # T963 返修 1：清状态时清重伤加深层数
