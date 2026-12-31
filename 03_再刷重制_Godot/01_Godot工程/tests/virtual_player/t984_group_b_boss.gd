@@ -99,6 +99,8 @@ class BossBench extends Bench:
 		var self_hp0 := float(u.hp) if (u is XActor and int(u.actor_id) == focus) else 0.0
 		var is_offense := skill is Dictionary and XSmartAI.for_opponent(skill) and int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 		var logs: Array = super(u, skill, target)
+		if u is XActor and int(u.actor_id) == focus and logs.any(func(x): return x is Dictionary and str(x.get("type", "")) == "skip"):
+			sealed[turn] = true
 		if u is XEnemy:
 			back += maxf(0.0, enemy_hp0 - maxf(0.0, float(u.hp)))
 		if u is XActor and int(u.actor_id) == focus and is_offense:
@@ -263,7 +265,7 @@ func _run() -> void:
 					"self_team_shield_turns": L.self_team_shield_turns,
 					"total_shield_turns": L.total_shield_turns, "native_shield_turns": L.native_shield_turns,
 					"max_total_shield": roundi(L.max_shield), "shield_sources": L.shield_sources,
-					"back": roundi(L.back), "acts": L.acts, "casts": L.casts,
+					"back": roundi(L.back), "sealed": L.sealed.size(), "acts": L.acts, "casts": L.casts,
 					"ms": Time.get_ticks_msec() - t0,
 				}
 				if c.has("nanoha_grow"):
