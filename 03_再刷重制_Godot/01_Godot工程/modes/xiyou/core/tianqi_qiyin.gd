@@ -380,35 +380,45 @@ static func _ask_offering(host, s: XState, key: String):
 	if not can_shards and weapons.is_empty() and kept == "":
 		return {}
 	var opts := ["不献祭"]
+	var actions := ["none"]
 	if can_shards:
 		opts.append("献祭印屑 %d，指定首件部位" % cost)
+		actions.append("shards")
 	if not weapons.is_empty():
 		opts.append("献祭本印毕业武器（本次毕业武器概率 ×2，必为同类型）")
+		actions.append("weapon")
 	elif kept != "":
 		opts.append("献祭本印毕业武器（无可献祭）")
+		actions.append("kept")
 	opts.append("返回")
+	actions.append("back")
 	var i: int = await ask(host, "offer_head", opts, [shards(s)])
-	if i == 0:
-		return {}
-	if i < 0 or i >= opts.size() - 1:
+	if i < 0 or i >= actions.size():
 		return null
-	if str(opts[i]).begins_with("献祭"):
-		if weapons.is_empty():
+	match str(actions[i]):
+		"none":
+			return {}
+		"back":
+			return null
+		"kept":
 			await host.show_text("", 0, [kept])
 			return null
-		var labels: Array = weapons.map(func(w): return str(w.name))
-		labels.append("返回")
-		var w: int = await host.show_text_with_choices("", 0, ["选择献祭武器（不可恢复）"], labels, labels.size() - 1)
-		if w < 0 or w >= weapons.size():
-			return null
-		return XTianqiQiyinEquip.weapon_offering(weapons[w])
-	var parts := XTianqiQiyinDrop.parts()
-	var labels: Array = parts.map(func(p): return part_name(p))
-	labels.append("返回")
-	var j: int = await ask(host, "offer_part", labels)
-	if j < 0 or j >= parts.size():
-		return null
-	return {"kind": XTianqiQiyinDrop.OFFER_SHARDS, "part": parts[j]}
+		"weapon":
+			var wlabels: Array = weapons.map(func(w): return str(w.name))
+			wlabels.append("返回")
+			var w: int = await host.show_text_with_choices("", 0, ["选择献祭武器（不可恢复）"], wlabels, wlabels.size() - 1)
+			if w < 0 or w >= weapons.size():
+				return null
+			return XTianqiQiyinEquip.weapon_offering(weapons[w])
+		"shards":
+			var parts := XTianqiQiyinDrop.parts()
+			var plabels: Array = parts.map(func(p): return part_name(p))
+			plabels.append("返回")
+			var j: int = await ask(host, "offer_part", plabels)
+			if j < 0 or j >= parts.size():
+				return null
+			return {"kind": XTianqiQiyinDrop.OFFER_SHARDS, "part": parts[j]}
+	return null
 
 
 ## 进一次里副本：扣印钥、记进入次数（躁动）、三场连战、结算。返回 0 打通，1 输了，-1 没进。

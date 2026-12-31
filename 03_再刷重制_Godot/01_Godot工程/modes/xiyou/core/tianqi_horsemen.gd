@@ -827,7 +827,7 @@ static func _death_turn_start(logic, f: Dictionary, turn: int) -> void:
 			var t = live[live.size() - 1] if bool(zd.get("doom_from_last", false)) else live[logic._int(0, live.size() - 1, "horseman_doom")]
 			f.doom_last = turn
 			if XTianqiRewards.doom_spared(logic, t, str(f.mode) != "survival"):  # 天启篇奖励：净印·长明（终焉无效：本体、影子）
-				_say(f, "死期落在%s身上，被净印挡下，只损失了 50% 生命。" % t.display_name())
+				_say(f, "死期落在%s身上，被净印挡下，只损失了 50%% 生命。" % t.display_name())
 			else:
 				_mark(f, t).doom = true
 				_say(f, "死期：%s会在本回合结束时死去。" % t.display_name())
