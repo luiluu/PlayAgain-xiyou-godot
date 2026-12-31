@@ -527,19 +527,19 @@ static func enemy_profile(e, logic = null, s = null) -> Dictionary:
 	if not deck_on(s) or not (e is XEnemy):
 		return {"weak": [], "resist": [], "immune": [], "source": "", "phase": 0}
 	var enemy := e as XEnemy
-	# 1) 化形/终焉级异化怪：只继承当前楼层「免疫」
+	# 1) 34 鸿钧：守层者本人，终焉了也留自己的 2 弱 2 抗 1 免（元素 v0.7 第 4.4 节，T1016）
+	if str(enemy.horseman.get("rec", {}).get("_ref", "")) == "hongjun":
+		var hd := fixed_deal(s, "hongjun")
+		hd["source"] = "hongjun"
+		hd["phase"] = 1
+		return hd
+	# 2) 化形/终焉级异化怪：只继承当前楼层「免疫」
 	if logic != null:
 		for row in XTianqiAlienGear.alien_units(logic):
 			if is_same(row.get("enemy"), enemy) and str(row.get("level", "")) in ["huaxing", "zhongyan"]:
 				var af := _active_floor(logic, s)
 				var fd := floor_deck(s, af)
 				return {"weak": [], "resist": [], "immune": fd.immune.duplicate(), "source": "alien", "floor": af, "phase": 0}
-	# 2) 34 鸿钧
-	if str(enemy.horseman.get("rec", {}).get("_ref", "")) == "hongjun":
-		var hd := fixed_deal(s, "hongjun")
-		hd["source"] = "hongjun"
-		hd["phase"] = 1
-		return hd
 	# 3) 天启四骑士（35 层影子 vs 36 层本体）
 	if bool(enemy.horseman.get("knight", false)):
 		var hf: Dictionary = logic.get_meta(XTianqiHorsemen.META, {}) if logic != null else {}
