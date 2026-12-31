@@ -27,8 +27,8 @@
 | C | 波风水门 | 仁爱之剑 | 飞雷神后给最残的队友「飞雷印」，躲一次非必中单体攻击 |
 | C | 钟离 | 贯虹之槊 | 最残队友受的单体直接伤害，30% 转到钟离的盾上 |
 | C | 武道 | 阴阳扇·武道 | 五绝护体期间单体伤害 −15%；怒马凌关自损 20% → 10% |
-| C | 炮姐 | `armor:119` | 硬币后得「电磁障」，下次挨打 −40% |
-| C | 五河琴里 | `armor:120` | 不灭之躯用过后再倒下，火力值满 500 就耗光复活，回 30% |
+| C | 炮姐 | 电磁炮 | 硬币后得「电磁障」，下次挨打 −40% |
+| C | 五河琴里 | 灼烂歼鬼 | 不灭之躯用过后再倒下，火力值满 500 就耗光复活，回 30% |
 | C | 贝吉特 | 超级赛亚人 | 本场首次倒下时复活回 30%，变成已学会的最高超赛形态（不含超蓝） |
 
 - 先后写死：替伤排在挡灾之后，红色围巾排在所有免死的最后，复活排在李逍遥复活之前；一次致命攻击只用一条免死，一次倒下只用一条复活。
@@ -137,8 +137,10 @@
 
 ## 验证
 
-- 专项 `xiyou_t1027_relic_fx` 79/79（整场一次跑完）：每件验戴／不戴、对首领、回响、别人穿不生效，另有换场不残留、自动战斗、西游档不变、开关关掉回原样。
-- 直接相关的旧场次 28 场，`并行测试.py --jobs 1` 一次全过，没有偶发，没有改旧断言：`xiyou_actor_p0` 3695/3695、`xiyou_alien_battle` 335/335、`xiyou_drop_fx` 77/77、`xiyou_fabao_99_scale` 113/113、`xiyou_hangup_auto` 239/239、`xiyou_magic_weapon` 43/43、`xiyou_smart_ai_revive` 85/85、`xiyou_t1012_self_cost` 83/83、`xiyou_t1021_wiring` 116/116、`xiyou_t607_enemy_line` 196/196、`xiyou_t957_state_tip_target` 29/29、`xiyou_text_batch23` 28/28、`xiyou_three_growth` 110/110、`xiyou_tianqi_alien_affix` 38/38、`xiyou_tianqi_deck_phys_amp` 25/25、`xiyou_tianqi_gear_card` 140/140、`xiyou_tianqi_horsemen_battle` 155/155、`xiyou_tianqi_phase4` 185/185、`xiyou_tianqi_qiyin_seq_kill` 71/71、`xiyou_tianqi_reid` 205/205、`xiyou_tianqi_skill_category` 77/77、`xiyou_tianqi_t566` 20/20、`xiyou_tianqi_t570` 39/39、`xiyou_tianqi_t794_qiyin_base` 16/16、`xiyou_tianqi_t899_seq_states` 69/69、`xiyou_tianqi_trumpet` 161/161、`xiyou_ui_skin_battle_v07` 59/59、`xiyou_yunxiao_heal` 185/185。
+- 专项 `xiyou_t1027_relic_fx` 99/99（整场一次跑完，278 秒，上限 600 秒）。18 件都验了戴／不戴、别人穿、开关关掉、对首领；另有换场不残留、存读档、18 人分四批自动战斗、西游档不生效。
+  - 回响（掷骰固定必中，真放）：炭治郎、金狐、希格雯、要乐奈、诛仙、西西卡、八重樱、水门、炮姐九件，招式多放一遍、特效只算一次；申公豹、绯红、武道的招不回响；立希反击不引出回响。三笠、云霄、钟离、琴里、贝吉特五件由敌人出手触发，跟自己的回响无关，没单独测。
+  - 云霄的「生门」、挨打减伤的倍率是直接挂状态量的。
+- 直接相关的旧场次 28 场，`并行测试.py --jobs 1` 一次全过（跑完之后只再改过专项测试，游戏代码没动），没有偶发，没有改旧断言：`xiyou_actor_p0` 3695/3695、`xiyou_alien_battle` 335/335、`xiyou_drop_fx` 77/77、`xiyou_fabao_99_scale` 113/113、`xiyou_hangup_auto` 239/239、`xiyou_magic_weapon` 43/43、`xiyou_smart_ai_revive` 85/85、`xiyou_t1012_self_cost` 83/83、`xiyou_t1021_wiring` 116/116、`xiyou_t607_enemy_line` 196/196、`xiyou_t957_state_tip_target` 29/29、`xiyou_text_batch23` 28/28、`xiyou_three_growth` 110/110、`xiyou_tianqi_alien_affix` 38/38、`xiyou_tianqi_deck_phys_amp` 25/25、`xiyou_tianqi_gear_card` 140/140、`xiyou_tianqi_horsemen_battle` 155/155、`xiyou_tianqi_phase4` 185/185、`xiyou_tianqi_qiyin_seq_kill` 71/71、`xiyou_tianqi_reid` 205/205、`xiyou_tianqi_skill_category` 77/77、`xiyou_tianqi_t566` 20/20、`xiyou_tianqi_t570` 39/39、`xiyou_tianqi_t794_qiyin_base` 16/16、`xiyou_tianqi_t899_seq_states` 69/69、`xiyou_tianqi_trumpet` 161/161、`xiyou_ui_skin_battle_v07` 59/59、`xiyou_yunxiao_heal` 185/185。
 - `天启篇数据校验.py` 全部通过；`发行空壳.py check` 通过；`全技能面板导出.tsv` 已重导。
 - 没跑云端：派单写明本机只跑专项和直接相关的、不推 ci，留给合批。
 - 实机图四张（1280×720，自己看过）：`03_再刷重制_Godot/04_验证/T1027/1_法宝详情_超级赛亚人.jpg`、`03_再刷重制_Godot/04_验证/T1027/2_状态说明_电磁障.jpg`、`03_再刷重制_Godot/04_验证/T1027/3_护盾_蔷薇之光.jpg`、`03_再刷重制_Godot/04_验证/T1027/4_复活_超级赛亚人.jpg`。复活那张 TP 顶满是截图时伤害设得极大，受击回 TP 顶上去的，跟复活无关。
@@ -151,4 +153,6 @@
 - ccdf9ebcc WIP: T1027 C 类：亲热天堂、赤染樱、红色围巾、混元金斗、仁爱之剑、贯虹之槊、阴阳扇·武道、电磁炮、灼烂歼鬼、超级赛亚人；专项与登记
 - 38abec756 WIP: T1027 小量台子与截图工具（截图工具还没跑过）
 - e5fb54466 T1027：四张实机图、工具脚本 uid
-- 本交付单（分支头）
+- 924e799ed T1027 交付单
+- fa22f4f12 T1027 专项补回响必中一组、七件补对首领
+- 交付单终稿（分支头）
