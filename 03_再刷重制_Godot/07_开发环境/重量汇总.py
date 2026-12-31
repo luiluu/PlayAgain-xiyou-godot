@@ -7,7 +7,7 @@
   台子的全员名单和清单逐人对不上、D 组白板自查没过。数值坏的行点名后不进后面的统计。
 输出：
   组 A 原始数与等效万（÷4000），T867 三档区间和同档中位 0.65～1.35 倍两种离群；组 B 按「子集＋难度＋楼层」分格（T608），护盾专项单列、不混进 T594；
-  组 C 同种子配对倍率；组 D 判超线只看旧口径，整把对白板只作参考。每个数带 95% 误差半宽；判不准的列名单，并给只补这些项的命令。
+  组 C 同种子配对倍率；组 D 判超线只看旧口径，整套附加对白板只作参考。每个数带筛查半宽（1.96×标准误，围着中位写，只用来挑要补种子的，不是中位数的 95% 置信区间）；判不准的列名单，并给只补这些项的命令。
 """
 import argparse
 import collections
@@ -26,6 +26,7 @@ from 重量字段表 import is_num
 
 TIER_LABEL = {'super': '超强者', 'strong': '强者', 'weak': '弱者'}
 EQUIV_WAN_DIV = 4000.0
+IMMUNE_FILE = Path(__file__).resolve().parent.parent / '01_Godot工程/tests/virtual_player/t984_b3b_immune.json'  # t984_immune_export.tscn 导出
 OUTLIER_HI = 1.35
 OUTLIER_LO = 0.65
 # T867 / D148 三档等效万区间（原始数 ÷ 4000），除掉了当时表里的我方伤害系数；用的时候乘清单带来的那一版系数，表改了区间跟着走
@@ -57,8 +58,8 @@ REFILL_MAX = 30  # 单项最多补到多少个种子
 
 # T983 清账重点单列角色（含 P3-1 补齐：30 西凉女帝、104 天虎令、106 甘雨、吃生命 4 人、5777 三人等）
 SPOTLIGHT_ACTORS = {
-    1: '狗逍遥', 30: '西凉女帝', 48: '莉娜', 49: '疾风丸', 58: '小青', 78: '酒剑仙', 89: '虎姐',
-    93: '炭治郎', 97: '赤狐', 98: '金狐', 102: '碧霄', 104: '天虎令', 106: '甘雨', 107: '岩王爷(吃生命)',
+    1: '狗逍遥', 30: '西凉女帝', 47: '酒剑仙', 48: '莉娜', 49: '疾风丸', 58: '小青', 78: '十三娘', 89: '虎姐',
+    93: '炭治郎', 97: '赤狐', 98: '金狐', 102: '碧霄', 104: '天虎令', 106: '甘雨', 107: '钟离(吃生命)',
     108: '奈叶', 117: '绯红蔷薇(5777)', 120: '希格雯(吃生命/护士长)', 127: '小铃兰(5777)', 128: '张楚岚(5777)',
     152: '徐凤年', 167: '渡鸦', 168: '米拉', 170: '镜流', 171: '伏黑甚尔', 174: '云裳',
     175: '谷雨(吃生命)', 176: '屠苏(吃生命)', 177: '璇', 181: '芙空', 182: '咩咩子', 183: '里德',
@@ -86,6 +87,21 @@ READINGS = {
     'b3b_27_hold': '不戴那侧也硬憋着不放主动招，分母被压低，倍率偏高；真实净增幅看 b3b_27_std，或「攒着戴 ÷ 照常不戴」',
     'b3b_89_guard': '换打法＋强制先手的治疗上界：戴着一直防御、个人输出 0，对不戴照常出招；四个数一起看，我方受伤里含防御自带的减伤',
 }
+# T1017 之前台子站错了层（行里没有 stand＝实际站的层）：这些场打的不是那一层，点出来单列，不进 T608、T594 和任何胜率、伤害统计
+GROW_ACTORS = {108, 167, 179}  # 奈叶、渡鸦、流萤：7～33 层被判成不算成长
+WRONG_31 = '台子按 30 层取，31 层首领打成弱一档的那位'
+WRONG_GROW = '7～33 层被判成不算成长，这人少算了'
+
+
+def wrong_scene(table, r):
+    """这一行是不是站错层量的；空＝没问题。带 stand 的由台子自检和字段表管，这里只管旧行。"""
+    if isinstance(r.get('stand'), dict):
+        return ''
+    if table == 'B':
+        return WRONG_31 if r['floor'] == 31 else WRONG_GROW if r['focus'] in GROW_ACTORS and 7 <= r['floor'] <= 33 else ''
+    return WRONG_31 if table == 'C' and r['suite'] in ('ally', 'aoe3') else ''  # 光环、三敌照 31 层建档
+
+
 PEER_SUITES = ('abyss28', 't928', 't941', 't946')
 
 
@@ -115,13 +131,24 @@ def median_or_none(vals):
 
 
 def err_half_95(vals):
-    """样本均值的 95% 置信半宽（1.96 * s / sqrt(n)）；n < 2 返回 None。"""
+    """筛查半宽：1.96 * s / sqrt(n)；n < 2 返回 None。算的是均值的标准误，配着中位写，只拿来挑「碰线、要补种子」的，不当置信区间。"""
     clean = [float(v) for v in vals if is_num(v)]
     n = len(clean)
     if n < 2:
         return None
     sd = statistics.stdev(clean)
     return round(1.96 * sd / math.sqrt(n), 3)
+
+
+def median_range(vals):
+    """总体中位数的无分布区间（排序后第 k 小～第 k 大，覆盖率不低于 95% 里最窄的）：(低, 高, 覆盖率)。10 个种子是第 2～9 个、97.85%；不到 6 个种子做不到，返回 None。"""
+    v = sorted(vals)
+    n, best = len(v), None
+    for k in range(1, n // 2 + 1):
+        cover = 1 - 2 * sum(math.comb(n, i) for i in range(k)) / 2 ** n
+        if cover >= 0.95:
+            best = (v[k - 1], v[n - k], round(cover, 4))
+    return best
 
 
 def fmt_val_err(val, err, unit=''):
@@ -191,7 +218,14 @@ def unwrap_inputs(paths):
     return docs, job_anomalies
 
 
-def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
+def load_immune(path):
+    """批 3B 首领免疫表；没有就是空表，两边都是 0 的行一律照旧报坏值。"""
+    return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else {}
+
+
+def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immune_facts=None):
+    immune_facts = load_immune(IMMUNE_FILE) if immune_facts is None else immune_facts
+    immune_rows = []  # 首领正好免疫本人全部出招属性：戴不戴都是 0，不可比，单列不进中位
     anomalies = {
         'failed_jobs': [x for x in job_anomalies if x.get('kind') not in ('empty_job', 'duplicate_job')],
         'empty_jobs': [x for x in job_anomalies if x.get('kind') == 'empty_job'],
@@ -260,7 +294,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         for row in rows:
             rid, sd = id_fn(row), row.get('seed')
             where = {'table': name, 'id': rid, 'seed': sd if SPEC.is_num(sd) else str(sd), 'source': row['_source']}
-            problems = SPEC.check_row(name, row, allow_pre_merge_preview)
+            blocked = SPEC.immune_zero(row, immune_facts) if name == 'C' else []
+            # 真免疫的行只放过「0÷0」这一处，别的字段照旧核
+            problems = SPEC.check_row(name, {**row, 'on_dpt': 1, 'off_dpt': 1, 'ratio': 1.0} if blocked else row, allow_pre_merge_preview)
             for field, value in problems:
                 anomalies['bad_values'].append({**where, 'field': field, 'value': value})
             seed_ok = isinstance(sd, int) and not isinstance(sd, bool) and sd > 0
@@ -275,7 +311,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 got[rid][sd] = row
             if problems or dup or row.get('aborted') or row.get('err'):
                 contaminated.add((name, rid))
-            if problems or dup:
+            if blocked and not problems and not dup:
+                immune_rows.append({**where, 'actor': row['actor'], 'immune': blocked})
+            elif problems or dup:
                 n_excluded += 1
             else:
                 good.append(row)
@@ -287,6 +325,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 anomalies['missing_rows'].append({'table': name, 'id': rid, 'seeds': seeds})
             elif miss:
                 anomalies['missing_seeds'].append({'table': name, 'id': rid, 'got': sorted(got[rid]), 'missing': miss})
+        for rid in {x['id'] for x in immune_rows if x['table'] == name}:
+            if all(id_fn(r) != rid for r in good):
+                anomalies['bad_values'].append({'table': name, 'id': rid, 'field': 'seeds', 'value': '种子全被免疫剔光，一个有效数都没有，不能算量过'})
         for rid in got:
             if rid not in want:
                 anomalies['unknown_rows'].append({'table': name, 'id': rid, 'detail': '清单里没有这一行'})
@@ -309,10 +350,14 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     a_rows_with_tier = [(name, r) for name in ('A', 'A_5777') for _, doc in docs if str(doc.get('group', '')).upper() == 'A' and isinstance(doc.get(TABLES[name][0]), list)
                         for r in doc[TABLES[name][0]] if isinstance(r, dict)]
     group_a_rows, group_a_tanjiro, group_a_fukong, group_a_nanoha, group_a_t898, group_a_realm5777, group_b_rows, group_c_rows, group_d_rows = tables.values()
+    # 站错层的旧行：B 组整行拿走，C 组留着但标出来，都不出补种子命令（要先修台子）
+    wrong_rows = [{'table': t, 'suite': r['suite'], 'id': TABLES[t][2](r), 'floor': r.get('floor', 31), 'focus': r.get('focus', r.get('actor', 0)), 'seed': r['seed'], 'why': wrong_scene(t, r)}
+                  for t, rows in (('B', group_b_rows), ('C', group_c_rows)) for r in rows if wrong_scene(t, r)]
+    group_b_rows = [r for r in group_b_rows if not wrong_scene('B', r)]
 
     # 3. 奈叶首领实战：同成长、同层、同种子，凤霞 10% 和 5% 本人伤害一样＝姿态没生效（队友伤害会自己浮动，不看）
     cells = collections.defaultdict(dict)
-    for row in group_b_rows:
+    for row in tables['B']:
         if row.get('suite') == 'nanoha2x2':
             cells[(row.get('grow_mp'), row.get('floor'), row.get('seed'))][row['phoenix_pct']] = row['focus_dpt']
     for k, v in cells.items():
@@ -479,11 +524,15 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 })
         if pk_wan is not None:
             in_band = lo_w <= pk_wan <= hi_w
+            rng = median_range([v / EQUIV_WAN_DIV for v in info['peak_seeds']])
+            # 越线的证据稳不稳：总体中位的区间整段在线外才算稳；种子不够算不出就不稳
+            info['steady'] = bool(rng and (rng[0] > hi_w or rng[1] < lo_w)) if not in_band else None
+            info['median_range_wan'] = [round(rng[0], 2), round(rng[1], 2), rng[2]] if rng else None
             info['t867_band_status'] = 'in' if in_band else ('high' if pk_wan > hi_w else 'low')
             if not in_band and not (by_role and pk_wan < lo_w):
                 outliers_band.append({
                     'actor': info['actor'], 'tier': t, 'peak_median': pk, 'peak_wan': pk_wan,
-                    'peak_wan_err_95': wan_err, 'band_wan': [lo_w, hi_w],
+                    'peak_wan_err_95': wan_err, 'band_wan': [lo_w, hi_w], 'steady': info['steady'], 'median_range_wan': info['median_range_wan'],
                     'side': 'high' if pk_wan > hi_w else 'low',
                     'peak_seeds': info['peak_seeds'], 'contaminated': info['contaminated'],
                 })
@@ -504,7 +553,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                     'peak_wan': pk_wan, 'err_wan': eff_wan_err, 'err_is_prior': wan_err is None,
                     'dist_band_wan': round(dist_band, 2),
                     'dist_rel_wan': round(dist_rel_wan, 2) if dist_rel_wan is not None else None,
-                    'reason': '离档界在误差内' if near_band else '离同定位一半线或 1.35 线在误差内' if by_role else '离0.65/1.35线在误差内',
+                    'reason': '离档界不到半宽' if near_band else '离同定位一半线或 1.35 线不到半宽' if by_role else '离0.65/1.35线不到半宽',
+                    'side': 'in' if in_band else 'out',  # 中位在区间里还是区间外：两种碰线要分开看
                 })
     outliers_relative.sort(key=lambda x: -x['ratio'])
     outliers_band.sort(key=lambda x: -x['peak_wan'])
@@ -601,10 +651,12 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         ratios = [float(r['ratio']) for r in rs if is_num(r.get('ratio'))]
         plain_ratios = [float(r['plain_ratio']) for r in rs if is_num(r.get('plain_ratio'))]
         cap_line = float(rs[0].get('cap_line', 1.15))
+        # 比同类的三种下场：peer＝主攻一致的同类、每件都存了数，可以判；none＝没有同类，不可比；stale＝T890 返修 1 之前量的，分母混了主攻，待重算
+        basis = '' if st not in PEER_SUITES else 'none' if any(r['denom_mode'] == 'no_peer' for r in rs) else 'peer' if all('peer_vals' in r for r in rs) else 'stale'
         rmed = median_or_none(ratios)
         rerr = err_half_95(ratios)
         pmed = median_or_none(plain_ratios)
-        over = rmed is not None and rmed > cap_line + SPEC.CAP_EPS
+        over = (rmed is not None and rmed > cap_line + SPEC.CAP_EPS) if basis in ('', 'peer') else None  # None＝现在不能判
         over_line_ledger.append({
             'suite': st, 'key': key, 'denom_mode': rs[0].get('denom_mode', 'unknown'),
             'n_seeds': len(rs), 'seeds': [r.get('seed') for r in rs],
@@ -612,17 +664,18 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
             'ratio_seeds': [round(x, 3) for x in ratios],
             'plain_ratio_median': pmed,
             'cap_line': cap_line, 'over_line': over,
-            'suggest_mult': round(cap_line / rmed, 3) if (over and rmed and rmed > 0) else 1.0,
+            'over_by': round(rmed / cap_line - 1, 3) if over else None,  # 比线高几成；只说明差多少，不是该乘的系数
+            'peer_basis': basis, 'main': rs[0].get('main'), 'peers': rs[0].get('peers'), 'peer_vals': {r['seed']: r['peer_vals'] for r in rs if 'peer_vals' in r},
             'contaminated': any(r.get('aborted', '') not in ('', None, False) or r.get('err', '') not in ('', None, False) for r in rs),
         })
-        if rmed is not None:
+        if rmed is not None and over is not None:
             eff_err = rerr if rerr is not None else round(rmed * 0.09, 3)
             if abs(rmed - cap_line) < eff_err:  # 几个种子一个样（误差 0）就是分得清，压在线上也不用补
                 borderline_d.append({
                     'suite': st, 'key': key, 'n_seeds': len(rs),
                     'ratio_median': rmed, 'cap_line': cap_line,
                     'err': eff_err, 'err_is_prior': rerr is None,
-                    'dist': round(abs(rmed - cap_line), 3),
+                    'dist': round(abs(rmed - cap_line), 3), 'side': 'out' if over else 'in',
                 })
     over_line_ledger.sort(key=lambda x: -(x['ratio_median'] or 0.0))
 
@@ -634,7 +687,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     for (st, ck), rs in sorted(by_c.items()):
         ratios = [float(r['ratio']) for r in rs if is_num(r.get('ratio'))]
         group_c_summary.append({
-            'suite': st, 'case': ck, 'n_seeds': len(rs),
+            'suite': st, 'case': ck, 'n_seeds': len(rs), 'wrong_scene': wrong_scene('C', rs[0]),
             'ratio_median': median_or_none(ratios), 'ratio_err_95': err_half_95(ratios),
             'ratio_seeds': [round(x, 3) for x in ratios],
             'contaminated': any(r.get('aborted', '') not in ('', None, False) or r.get('err', '') not in ('', None, False) for r in rs),
@@ -663,7 +716,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     borderline_c, borderline_b = [], []
     for (st, ck), rs in sorted(by_c.items()):
         u = unclear([r.get('ratio') for r in rs])
-        if u:
+        if u and not wrong_scene('C', rs[0]):
             borderline_c.append({'suite': st, 'case': ck, 'actor': rs[0].get('actor'), **u})
     by_b = collections.defaultdict(list)
     for r in group_b_rows:
@@ -742,7 +795,19 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
             'contaminated': bool(a_info.get('contaminated', False)) or any(('B', TABLES['B'][2](r)) in contaminated for r in b_rs),
         }
 
+    lines_by = collections.defaultdict(list)
+    for r in group_b_rows:
+        if r['focus'] not in support:
+            lines_by[f"{r['suite']}|{r['diff']}|{r['floor']}|{r['line']}"].append(r)
+    wrong_by = collections.Counter((x['table'], x['suite'], x['floor'], x['why']) for x in wrong_rows)
+
     for_t608 = {
+        'read_first': ['台子没有天平货（出伤 +10%、部分场次承伤 −10%），胜率、回合、剩血不拿来定难度',
+                       '同一层四条线的首领血量不一样，调怪看 boss_by_line，别拿 boss_by_cell 的合并中位当每条线'],
+        'excluded': [{'table': t, 'suite': su, 'floor': f, 'rows': n, 'why': why} for (t, su, f, why), n in sorted(wrong_by.items())],
+        'boss_by_line': {k: {'n': len(rs), 'won': sum(r['won'] for r in rs), 'lost': sum(r['lost'] for r in rs), 'hp0_median': median_or_none([r['hp0'] for r in rs]),
+                             'turns_median': median_or_none([r['turns'] for r in rs]), 'team_dpt_median': median_or_none([r['team_dpt'] for r in rs]),
+                             'focus_dpt_median': median_or_none([r['focus_dpt'] for r in rs if r['focus'] > 0])} for k, rs in sorted(lines_by.items())},
         'tier_medians': tier_medians,
         'super_to_weak_ratio': super_to_weak,
         'boss_by_cell': boss_cell_summary,
@@ -760,6 +825,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
             'group_a_actors': len(actors_summary),
             'group_b_rows': len(group_b_rows),
             'group_c_rows': len(group_c_rows),
+            'wrong_scene_rows': len(wrong_rows),
             'group_d_rows': len(group_d_rows),
             'excluded_rows': n_excluded,
         },
@@ -784,6 +850,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         'realm_5777': group_a_realm5777,
         'shield_special': shield_special_summary,
         'group_c_summary': group_c_summary,
+        'immune_rows': immune_rows,
+        'wrong_scene_rows': wrong_rows,
         'group_c_rows': group_c_rows,
         'borderline_need_more_seeds': {'group_a': borderline_a, 'group_b': borderline_b, 'group_c': borderline_c, 'group_d': borderline_d},
         'refill_commands': refill_commands,
@@ -835,7 +903,7 @@ def render_md(s):
 
     lines.append('## 三、重点单列名单（P3-1）')
     lines.append('')
-    lines.append('| ID | 角色 | 档位 | 等效万(±95%误差) | 普攻等效万 | 攻速% | T867区间判定 | 相对同档中位 |')
+    lines.append('| ID | 角色 | 档位 | 等效万(±筛查半宽) | 普攻等效万 | 攻速% | T867区间判定 | 相对同档中位 |')
     lines.append('|---:|---|---|---:|---:|---:|---|---:|')
     for r in s['spotlight_actors']:
         if not r['present']:
@@ -860,16 +928,16 @@ def render_md(s):
     if not s['outliers_band']:
         lines.append('- 无越界角色。')
     else:
-        lines.append('| 角色ID | 档位 | 等效万(±误差) | 区间(万) | 方向 | 原始中位 | 异常标记 |')
-        lines.append('|---:|---|---:|---|---|---:|---|')
+        lines.append('| 角色ID | 档位 | 等效万(±筛查半宽) | 区间(万) | 方向 | 原始中位 | 证据 | 异常标记 |')
+        lines.append('|---:|---|---:|---|---|---:|---|---|')
         for o in s['outliers_band']:
-            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {fmt_val_err(o['peak_wan'], o['peak_wan_err_95'], '万')} | {o['band_wan'][0]:.0f}～{o['band_wan'][1]:.0f} | {o['side']} | {o['peak_median']} | {'有缺陷' if o['contaminated'] else '正常'} |")
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {fmt_val_err(o['peak_wan'], o['peak_wan_err_95'], '万')} | {o['band_wan'][0]:.0f}～{o['band_wan'][1]:.0f} | {o['side']} | {o['peak_median']} | {'稳' if o['steady'] else '不稳，先补种子'} | {'有缺陷' if o['contaminated'] else '正常'} |")
     lines.append('')
     lines.append('### 4.2 按同档中位相对线（>1.35× 或 <0.65×）')
     if not s['outliers_relative']:
         lines.append('- 无相对离群角色。')
     else:
-        lines.append('| 角色ID | 档位 | 等效万(±误差) | 同档中位(万) | 倍数 | 方向 | 异常标记 |')
+        lines.append('| 角色ID | 档位 | 等效万(±筛查半宽) | 同档中位(万) | 倍数 | 方向 | 异常标记 |')
         lines.append('|---:|---|---:|---:|---:|---|---|')
         for o in s['outliers_relative']:
             lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {fmt_val_err(o['peak_wan'], o['peak_wan_err_95'], '万')} | {o['tier_median_wan']}万 | {o['ratio']}× | {o['side']} | {'有缺陷' if o['contaminated'] else '正常'} |")
@@ -917,12 +985,15 @@ def render_md(s):
     if not bc:
         lines.append('- 暂无组 B 数据。')
     else:
-        lines.append('| 专项 | 难度 | 楼层 | 场次 | 胜率 | 回合中位(±误差) | 全队DPT中位(±误差) | 单人DPT中位(±误差) | 阵亡中位 | 中止 |')
+        lines.append('| 专项 | 难度 | 楼层 | 场次 | 胜率 | 回合中位(±筛查半宽) | 全队DPT中位(±筛查半宽) | 单人DPT中位(±筛查半宽) | 阵亡中位 | 中止 |')
         lines.append('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|')
         for cell, info in bc.items():
             lines.append(f"| {info['suite']} | {info['diff']} | {info['floor']} | {info['n']} | {info['win_rate']} | {fmt_val_err(info['turns_median'], info['turns_err_95'])} | {fmt_val_err(info['team_dpt_median'], info['team_dpt_err_95'])} | {fmt_val_err(info['focus_dpt_median'], info['focus_dpt_err_95'])} | {info['deaths_median']} | {info['aborted_count']} |")
     lines.append('')
 
+    if s['wrong_scene_rows']:
+        lines.append('**下面这些行站错了层，没进上面任何一格，也不进 T608、T594**（要修好台子补量）：' + '；'.join(f"{x['table']} 组 {x['suite']} {x['floor']} 层 {x['rows']} 行（{x['why']}）" for x in s['for_t608_foe_tune']['excluded']))
+        lines.append('')
     if s['shield_special']:
         lines.append('### 5.1 屠苏／璇 13 级护盾专项（独立列出，不混入 T594 代表人）')
         lines.append('')
@@ -937,27 +1008,32 @@ def render_md(s):
     if not s['group_c_summary']:
         lines.append('- 暂无组 C 数据。')
     else:
-        lines.append('| 子集 | 条目 | 看什么 | 种子 | 倍率中位(±误差) | 全队伤害 | 我方受伤 | 触发中位 | 逐种子 | 异常标记 | 能不能当专属净增幅 |')
+        lines.append('| 子集 | 条目 | 看什么 | 种子 | 倍率中位(±筛查半宽) | 全队伤害 | 我方受伤 | 触发中位 | 逐种子 | 异常标记 | 能不能当专属净增幅 |')
         lines.append('|---|---|---|---:|---:|---:|---:|---:|---|---|---|')
         dash = lambda v, u='': '—' if v is None else f'{v}{u}'
         for r in s['group_c_summary']:
             lines.append(f"| {r['suite']} | `{r['case']}` | {'治疗' if r['metric'] == 'heal' else '伤害'} | {r['n_seeds']} | {fmt_val_err(r['ratio_median'], r['ratio_err_95'], '×')} | "
-                         f"{dash(r['team_ratio'], '×')} | {dash(r['taken_ratio'], '×')} | {dash(r['triggers_median'])} | `{r['ratio_seeds']}` | {'有缺陷' if r['contaminated'] else '正常'} | {'能' if r['net_gain'] else '不能，见下'} |")
+                         f"{dash(r['team_ratio'], '×')} | {dash(r['taken_ratio'], '×')} | {dash(r['triggers_median'])} | `{r['ratio_seeds']}` | {'有缺陷' if r['contaminated'] else '正常'} | {'错误场景，待补量' if r['wrong_scene'] else '能' if r['net_gain'] else '不能，见下'} |")
+        for cid in sorted({x['id'] for x in s['immune_rows']}):
+            xs = [x for x in s['immune_rows'] if x['id'] == cid]
+            left = next((r['n_seeds'] for r in s['group_c_summary'] if 'b3b:' + r['case'] == cid), 0)
+            seeds = '、'.join('%d（免疫属性 %s）' % (x['seed'], '、'.join(map(str, x['immune']))) for x in sorted(xs, key=lambda x: x['seed']))
+            lines += ['', f"- **属性全免疫，不可比**：{xs[0]['actor']} 号 `{cid}`，种子 {seeds}。首领免疫他这几场放出来的每一招伤害，戴不戴都是 0。这一格只剩 {left} 个有效种子，中位只用这 {left} 个。"]
         for r in s['group_c_summary']:
             if r['reading']:
                 more = f"；攒着戴 ÷ 照常不戴 {fmt_val_err(r['vs_std_median'], r['vs_std_err_95'], '×')}" if 'vs_std_median' in r else ''
                 lines += ['', f"- `{r['case']}` 怎么读：{r['reading']}。倍率 {r['ratio_median']}×、全队伤害 {r['team_ratio']}×、本人伤害 戴 {r['on_dpt']}／不戴 {r['off_dpt']}、我方受伤 {r['taken_ratio']}×{more}。不当专属净增幅，不套 115% 线。"]
     lines.append('')
 
-    lines.append('## 七、武器／装备／书特效超线总账（组 D，双分母输出，判超线与压回仅按旧口径）')
+    lines.append('## 七、武器／装备／书特效超线总账（组 D，判超线只看「倍率」那栏；整套附加对白板＝特效、词条、暴击命中这些全拿掉再比，不是特效净增）')
     lines.append('')
     if not s['over_line_ledger']:
         lines.append('- 暂无组 D 数据。')
     else:
-        lines.append('| 子集 | 条目 | 分母口径 | 种子 | 旧口径倍率(±误差) | 白板倍率 | 线 | 超线 | 建议压回 | 逐种子旧口径 |')
+        lines.append('| 子集 | 条目 | 分母口径 | 种子 | 倍率(±筛查半宽) | 整套附加对白板 | 线 | 判定 | 比线高 | 逐种子 |')
         lines.append('|---|---|---|---:|---:|---:|---:|---|---:|---|')
         for r in s['over_line_ledger']:
-            lines.append(f"| {r['suite']} | `{r['key']}` | {r['denom_mode']} | {r['n_seeds']} | {fmt_val_err(r['ratio_median'], r['ratio_err_95'], '×')} | {r['plain_ratio_median']}× | {r['cap_line']}× | {'超线' if r['over_line'] else '正常'} | {r['suggest_mult']}× | `{r['ratio_seeds']}` |")
+            lines.append(f"| {r['suite']} | `{r['key']}` | {r['denom_mode']} | {r['n_seeds']} | {fmt_val_err(r['ratio_median'], r['ratio_err_95'], '×')} | {r['plain_ratio_median']}× | {r['cap_line']}× | { {'none': '没有同类，不可比', 'stale': '旧分母，待重算'}.get(r['peer_basis']) or ('超线' if r['over_line'] else '正常')} | {'—' if r['over_by'] is None else format(r['over_by'], '.0%')} | `{r['ratio_seeds']}` |")
     lines.append('')
 
     lines.append('## 八、判不准名单与补种子命令')
@@ -970,11 +1046,13 @@ def render_md(s):
         lines.append('- 当前无边界模糊项。')
     else:
         if ba:
-            lines.append(f"- 组 A 判不准（{len(ba)} 人）：" + '、'.join(f"{x['actor']}({x['peak_wan']}±{x['err_wan']}万,{x['reason']})" for x in ba))
+            for side, what in (('out', '中位已在区间外'), ('in', '中位还在区间里')):
+                xs = [x for x in ba if x['side'] == side]
+                lines.append(f"- 组 A 碰线、{what}（{len(xs)} 人）：" + ('、'.join(f"{x['actor']}({x['peak_wan']}±{x['err_wan']}万,{x['reason']})" for x in xs) or '无'))
         if bb:
-            lines.append(f"- 组 B 误差超过一成（{len(bb)} 格）：" + '、'.join(f"{x['id']}(±{x['err_pct']}%，要 {x['need_seeds']} 个种子)" for x in bb))
+            lines.append(f"- 组 B 半宽超过一成（{len(bb)} 格）：" + '、'.join(f"{x['id']}(±{x['err_pct']}%，要 {x['need_seeds']} 个种子)" for x in bb))
         if bc:
-            lines.append(f"- 组 C 误差超过一成（{len(bc)} 项）：" + '、'.join(f"{x['suite']}:{x['case']}(±{x['err_pct']}%，要 {x['need_seeds']} 个种子)" for x in bc))
+            lines.append(f"- 组 C 半宽超过一成（{len(bc)} 项）：" + '、'.join(f"{x['suite']}:{x['case']}(±{x['err_pct']}%，要 {x['need_seeds']} 个种子)" for x in bc))
         if bd:
             lines.append(f"- 组 D 判不准（{len(bd)} 项）：" + '、'.join(f"{x['suite']}:{x['key']}({x['ratio_median']}±{x['err']}× vs {x['cap_line']}×)" for x in bd))
         lines.append('')
@@ -992,6 +1070,7 @@ def main(argv=None):
     ap.add_argument('files', nargs='+', help='组 A/B/C/D 的 JSON 或云端 merged.json')
     ap.add_argument('--plan', default='', help='重量台子.py plan --out-json 导出的核对清单（不给就按内置全量清单核）')
     ap.add_argument('--allow-pre-merge-preview', action='store_true', help='只用来走通：放过「带放行参数」和前置字段缺失')
+    ap.add_argument('--immune', default=str(IMMUNE_FILE), help='批 3B 首领免疫表（t984_immune_export.tscn 导出）')
     ap.add_argument('--out-md', default='')
     ap.add_argument('--out-json', default='')
     a = ap.parse_args(argv)
@@ -1003,7 +1082,7 @@ def main(argv=None):
         manifest = 重量台子.build_manifest()
 
     docs, job_anomalies = unwrap_inputs(a.files)
-    summary = aggregate(docs, job_anomalies, manifest, a.allow_pre_merge_preview)
+    summary = aggregate(docs, job_anomalies, manifest, a.allow_pre_merge_preview, load_immune(a.immune))
     md = render_md(summary)
 
     if a.out_md:

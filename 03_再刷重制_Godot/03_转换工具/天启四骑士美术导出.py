@@ -22,6 +22,9 @@
   新美术/TianqiPlague_v1/source/T16_plague_shield_vfx_v1_1024.png → Tianqi_Horsemen_Plague_shield.png
   （若本机无原稿且成品图已存在，则保留已有成品图）
 
+- 四骑士地图行走图 144×192（3 列×4 行，每格 48；T1015，成图提交 04e3857c）：
+  行走图/换皮成图/{勇者,莉co,做题家,混子}_四向行走.png → content/tianqi/horsemen_walk/$Tianqi_Horsemen_{Death,War,Famine,Plague}_Walk.png
+
 旧版单张大图与饥荒旧 4 层拆件（_sword／_dagger／_book）已退役，导出时顺带清理残余。
 导出后逐张解码 RGBA 核对与定稿逐像素一致。
 用法：python3 天启四骑士美术导出.py [--src 四骑士动作根目录] [--shield-src 盾之真身原稿]
@@ -44,6 +47,9 @@ DEFAULT_SHIELD_SRC = os.path.join(
     "TianqiPlague_v1", "source", "T16_plague_shield_vfx_v1_1024.png"
 )
 OUT = os.path.join(ROOT, "01_Godot工程", "content", "tianqi", "horsemen")
+
+WALK_OUT = os.path.join(ROOT, "01_Godot工程", "content", "tianqi", "horsemen_walk")
+WALKS = [("勇者", "Death"), ("莉co", "War"), ("做题家", "Famine"), ("混子", "Plague")]
 
 KNIGHT_SIZE = (1728, 1152, 192)
 MINION_SIZE = (1152, 768, 128)
@@ -136,6 +142,21 @@ def export_plague_shield(shield_src):
     print(f"[PlagueShield   ] {dst} (512x512, transparent vfx)")
 
 
+def export_walks(src_root):
+    os.makedirs(WALK_OUT, exist_ok=True)
+    for cn, en in WALKS:
+        src = os.path.join(src_root, "行走图", "换皮成图", cn + "_四向行走.png")
+        if probe_size(src) != (144, 192):
+            sys.exit("行走图尺寸不是 144x192：" + src)
+        dst = os.path.join(WALK_OUT, f"$Tianqi_Horsemen_{en}_Walk.png")
+        shutil.copyfile(src, dst)
+        with open(src, "rb") as a, open(dst, "rb") as b:
+            if a.read() != b.read():
+                sys.exit(f"[Walk {en}] 逐字节校验失败：{dst} 与定稿 {src} 不一致")
+        print(f"[Walk {en}] {dst}（逐字节一致）")
+    print(f"行走图：{len(WALKS)} 张 → {WALK_OUT}")
+
+
 def cleanup_obsolete():
     removed = []
     for name in OBSOLETE_FILES:
@@ -156,6 +177,7 @@ def main():
     cleanup_obsolete()
     export_sheets(a.src)
     export_plague_shield(a.shield_src)
+    export_walks(a.src)
     n = sum(1 for f in os.listdir(OUT) if f.endswith(".png"))
     print(f"完成：目录共 {n} 张 PNG → {OUT}")
 
