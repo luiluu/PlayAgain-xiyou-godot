@@ -6675,6 +6675,22 @@
    "armor:833": {"_note": "拿得到的装备，T936 删掉的那句放回来；数值和折算后的字在 gear_elem_amp.json 同号那一行（同一个开关）", "note_sub": [["(<pos=APs text=等级需求:35[^>]*>)", "$1\n<pos=APs text=\\c[1]特效:神圣祷告(神圣伤害+25%) size=18 color=rgba(255,255,255,1) line=false align=0>"]]},
    "armor:4381": {"_note": "拿得到的装备，T936 删掉的那句放回来；数值和折算后的字在 gear_elem_amp.json 同号那一行（同一个开关）", "note_sub": [["(<pos=APs text=等级需求:45[^>]*>)", "$1\n<pos=APs text=\\c[1]特效:畸变(物理伤害+45%) size=18 color=rgba(255,255,255,1) line=false align=0>"]]}
   }
+ },
+ "T1035": {
+  "_note": "T1035：接着 T1032，卡面写了、数值没有的 11 件",
+  "gear": {
+   "armor:3992": {"_note": "伤害加成补标签（固定词条封顶 10%），卡面写折算后的数", "note_sub": [["(终伤|伤害)、爆伤\\+15%", "爆伤+15%，$1+10%"]], "note_add": "\n<passiveHarmRi:10>"},
+   "armor:4020": {"_note": "伤害加成补标签（固定词条封顶 10%），卡面写折算后的数", "note_sub": [["(终伤|伤害)、爆伤\\+15%", "爆伤+15%，$1+10%"]], "note_add": "\n<passiveHarmRi:10>"},
+   "armor:4311": {"_note": "技能伤害补标签，卡面写折算后的数（元素那一截在元素折算表里改）", "note_sub": [["(终伤|伤害)\\+60%，1-45技能伤\\+40%", "$1+10%，1-45技能伤+12%"]], "note_add": "\n<SkillTypesDvupA: 12>\n<SkillTypesDvupB: 12>\n<SkillTypesDvupC: 12>"},
+   "armor:2604": {"_note": "凡技伤害补标签，卡面写折算后的数", "note_sub": [["1-30级技能伤害\\+15%", "1-30级技能伤害+12%"]], "note_add": "\n<SkillTypesDvupA: 12>"},
+   "armor:2629": {"_note": "凡技伤害补标签，卡面写折算后的数", "note_sub": [["1-30级技能伤害\\+15%", "1-30级技能伤害+12%"]], "note_add": "\n<SkillTypesDvupA: 12>"},
+   "weapon:1663": {"_note": "技能伤害补标签，卡面写折算后的数", "note_sub": [["(终伤|伤害)、爆伤\\+75%", "爆伤+20%，$1+10%"], ["1-45技能伤\\+45%", "1-45技能伤+12%"]], "note_add": "\n<SkillTypesDvupA: 12>\n<SkillTypesDvupB: 12>\n<SkillTypesDvupC: 12>"},
+   "weapon:1685": {"_note": "技能伤害补标签，卡面写折算后的数", "note_sub": [["爆伤\\+60%，1-45技能伤\\+60%", "爆伤+20%，1-45技能伤+12%"]], "note_add": "\n<SkillTypesDvupA: 12>\n<SkillTypesDvupB: 12>\n<SkillTypesDvupC: 12>"},
+   "weapon:1686": {"_note": "技能伤害补标签，卡面写折算后的数", "note_sub": [["爆伤\\+60%，1-45技能伤\\+60%", "爆伤+20%，1-45技能伤+12%"]], "note_add": "\n<SkillTypesDvupA: 12>\n<SkillTypesDvupB: 12>\n<SkillTypesDvupC: 12>"},
+   "weapon:1734": {"_note": "碎骨腿伤害补标签（四个同名招都给，单招封顶 12%）", "note_sub": [["碎骨腿伤害\\+100%", "碎骨腿伤害+12%"]], "note_add": "\n<SkillPass0452: 12%>\n<SkillPass0454: 12%>\n<SkillPass0501: 12%>\n<SkillPass0568: 12%>"},
+   "weapon:1681": {"_note": "原版标签多写了一个百分号（+4500%，元素折算表已盖成 35%），补一条固定值的；原标签别改，改了治疗加成会被减成负数。治疗结算等 T1034 接上才生效", "note_add": "\n<Element Amplify 10: +4500>"},
+   "weapon:92": {"_note": "T771 撤专武，这把启封不给，伤害加成早已有意删掉；卡面那句跟着删。note_sub 第一条是原条目的，合并时整条替换所以抄一份", "note_sub": [["<Replace Attack:\\s*9926>", "<Replace Attack: 10753>"], ["<pos=APs text=\\\\c\\[3\\]特效:真·神兵\\([^>]*>\\n?", ""]]}
+  }
  }
  }
 }
