@@ -380,6 +380,8 @@ class Brand:
 			return []
 		if not b.is_alive() or not u.is_alive() or not logic.can_move(b):
 			return []  # 他倒下、被控、甲已倒：不反，不扣次数（他倒下时受邀由 XTianqiWeakAffix.root_end 作废）
+		if XTianqiHorsemen.counter_mult(logic, b) <= 0.0:  # 破产：不反，不扣次数
+			return []
 		if not XTianqiWeakAffix.take_turn(logic, b, "w42"):
 			return []
 		var cast: Dictionary = XDB.rec("Skills", int(sp.get("cast", 0))).duplicate(true)
@@ -462,6 +464,8 @@ class Zhang:
 			return logs
 		if not z.is_alive() or not u.is_alive() or not logic.can_move(z):
 			return logs  # 他倒下、被控、出手者已倒：不追，不扣次数
+		if XTianqiHorsemen.counter_mult(logic, z) <= 0.0:  # 破产：不反，不扣次数（看还手的人自己，不看被护的人）
+			return logs
 		if not XTianqiWeakAffix.take_turn(logic, z, "w86"):
 			return logs
 		var sp: Dictionary = XTianqiWeakAffix.entry("w86").get("ward", {})

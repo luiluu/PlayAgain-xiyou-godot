@@ -15,7 +15,7 @@ extends RefCounted
 ## - 生命：艰险为基准 × 骑士单用的血量倍率 hp_rate（0.7／1.0／1.5／3.0／5.0），hp_override 直接给某档（混子证道 288 万）；
 ##   攻击、魔攻 × balance_table 的敌人攻击；防御、魔防、敏捷（按我方上场平均敏捷的几倍）、系数、冷却、计量、终焉五档一样。
 ## - 出手：骑士每回合 actions 次（战争另加再动），每次由本模块按阶段和计量选招（decide），结算由 perform 直接扣血
-##  （一段＝攻击×系数×攻÷(攻＋防)×我方档位承伤，过护盾）。
+##  （一段＝攻击×系数，减伤、反射、反击、状态脚本同普通首领，过护盾；T1031）。
 ## - 我方：疫病、病弱、识破、破产、碎甲降最大生命在 actor_param 里乘；绝粮挡住 MP、TP 的恢复；死期死去的人本场不能复活。
 ##
 ## 打法（prepare 的第三个参数，cc/pro-tianqi-war 加）：body 本体；survival 开场生存战（战争线：骑士生命锁住、援军第 1／3／5 回合、
@@ -28,7 +28,7 @@ extends RefCounted
 ## B·喷嚏全体魔法、C·喇叭起哄两人各 +1 不服且在场时嘲讽削伤 −33%；站在混子身后，嘲讽在时打不到；倒下空 2 回合再重混。
 ##
 ## 还没做（交付单「未做」）：画面上的计量条和死期、不服标记（现在只在战斗日志里报）；（瘟疫的生存战和影子已由 cc 瘟疫线车道做了）
-## 绝粮的「消耗再提高一档」和口粮；骑士队长让免即死、不屈失效；疫病让减益清不掉；识破的反击、爆闪几率。
+## 绝粮的「消耗再提高一档」和口粮；骑士队长让免即死、不屈失效；疫病让减益清不掉；识破的爆闪几率。
 
 const PATH := "res://modes/xiyou/tianqi_data/horsemen.json"
 const LINES := ["death", "war", "famine", "plague"]
@@ -704,6 +704,7 @@ static func end_turn(logic) -> Array:
 	if not active(logic):
 		return []
 	var f := fight(logic)
+	f.counter_now = {}
 	var logs := []
 	for a in logic.actors.duplicate():
 		var m := _mark(f, a)
@@ -742,7 +743,6 @@ static func end_turn(logic) -> Array:
 		f.finale = mini(int(knight("death").finale.full), int(f.finale) + 1)
 		_say(f, "终末 %d／%d。" % [int(f.finale), int(knight("death").finale.full)])
 	_zd_regen(logic, f, logs)
-	_check_kills(logic, f)
 	_refresh_hp_snap(logic, f, true)
 	if str(f.mode) == "survival" and not bool(f.survived) and int(logic.turn) >= int(data().survival.survive_turns) and not _alive_actors(logic).is_empty():
 		_survive(logic, f)
@@ -1148,9 +1148,23 @@ static func _famine_pick(logic, f: Dictionary, i: int) -> Array:
 	return [_skill("landing", "上岸剑法", 1, 1, float(k.landing.coef), false, int(k.landing.get("element", 0))), null]
 
 
+## XBattleLogic.act 开头：上一次行动连同收尾、公共事件都完了，挨打时的反击倍率作废；轮到我方后打到混子的才算他自己打的
+static func act_begin(logic, u) -> void:
+	if not active(logic):
+		return
+	fight(logic).counter_now = {}
+	if u is XActor:
+		fight(logic).foe_turn = false
+
+
 ## 执行一次骑士／小怪的行动，返回日志（action、hit、battle_text、regen、collapse）
 static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 	var f := fight(logic)
+	f.foe_turn = true
+	XTianqiSkills.begin_action(logic, u, skill)  # T1031：记第几次行动，「同一次敌人行动最多反击一次」认它
+	XTianqiRunewordSigs.begin_action(logic, u, skill)
+	XTianqiQiyinEffects.begin_action(logic, u, skill)
+	XGarou.begin(u, skill)
 	var logs := [{"type": "action", "user": u, "skill": skill, "views": logic.views()}]
 	var kind := str(skill.tianqi_horseman)
 	match kind:
@@ -1158,7 +1172,7 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 			var t = _pick_target(logic, chosen, u)
 			if t != null:
 				var mult := 1.0 + (float(knight("war").add_fire_up) if int(f.get("layer", 0)) >= 6 else 0.0)
-				logs.append(_strike(logic, u, t, skill, float(u.atk) * float(skill.coef) * mult, false))
+				logs.append_array(_hit(logic, u, t, skill, float(u.atk) * float(skill.coef) * mult, false))
 		"red", "blue", "holy":
 			var g: Dictionary = knight("death").gems
 			if kind == "red":
@@ -1182,7 +1196,7 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 					t = _pick_target(logic, null, u)
 				if t == null:
 					break
-				logs.append(_strike(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
+				logs.append_array(_hit(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
 			f.sword_target = null
 			f.unique = int(f.unique) + 1
 			if u.is_alive() and str(f.mode) != "shadow":  # 影子没有异化追加和原稿追加普攻，只放这一招；攻击者倒下立刻停手
@@ -1197,29 +1211,29 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 			for t in _alive_actors(logic):
 				if not u.is_alive():  # T778 R4（P1-5）：攻击者倒下立刻中止后续目标
 					break
-				logs.append(_strike(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
+				logs.append_array(_hit(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
 			f.finale = 0
 		"defy_cry":
 			for a in _alive_actors(logic):
 				_defiance(logic, f, a, int(knight("plague").shadow_cry.per_add))
 			var t = _pick_target(logic, chosen, u)
 			if t != null:
-				logs.append(_strike(logic, u, t, skill, float(u.atk) * (1.0 - float(knight("plague").self_atk_down)) * float(skill.coef), false))
+				logs.append_array(_hit(logic, u, t, skill, float(u.atk) * (1.0 - float(knight("plague").self_atk_down)) * float(skill.coef), false))
 		"bash":
 			var t = _guided(logic, u, skill, chosen, _pick_target(logic, chosen, u))
 			if t != null:
-				logs.append(_strike(logic, u, t, skill, float(u.atk) * (1.0 - float(knight("plague").self_atk_down)) * float(skill.coef), false))
+				logs.append_array(_hit(logic, u, t, skill, float(u.atk) * (1.0 - float(knight("plague").self_atk_down)) * float(skill.coef), false))
 		"minion_brick":
 			var t = _guided(logic, u, skill, chosen, _most_defiance(logic, f))
 			if t != null:
 				_say(f, "%s拍了%s一板砖。" % [u.display_name(), t.display_name()])
 				logs.append_array(take_logs(logic))
-				logs.append(_strike(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
+				logs.append_array(_hit(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
 		"minion_sneeze":
 			for t in _alive_actors(logic):
 				if not u.is_alive():  # T778 R4（P1-5）：攻击者倒下立刻中止后续目标
 					break
-				logs.append(_strike(logic, u, t, skill, float(u.mat) * float(skill.coef), false))
+				logs.append_array(_hit(logic, u, t, skill, float(u.mat) * float(skill.coef), false))
 		"minion_cheer":
 			var live := _alive_actors(logic)
 			var picked := []
@@ -1250,8 +1264,8 @@ static func _follow_up(logic, f: Dictionary, u) -> Array:
 	if t == null:
 		return []
 	var d := knight("death")
-	return [_strike(logic, u, t, _skill("follow", "追加普攻", 1, 1, float(d.follow_coef), false, int(d.get("follow_element", 0))),
-		float(u.atk) * float(d.follow_coef), false)]
+	return _hit(logic, u, t, _skill("follow", "追加普攻", 1, 1, float(d.follow_coef), false, int(d.get("follow_element", 0))),
+		float(u.atk) * float(d.follow_coef), false)
 
 
 static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> Array:
@@ -1273,7 +1287,7 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 				for t in _alive_actors(logic):
 					if not u.is_alive():
 						break
-					logs.append(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, true, 0.0))
+					logs.append_array(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, true, 0.0))
 		"bomb":
 			f.sparks = int(f.sparks) - int(k.bomb.cost)
 			f.cd["bomb"] = turn + int(k.bomb.cooldown) + 1
@@ -1292,10 +1306,11 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 				for t in _alive_actors(logic):
 					if not u.is_alive():
 						break
-					var r := _war_hit(logic, f, u, t, hit_sk, mat * float(skill.coef) * mult, fire, crit_up)
-					logs.append(r)
-					hit_any = true
-					struck[t] = true
+					var rows := _war_hit(logic, f, u, t, hit_sk, mat * float(skill.coef) * mult, fire, crit_up)
+					logs.append_array(rows)
+					if _landed(rows, u, t):
+						hit_any = true
+						struck[t] = true
 			if hit_any:
 				f.fire_up = minf(float(k.bomb.fire_cap), float(f.fire_up) + float(k.bomb.fire_up))
 				if layer >= 2:
@@ -1322,8 +1337,10 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 				for t in _alive_actors(logic):
 					if not u.is_alive():
 						break
-					logs.append(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, true, 0.0))
-					struck[t] = true
+					var rows := _war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, true, 0.0)
+					logs.append_array(rows)
+					if _landed(rows, u, t):
+						struck[t] = true
 			for t in _alive_actors(logic):
 				if struck.has(t):
 					_mark(f, t).burn = int(k.wave.turns)
@@ -1337,7 +1354,7 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 				if t == null:
 					break
 				var rnd: int = logic._int(1, int(k.crackle.rand_hits), "horseman_crackle")
-				logs.append(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * rnd, true, 0.0))
+				logs.append_array(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * rnd, true, 0.0))
 			f.sparks = int(f.sparks) + 1
 	# 每次行动 +1 火花（炮火连天起 +3）
 	f.sparks = int(f.sparks) + XTianqiRewards.spark_gain(logic, int(k.sparks.barrage_per) if layer >= 6 else int(k.sparks.per_action))  # 天启篇奖励：净印·止戈
@@ -1345,15 +1362,15 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 
 
 ## 莉co一段：暴击 33%（×1.5）、火伤加成、碎甲后火雷伤害 +33%
-static func _war_hit(logic, f: Dictionary, u, t, skill: Dictionary, base: float, fire: bool, crit_up: float) -> Dictionary:
+static func _war_hit(logic, f: Dictionary, u, t, skill: Dictionary, base: float, fire: bool, crit_up: float) -> Array:
 	var k := knight("war")
 	var crit: bool = logic._float("horseman_crit") < float(k.crit) + crit_up
-	var v := base * (float(k.crit_mult) if crit else 1.0)
+	var v := base * (float(k.crit_mult) / 1.5 if crit else 1.0)  # T1031：暴击的 ×1.5 由 XDamage 乘（挨打方的减暴击伤害才认得出），这里只补表里和 1.5 不同的部分
 	if fire:
 		v *= 1.0 + float(f.fire_up)
 	if int(_mark(f, t).get("shrapnel", 0)) > 0:
 		v *= 1.0 + float(k.bomb.resist_down)
-	return _strike(logic, u, t, skill, v, crit)
+	return _hit(logic, u, t, skill, v, crit)
 
 
 static func _famine_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> Array:
@@ -1389,10 +1406,12 @@ static func _famine_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) 
 				break
 			if not t.is_alive():
 				continue
-			var r := _strike(logic, u, t, skill, power * float(skill.coef) * mult, false)
-			logs.append(r)
+			var rows := _hit(logic, u, t, skill, power * float(skill.coef) * mult, false)
+			logs.append_array(rows)
+			if not _landed(rows, u, t):  # 被反击、反射掉的这一段没打到他
+				continue
 			struck[t] = true
-			if bool(r.died):
+			if t.is_dead():
 				_seniority(logic, f, int(k.seniority.ko))
 	for t in targets:
 		var m := _mark(f, t)
@@ -1480,34 +1499,58 @@ static func hit_value(power: float, def: float, base: float, taken: float, rate 
 	return floorf(maxf(0.0, base * pass_rate * taken))
 
 
+## T1031：骑士的一段打在一个人身上，反射、反击照普通首领同一套（BattleLogic._invoke_core），轮到真打时回来调 _strike。
+## 骑士的招一律打得中、不找人掩护（合成招 hitType 0，照旧），只放开反射和反击
+static func _hit(logic, u, t, skill: Dictionary, base: float, critical: bool) -> Array:
+	var cast := cast_of(skill)
+	fight(logic).get_or_add("counter_now", {})[t] = _counter_marks(logic, t)
+	cast["_hm_strike"] = func(to) -> Dictionary: return _strike(logic, u, to, skill, base, critical)
+	return logic._invoke(u, cast, t)
+
+
+## 结算用的那份招：命中类型照招式写物理／魔法（原来的 0 会让受击脚本认不出物理、魔法），
+## 号用每招各自的负数（「全知全能」按招式号认同一招，全是 0 会把骑士所有招当成一招）
+static func cast_of(skill: Dictionary) -> Dictionary:
+	var cast := skill.duplicate() if SKILL_ELEMENTS else _with_element(skill, 0)
+	cast["hitType"] = 2 if bool(skill.get("magical", false)) else 1
+	var i := SKILL_PERMIT.keys().find(str(skill.get("tianqi_horseman", "")))
+	cast["id"] = -1 - (i if i >= 0 else SKILL_PERMIT.size())  # 不能是 0：0 是好几处「没有招」的默认值
+	return cast
+
+
+## 这一段真打到 t 了没有（被反击顶掉、被反射回去的不算）
+static func _landed(rows: Array, u, t) -> bool:
+	return rows.any(func(r): return r is Dictionary and str(r.get("type", "")) == "hit" and is_same(r.get("user"), u) and is_same(r.get("target"), t))
+
+
+## base＝攻×系数×本招加成。通过率、承伤、防御、元素、状态脚本全走普通首领那条（XDamage.calculate → finish，在 horseman_strike 里算），
+## 这里只乘骑士自己的：证道狂暴、元素重标
 static func _strike(logic, u, t, skill: Dictionary, base: float, critical: bool) -> Dictionary:
-	var magical := bool(skill.get("magical", false))
-	var power := float(u.mat) if magical else float(u.atk)
-	var def := float(t.mdf) if magical else float(t.def)
-	var taken := float(XTianqiCombat.taken_parts(t, logic.state).mult) * XTianqiBrand.taken_mult(t, u) * XTianqiWeakB1C.taken_mult(t) * XTianqiSuits.taken_mult(t) * XTianqiSkills.state_taken_mult(t) * XTianqiRelicFx.taken_mult(t, u, skill)  # 天启篇烙印破防＋境底＋3B 迎锋／定形／不移（开关关着恒 1）；T857 白起欠杀气；T900 补红魔 3 件、舍身剑·燃血（跟 XDamage 同一套承伤）
 	var f := fight(logic)
 	if is_same(u, f.get("knight")):
 		base *= enrage_mult(logic)  # 证道狂暴：只乘骑士本体（援军、小怪、混子小弟不乘）
-	var elem := int(skill.get("damage", {}).get("elementId", 0)) if SKILL_ELEMENTS else 0
-	if elem > 0:
-		var calib := elem_calib_pct(f)
-		if calib != 100:
-			base *= float(calib) / 100.0
-	var raw := hit_value(power, def, base, taken, XTianqiResist.strike_rate(logic, u, t, magical))
-	var val := raw
-	if elem > 0 and t is XActor and XTianqi.active(logic.state):
-		var er := strike_element_rate(t, elem, logic.state)
-		if er < 0.0:
-			val = -floorf(raw * absf(er) * XTianqiNoX6.heal_scale(t))
-		elif er == 0.0:
-			val = 0.0
-		else:
-			val = floorf(raw * er)
+	if SKILL_ELEMENTS and int(skill.get("damage", {}).get("elementId", 0)) > 0:
+		base *= float(elem_calib_pct(f)) / 100.0
 	var hp_before: float = float(t.hp) if t is XActor else 0.0
-	var hit: Dictionary = logic.horseman_strike(u, t, skill, val, critical)
+	var hit: Dictionary = logic.horseman_strike(u, t, skill, base, critical, cast_of(skill))
 	if t is XActor and (float(t.hp) < hp_before or t.is_dead() or float(hit.hp_loss) >= hp_before):  # T1028：倒下又被不死之躯救起的也算受过伤
 		f["no_damage"] = false
 	return hit
+
+
+## 我方每个「挨打后打回去」的入口都问这里：识破时反击几率 −33%，破产时反击失效（四骑士数值稿 v0.5 饥荒线两行）。
+## 按这次行动里他挨那一下时的标记算：破产打完就摘、识破打完才挂，等收尾再看标记就错了（逆鳞之怒这类排队到收尾才打的）
+static func counter_mult(logic, t) -> float:
+	if not t is XActor or not active(logic):
+		return 1.0
+	return float(fight(logic).get("counter_now", {}).get(t, _counter_marks(logic, t)))
+
+
+static func _counter_marks(logic, t) -> float:
+	var m: Dictionary = fight(logic).get("marks", {}).get(t, {})
+	if m.get("bankrupt", false):
+		return 0.0
+	return 1.0 - float(knight("famine").seen.counter_down) if int(m.get("seen", 0)) > 0 else 1.0
 
 
 static func _lose_hp(logic, t, n: float, logs: Array, through_shield := false) -> void:
@@ -1547,7 +1590,18 @@ static func _check_kills(logic, f: Dictionary) -> void:
 				f.queue.append({"type": "collapse", "target": e, "views": logic.views([e])})
 
 
-## 我方一次行动结束（BattleLogic.act 末尾）：打过混子的人 +1 不服；援军倒下的号令
+## 骑士这边掉完血统一收一次：倒下（援军号令、小怪散去）和转阶段。重复调不会多算（f.down、f.phase、f.layer 都只进不退）。
+## 只有三处调：一次行动里所有反击、追击都打完（after_action）；公共事件与强制行动每停一次（BattleLogic._drive_events_body）；回合末持续掉血都跑完（BattleLogic.end_turn）
+static func settle(logic) -> Array:
+	if not active(logic):
+		return []
+	var f := fight(logic)
+	_check_kills(logic, f)
+	_check_phase(logic, f)
+	return take_logs(logic)
+
+
+## 一次行动结束（BattleLogic.act 末尾，反击都打完之后）：打过混子的人 +1 不服，再统一收倒下和转阶段
 static func after_action(logic, u) -> Array:
 	if not active(logic):
 		return []
@@ -1555,8 +1609,7 @@ static func after_action(logic, u) -> Array:
 	if str(f.line) == "plague" and u is XActor and bool(f.get("hit_knight", {}).get(u, false)):
 		f.hit_knight.erase(u)
 		_defiance(logic, f, u, int(knight("plague").defiance.get("per_add", 1)))
-	_check_kills(logic, f)
-	_check_phase(logic, f)
+	var logs := settle(logic)
 	var enemy_loss := (u is XEnemy) or bool(f.get("enemy_hit_pending", false))
 	f["enemy_hit_pending"] = false
 	_refresh_hp_snap(logic, f, enemy_loss)
@@ -1568,7 +1621,8 @@ static func after_action(logic, u) -> Array:
 			for i in range(again.size() - 1, -1, -1):
 				logic.current_order.push_front(again[i])
 			_say(f, "火花满了：敌方全体再动！")
-	return take_logs(logic)
+	logs.append_array(take_logs(logic))
+	return logs
 
 
 # ---- 挂钩（战斗外、别的模块里调） ----
@@ -1601,7 +1655,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	if value > 0.0 and is_same(t, f.knight) and str(f.line) == "plague" and u is XActor:
 		if not f.has("hit_knight"):
 			f.hit_knight = {}
-		if not (XTianqiQiling.striking or XTianqiWeaponRework.deriving or XTianqiWeakAffix.not_own_action(logic)):  # 法宝浸染器灵（T599）、紫霞溅射（T771）与弱者专属词条的派生、原生反击／反射打到混子：盾照扣，不记到出手者「这次行动打过混子」上（v0.3.1 第二节第 3 条）
+		if not (bool(f.get("foe_turn", false)) or XTianqiQiling.striking or XTianqiWeaponRework.deriving or XTianqiWeakAffix.not_own_action(logic)):  # 法宝浸染器灵（T599）、紫霞溅射（T771）与弱者专属词条的派生、原生反击／反射打到混子：盾照扣，不记到出手者「这次行动打过混子」上（v0.3.1 第二节第 3 条）；T1031：骑士行动时（含收尾、公共事件）打回去的也一样
 			f.hit_knight[u] = true
 		_shield_hit(f, value, int(logic.turn))
 	return value
@@ -1810,6 +1864,10 @@ static func battle_rules(logic) -> Array:
 			o = base.duplicate()
 			o.merge({"counter": "禁回 MP／TP", "tone": "warn"}, true)
 			out.append(XTianqiBattleRules.entry("horsemen:famine:starve", "horsemen", "绝粮", "本场我方魔法（MP）与 TP 均无法恢复。", o))
+			o = base.duplicate()
+			o.merge({"counter": "2 回合", "priority": 30}, true)
+			out.append(XTianqiBattleRules.entry("horsemen:famine:seen", "horsemen", "识破",
+				"被「题海战术」「上岸剑法」命中后，2 回合内物防 −22%，概率反击触发率 −33%（必定反击、反弹与魔法反射不受影响）。", o))
 			if mode == "body":
 				var k := knight("famine")
 				var sen := int(f.get("seniority", 0))
@@ -1820,7 +1878,7 @@ static func battle_rules(logic) -> Array:
 					var rem := (every - turn % every) % every
 					o.merge({"badge": "百亿剑雨", "tone": "warn", "detail_extra": "每 %d 回合施放「百亿剑雨」（%s）" % [every, XTianqiBattleRules.countdown_text(rem)]}, true)
 				out.append(XTianqiBattleRules.entry("horsemen:famine:seniority", "horsemen", "资历",
-					"每层技能伤害 +3%；满 5 层升至 +6% 并解锁「破产一剑」；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
+					"每层技能伤害 +3%；满 5 层升至 +6% 并解锁「破产一剑」（受击时双防 −66% 且无法反击，反弹与魔法反射不受影响）；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
 			if not f.adds.is_empty():
 				var n := 0
 				for e in f.adds:

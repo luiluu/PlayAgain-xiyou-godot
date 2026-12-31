@@ -1211,6 +1211,8 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 					continue
 				if float(t.hp) <= float(t.mhp) * float(hc.min_hp_pct) / 100.0:
 					continue
+				if XTianqiHorsemen.counter_mult(logic, t) <= 0.0:  # 破产：不反，不扣次数
+					continue
 				var tun := _unit(logic, t)
 				if int(tun.counter_used) >= int(hc.per_turn):
 					continue

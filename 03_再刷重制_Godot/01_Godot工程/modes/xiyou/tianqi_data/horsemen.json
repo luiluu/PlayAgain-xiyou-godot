@@ -96,7 +96,7 @@
    "landing": {"coef": 1.1, "element": 15},
    "bankrupt": {"every": 3, "coef": 1.5, "def_down": 0.66, "element": 13},
    "sword_rain": {"every": 3, "hits": 9, "coef": 0.22, "all_up": 0.33, "element": 13},
-   "seen": {"def_down": 0.22, "turns": 2}
+   "seen": {"def_down": 0.22, "counter_down": 0.33, "turns": 2}
   },
   "plague": {
    "name": "瘟疫骑士·混子",

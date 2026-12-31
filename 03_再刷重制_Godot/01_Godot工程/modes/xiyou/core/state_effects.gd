@@ -77,6 +77,8 @@ static var MARK_FACTOR := 4.0
 static var chain_depth := 0
 static var battle_turn := 0
 static var _counter_turn := {}
+const COUNTER_1072_RATE := 0.5  # 1072 脚本里写的几率
+const CE_WUJI_COUNTER := 1599  # 张无忌挨打计数，满 4 次还手
 const CHAIN_SKILLS := [5576, 5577]
 ## fix2：万古青天一株莲 7303 说明写回复所有队友（包括死亡），技能 scope 8 只打活的
 static var FIX_LOTUS_7303 := true
@@ -121,6 +123,7 @@ class PhaseValueProgram:
 	extends XFormulaProgram
 	var _battlers := {}
 	var _random: XRandomStream
+	var _last_random := 0.0
 	var _tag := ""
 
 	func run_phase(program: Dictionary, ctx: Dictionary, value: float, execute: bool, extra := {}) -> Dictionary:
@@ -196,6 +199,8 @@ class PhaseValueProgram:
 				amount = XTianqiNoX6.program_hp(pctx, _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
 				amount = XTianqiRelicFx.core_cost(int(pctx.get("state_id", 0)), pctx.get("user"), _battlers[receiver], amount)  # T1028 水晶花
 				amount = XTianqiSkills.state_cost(int(pctx.get("state_id", 0)), _battlers[receiver], amount)  # T908：代价扣血最低留几点（没写的状态、西游档原样）
+				if amount < 0.0 and str(pctx.get("phase", "")) == "react":
+					amount = -XTianqiHorsemen.extra_loss(XAlienBattle.active_logic(), _battlers[receiver], -amount)  # T1031：受击脚本反弹给骑士：生存战锁血、混子之盾累计
 				XTianqiRelicFx.quiet_shield = amount < 0.0 and XTianqiRelicFx.self_cost(int(pctx.get("state_id", 0)), pctx.get("user"), _battlers[receiver])
 			(effects.resources as XResourceContext).gain(_battlers[receiver], resource, amount)
 			XTianqiRelicFx.quiet_shield = false
@@ -267,7 +272,7 @@ class PhaseValueProgram:
 			"animation":
 				XStateEffects._note_anim(int(_number(args[0])), b, effects.context)
 			"reserve":
-				XStateEffects._reserve(int(_number(args[0])))
+				XStateEffects._reserve(int(_number(args[0])), b)
 			"gain_gold":
 				if XState.current != null:
 					XState.current.gain_gold(int(_number(args[0])))
@@ -299,6 +304,8 @@ class PhaseValueProgram:
 				var item = effects.context.get("item")
 				if item is Dictionary and XYomiJingliu.no_counter(foe, item):
 					return UNDEFINED  # T775（D342，Y1）：西游档黄泉 4 专属技命中不排入状态强制反击（也不消耗目标本回合 1072 次数）
+				if _last_random >= COUNTER_1072_RATE * XTianqiHorsemen.counter_mult(XAlienBattle.active_logic(), b):
+					return UNDEFINED  # T1031：识破、破产。入队、记次数之前拦，用脚本里已经掷过的那一次
 				var already: bool = XStateEffects.FIX_COUNTER_ONCE and XStateEffects._counter_turn.get(b, -1) == XStateEffects.battle_turn
 				if not already:
 					XStateEffects._counter_turn[b] = XStateEffects.battle_turn
@@ -339,6 +346,7 @@ class PhaseValueProgram:
 		if node.name == "random" and _random != null:
 			_draws += 1
 			var value := _random.next_float("state_effect", _tag)
+			_last_random = value
 			return value if _random.error.is_empty() else _fail(_random.error)
 		return super._math(node)
 
@@ -492,7 +500,7 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 		elif op == "gain_steps" and execute:
 			_gain_steps(e, holder, c, c)
 		elif op == "reserve_common_event" and execute:
-			_reserve(int(e.id))
+			_reserve(int(e.id), holder)
 		elif op == "set_variable" and execute:
 			var vid := int(e.id)
 			if XState.current != null and _variable_writable(vid):
@@ -1312,7 +1320,9 @@ static func clear_diagnostics() -> void:
 	_seen.clear()
 
 
-static func _reserve(id: int) -> void:
+static func _reserve(id: int, b = null) -> void:
+	if id == CE_WUJI_COUNTER and XTianqiHorsemen.counter_mult(XAlienBattle.active_logic(), b) <= 0.0:
+		return  # 破产：这一下不计数，也就不还手
 	_reserves.append(id)
 	var who = XTianqiElements.holder()
 	_reserve_hands[id] = weakref(who) if who is XBattler else null

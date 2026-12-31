@@ -275,7 +275,7 @@ class Ma extends Base:
 		if a == null or not a.is_alive() or not logic.can_move(a) or XConfusion.confused(a):
 			return []
 		var logs := [XTianqiWeakB3A._say("接化发：%s 替%s接下这一记" % [XTianqiWeakB3A._name(a), XTianqiWeakB3A._name(f.w60)])]
-		if not XTianqiWeakAffix.legal(logic, u):
+		if not XTianqiWeakAffix.legal(logic, u) or XTianqiHorsemen.counter_mult(logic, a) <= 0.0:
 			return logs
 		var rec := XTianqiWeakAffix.skill_view(XDB.rec("Skills", XTianqiWeakB3A._n("w60", "cast")), a)
 		var cast := XTianqiWeakB1B._copy(rec, {"stats": {"atk": XTianqiWeakB3A._n("w60", "pct") / 100.0}})

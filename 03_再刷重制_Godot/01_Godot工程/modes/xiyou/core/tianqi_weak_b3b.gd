@@ -277,6 +277,8 @@ class Sigurd extends Base:
 		var u = f.user
 		if f.has("w27_native") or not XTianqiWeakAffix.legal(logic, u) or not XTianqiWeakB3B.rage_ready(logic, a):
 			return []
+		if XTianqiHorsemen.counter_mult(logic, a) <= 0.0:  # 破产：不反，不扣次数和 TP
+			return []
 		XTianqiWeakAffix.take_turn(logic, a, "w27")
 		a.tp = float(a.tp) - XTianqiWeakB3B._n("w27", "tp")
 		return logic.mark_views([XTianqiWeakB3B._say("逆鳞：%s 以「愤怒连击」还以颜色！" % XTianqiWeakB3B._name(a))]) \
@@ -375,7 +377,7 @@ class Sha extends Base:
 			return [XTianqiWeakB3B._say("流沙河神：击破沙盾者，必遭反扑")] if not (s.who as Array).is_empty() else []
 		var logs := []
 		for foe in f.get("w39", []):
-			if int(s.get("left", 0)) <= 0 or not XTianqiWeakB3B.able(logic, a):
+			if int(s.get("left", 0)) <= 0 or not XTianqiWeakB3B.able(logic, a) or XTianqiHorsemen.counter_mult(logic, a) <= 0.0:
 				break
 			if not XTianqiWeakAffix.legal(logic, foe):
 				continue  # 打破盾的人已经倒下：这一次作废，不占次数

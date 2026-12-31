@@ -313,7 +313,7 @@ static func _drum(logic, logs: Array) -> void:
 	if foe == null or not foe.is_alive() or int(logic.turn) - int(f.get("drum_turn", -DRUM_GAP)) < DRUM_GAP:
 		return
 	for t in logic.actors:
-		if worn(t, 131) and t.is_alive() and logic.can_move(t):
+		if worn(t, 131) and t.is_alive() and logic.can_move(t) and XTianqiHorsemen.counter_mult(logic, t) > 0.0:
 			f.drum_turn = int(logic.turn)
 			var cast: Dictionary = XDB.rec("Skills", DRUM).duplicate()
 			cast.tpGain = DRUM_TP

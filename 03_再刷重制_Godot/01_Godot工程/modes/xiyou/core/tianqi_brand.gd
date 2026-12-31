@@ -25,7 +25,7 @@ extends RefCounted
 ## | start_turn(logic) | T073-d1 自己疯：回合开始掷、顺延的先发；保护（隔 2 回合、同回合最多 2 人、生 1／熟 3 回合不掷） | BattleLogic.start_turn 末尾 |
 ## | forced_action(logic, 角色) | 行动入口最顶上：发呆／断片空过、哑火普攻敌人、抽自己、六亲不认 | BattleLogic.brand_forced ← BattleScene._command 最顶上、decide、run_turn、XBattleReplay |
 ## | perform(logic, 角色, 合成技能, 目标) | 合成技能换成真的行动；抽自己、六亲不认那一下（15% 封顶、打不倒、不暴击、烙印加成按 1） | BattleLogic.act 开头 |
-## | taken_mult(角色) | 破防：这一回合和下一回合受到的生命伤害 ×1.3 | XDamage 天启篇乘区、XTianqiHorsemen._strike |
+## | taken_mult(角色) | 破防：这一回合和下一回合受到的生命伤害 ×1.3 | XDamage 天启篇乘区（四骑士也走它，T1031） |
 ## | trigger(logic, 角色, 来源) | 被打疯（T073-d2 灼痕满了调）：同一套保护，不能开始就顺延 | （d2） |
 ##
 ## 存档（稿第九节）：角色 XActor.zhenqi 的 brand／brand_carved／brand_realm（XZhenqi.from_save 只在读进来的数据里本来就有时原样留）；
