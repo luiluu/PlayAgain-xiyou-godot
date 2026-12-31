@@ -349,10 +349,12 @@ func _tusu() -> void:
 	for a in lg.actors:
 		a.hp = a.mhp
 	var act := {}
+	XTusu.TQ_BACK_TO_ARMS = false  # T1018 起启封单个敌人一律持锤；这里验的是原规则里的首领判定，西游档还走它
 	for wide in [true, false]:
 		XTianqiCombat.BOSS_UNIFIED = wide
 		var r := XTusu.auto_action(lg, tu)
 		act[wide] = int(r[0].id) if not r.is_empty() and r[0] is Dictionary else 0
+	XTusu.TQ_BACK_TO_ARMS = true
 	_check("tusu.lone_boss_hammer", act[true] == XTusu.skill_id("yiwu.hammer") and act[false] != act[true], act)
 	# 持武者的武装技能打谁：首领血少也先打它
 	var add := XEnemy.new()
