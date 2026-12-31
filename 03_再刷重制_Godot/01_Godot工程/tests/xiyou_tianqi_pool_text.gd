@@ -93,13 +93,21 @@ func _run() -> void:
 			bad.append([en[0], en[1], got.substr(0, 80)])
 	_check("tq_notes_exact", bad.is_empty(), bad)
 
-	# 写法：伤害池条目为半角带前导空格、无全角＋；Items 内丹（T1013 补 1，1668～1673）仅改启封部位「灵兽→轻甲」；每条原文在备注里恰好一处
+	# 写法：伤害池条目为半角带前导空格、无全角＋；Items 内丹（T1013 补 1，1668～1673）仅改启封部位「灵兽→轻甲」、技能书精魂掉落率（T1014，783/792/803/1264）按半角带空格写法；每条原文在备注里恰好一处
 	bad = []
 	var re := RegEx.create_from_string("^(?:伤害加成 \\+\\d+%(?:（[^）]*）)?|伤害 \\+13%，承伤 −26%)$")
+	var re_spirit := RegEx.create_from_string("^(?:学习后|效果：)?物品掉落率 \\+\\d+%[、，]精魂掉落率 \\+\\d+%(?:、经验获取率 \\+\\d+%)?$")
 	for en in ents:
 		for p in en[2]:
-			var fmt_ok := (str(p[0]) == "镶嵌部位:灵兽" and str(p[1]) == "镶嵌部位:轻甲") if str(en[0]) == "Items" \
-				else (re.search(str(p[1])) != null and not str(p[1]).contains("＋"))
+			var fmt_ok := false
+			if str(en[0]) == "Items":
+				var iid := int(en[1])
+				if iid >= 1668 and iid <= 1673:
+					fmt_ok = str(p[0]) == "镶嵌部位:灵兽" and str(p[1]) == "镶嵌部位:轻甲"
+				elif iid in [783, 792, 803, 1264]:
+					fmt_ok = re_spirit.search(str(p[1])) != null and not str(p[1]).contains("＋")
+			else:
+				fmt_ok = re.search(str(p[1])) != null and not str(p[1]).contains("＋")
 			if not fmt_ok or plain[[en[0], en[1]]].count(p[0]) != 1:
 				bad.append([en[0], en[1], p])
 	_check("text_format", bad.is_empty(), bad)
