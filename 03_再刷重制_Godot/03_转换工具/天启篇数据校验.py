@@ -1451,7 +1451,7 @@ def skill_rework_rules(table: dict) -> list:
             if row.get('kind') in PASSIVE_KINDS:
                 bad.append('skills/%s tags 只给主动招打（被动、心法、领袖、血脉、光环、进阶、kind 为空的不打）' % sid)
         h = row.get('heal')
-        if h is not None and not all(0 <= float(v) <= 1 for v in h.values()):
+        if h is not None and not all(0 <= float(q) <= 1 for v in h.values() for q in (v.values() if isinstance(v, dict) else [v])):  # mhp_pct_with（T941）是 装备键 → 比例
             bad.append('skills/%s 治疗比例要在 0～1' % sid)
         if 'mp_pct' in row and not 0 < float(row['mp_pct']) <= 100:
             bad.append('skills/%s 魔法比例要在 0～100' % sid)
@@ -1627,7 +1627,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899', 'T935')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899', 'T935', 'T941', 'T952', 'T1023', 'T1030')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T941、T952 加写了没生效的；T1023 加卡面对平；T1030 加术式精研；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1828,6 +1828,7 @@ INNATE_CAPS = {'skill': 30.0, 'elem': 30.0, 'harm': 30.0, 'crit': 50.0}
 INNATE_SHARED_ADV = frozenset(('1240', '1241', '1242', '1244'))  # 全员共用进阶线「超越极限 I～IV」，不算单角色自带
 INNATE_REALM_IDS = frozenset(('5707', '5714', '5777', '5778', '8083', '9976', '9982', '10018'))  # XTianqiBase.REALM_IDS 已停用
 INNATE_GEAR_SKILLS = frozenset(('4892',))  # 装备共享来的技能（麒麟啸风甲*御天麒麟），不是角色自带的配表；数照原版 +35%，战斗里由 XTianqiLedger._self_cap 夹到 +30%（T945）。有角色学到它时下面的角色合计照样拦
+INNATE_FOE_COPIES = frozenset(('10506', '10507'))  # 天虎令对手那份招的副本：启封领悟时换回本人的 7497／7500（XTianqiOldSkills.TIANHU_COPY），拿不到
 INNATE_DISABLED_ACTORS = frozenset(('141', '146', '152', '161'))  # CodexDisabledActor 停用角色
 INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4732', 'sk:4733', 'sk:4734')),
@@ -1947,7 +1948,7 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
     db_states = {str(x['id']): x for x in json.loads((db_dir / 'States.json').read_text(encoding='utf-8')) if x} if has_db else {}
 
     for sid, sp in skills_sr.items():
-        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV | INNATE_GEAR_SKILLS:
+        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV | INNATE_GEAR_SKILLS | INNATE_FOE_COPIES:
             continue
         r = _scan_innate_note(_apply_note_edit(str(db_skills.get(str(sid), {}).get('note', '')), sp))
         if r['harm'] > INNATE_CAPS['harm'] + 1e-6:
@@ -2001,7 +2002,7 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
             if t.get('code') == 43:
                 actor_skills[aid].add(str(t['dataId']))
     for sid, sp in skills_sr.items():
-        if isinstance(sp, dict) and sp.get('actor') is not None:
+        if isinstance(sp, dict) and sp.get('actor') is not None and str(sid) not in INNATE_GEAR_SKILLS:  # actor 只是归属，装备共享招不算他自带
             actor_skills.setdefault(str(sp['actor']), set()).add(str(sid))
 
     for aid, branch in ((x, g) for x in sorted(base_actors, key=int) for g in (INNATE_BRANCHES if x == INNATE_BRANCH_ACTOR else (0,))):
@@ -2225,7 +2226,7 @@ def turns_tick_rules(rework: dict, books: dict, db_states: list) -> list:
     bad = []
     for name, table in (('skill_rework', rework), ('general_books', books)):
         for sid, sp in table.get('states', {}).items():
-            if not str(sid).isdigit() or not isinstance(sp, dict) or int(sp.get('turns', 99)) >= 99:
+            if not str(sid).isdigit() or not isinstance(sp, dict) or int(sp.get('turns', 99)) >= 99 or sp.get('next_strike'):  # next_strike（T952）：下一招用掉，不靠回合倒数
                 continue
             frm = (table.get('new_states', {}).get(str(sid)) or {}).get('from', sid)
             rec = base.get(int(frm))

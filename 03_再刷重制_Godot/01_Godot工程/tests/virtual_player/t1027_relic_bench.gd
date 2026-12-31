@@ -3,6 +3,8 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 ##   godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/t1027_relic_bench.tscn -- --suite=rep --actors=93,95 --floors=28 --seeds=1 [--t1022=off] --out=<json>
 ## 云端用 --cell=<角色>-<on|off>-<几个敌人>，三样写在一起（云端量数.py 的 --each 只要一个键）；敌人数＝把 28 层守层者抄成几个。
 
+var copies := 1
+
 
 func _ready() -> void:
 	var cell := []
@@ -15,7 +17,18 @@ func _ready() -> void:
 	super()
 	if cell.size() == 3:
 		actors_arg = [int(cell[0])]
-		var members: Array = XDB.rec("Troops", int(XGuardianRework.TROOPS[28])).members
-		var one: Array = members.duplicate(true)
-		for i in int(cell[2]) - 1:
-			members.append_array(one.duplicate(true))
+		copies = int(cell[2])
+
+
+## 开打那一刻才加敌人：建档时数据库会重读，早加的会被冲掉
+func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) -> Dictionary:
+	var members: Array = XDB.rec("Troops", troop).members
+	var one: Array = members.duplicate(true)
+	for i in copies - 1:
+		members.append_array(one.duplicate(true))
+	var r: Dictionary = super(s, troop, run_events, logic)
+	members.resize(one.size())
+	print("T1027_ENEMIES=", logic.enemies.size())
+	if logic.enemies.size() != one.size() * copies:
+		r.error = "敌人数不对：%d" % logic.enemies.size()
+	return r

@@ -8,6 +8,25 @@ class LogicK extends BenchLogic:
 	var hits := {"hit": 0, "counter": 0, "reflect": 0}
 	var self_loss := 0.0  # 骑士在自己的行动里掉的血（反击、反射、反弹）
 
+	var by := {}  # 角色号 → [照改前公式该挨, 现在扣血前的数]：同一下、同一刻比，不受随机数错位影响
+
+	func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool, cast := {}) -> Dictionary:
+		if cast.is_empty() or not u is XEnemy or not t is XActor:
+			return super(u, t, skill, value, critical, cast)
+		var mag := bool(skill.get("magical", false))
+		var part: float = float(XTianqiCombat.taken_parts(t, state).mult) * XTianqiBrand.taken_mult(t, u) * XTianqiWeakB1C.taken_mult(t) * XTianqiSuits.taken_mult(t) * XTianqiSkills.state_taken_mult(t) * XTianqiRelicFx.taken_mult(t, u, skill)
+		var want := XTianqiHorsemen.hit_value(u.mat if mag else u.atk, t.mdf if mag else t.def, value * (1.5 if critical else 1.0), part, XTianqiResist.strike_rate(self, u, t, mag))
+		var elem := int(skill.get("damage", {}).get("elementId", 0))
+		if elem > 0:
+			want = floorf(want * XTianqiHorsemen.strike_element_rate(t, elem, state))
+		var rates := [snappedf(t.mdr if mag else t.pdr, 0.01), t.is_guard()]
+		var r := super(u, t, skill, value, critical, cast)
+		var row: Array = by.get_or_add(str(t.actor_id), [0.0, 0.0, {}])
+		row[0] += want
+		row[1] += float(r.state_value)
+		row[2]["%.2f｜受伤率 %s 防御 %s" % [float(r.state_value) / maxf(1.0, want), rates[0], rates[1]]] = int(row[2].get("%.2f｜受伤率 %s 防御 %s" % [float(r.state_value) / maxf(1.0, want), rates[0], rates[1]], 0)) + 1
+		return r
+
 	func act(u: XBattler, skill, target) -> Array:
 		if not u is XEnemy:
 			return super(u, skill, target)
@@ -47,7 +66,7 @@ func _run() -> void:
 				var r := _fight_d271_floor(built.state, 36, ln, s0, logic)
 				var turns := maxi(1, int(r.turns))
 				rows.append({"line": ln, "team": team, "seed": sd, "won": bool(r.won), "turns": turns, "taken": roundi(logic.taken), "per_turn": roundi(logic.taken / turns), "knight_self": roundi(logic.self_loss),
-					"dmg": roundi(logic.team_dmg), "falls": int(r.falls_total), "hits": logic.hits, "ms": Time.get_ticks_msec() - t0})
+					"dmg": roundi(logic.team_dmg), "falls": int(r.falls_total), "hits": logic.hits, "by": logic.by, "ms": Time.get_ticks_msec() - t0})
 				print("T1031 " + JSON.stringify(rows[-1]))
 	_cleanup_crown(tmp_crown, prev_crown)
 	if out_path != "":

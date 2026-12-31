@@ -88,6 +88,8 @@ func _run() -> void:
 			want = want.replace(p[0], p[1])
 		want = want.replace("<RightDownNote:\"挣脱天道的枷锁\">", "<RightDownNote:\"挣脱启示的枷锁\">")
 		want = _d294_note(en[0], en[1], want)  # T562 天启篇改名（如 152 徐凤年专武行）与本单叠在同一条备注上  # T193 的天启篇备注替换（1001～1003、2442）与本单叠在同一条备注上
+		if en[0] == "Items" and int(en[1]) in [816, 818]:
+			want = want.replace("需要15个", "需要4个")  # T1024：血脉书需求数按实收改
 		var got := str(_t(en[0], en[1]).note)
 		if got != want:
 			bad.append([en[0], en[1], got.substr(0, 80)])
@@ -104,6 +106,10 @@ func _run() -> void:
 				var iid := int(en[1])
 				if iid >= 1668 and iid <= 1673:
 					fmt_ok = str(p[0]) == "镶嵌部位:灵兽" and str(p[1]) == "镶嵌部位:轻甲"
+				elif iid in [1261, 1262, 1263, 1789, 1792, 1795]:  # T1023 血脉道具卡
+					fmt_ok = str(p[1]).begins_with("\\c[1]效果：") and not str(p[1]).contains("＋")
+				elif iid in [816, 818]:  # T1024 血脉书头颅名
+					fmt_ok = str(p[1]).begins_with("头颅：") and str(p[1]).ends_with("兑换")
 				elif iid in [783, 792, 803, 1264]:
 					fmt_ok = re_spirit.search(str(p[1])) != null and not str(p[1]).contains("＋")
 			else:
