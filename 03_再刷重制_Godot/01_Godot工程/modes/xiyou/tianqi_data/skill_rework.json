@@ -6478,5 +6478,15 @@
      "230": {"_note": "圣光福音：同类，打出下一招才用掉", "auto": 0, "next_strike": "use"},
      "2721": {"_note": "凝气成罡：写「下一招伤害 +30%」，原来这一回合每招都加；打出一招就没，没打也只留到回合末", "next_strike": "use"}
    }
- }}
+ },
+ "T1023": {
+   "_note": "T1023：卡面没写还在生效的、和卡面相反的，叠在最后。false＝XTianqiBase.TUNE_T1023＋XTianqiSkills.reload_table()",
+   "skills": {
+     "2184": {"_note": "白马过隙：卡面只写行动速度 +10%，原版最终伤害 +10% 删掉", "note_remove": ["passiveAPLUS", "passiveHarmRi"]}
+   },
+   "states": {
+     "803": {"_note": "碎情：装备写「敌人所有伤害 *90%」，数据写成敌人受到的伤害 ×0.9，改成敌人造成的伤害 −10%", "traits": [], "note_add": "\n<passiveHarmRi:-10>"}
+   }
+ }
+ }
 }

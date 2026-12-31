@@ -82,6 +82,8 @@ static var TUNE_T941 := true
 ## T952：状态上写了效果、实战没生效的接上（tune.T952，叠在最后）：<G_ShuXing> 多空格、没写进标签，重伤 53 禁疗，下一击类（next_strike），说明写错的改对。
 ## false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T952 := true
+## T1023：2184 白马过隙删卡面没写的最终伤害、803 碎情照装备卡面改成敌人伤害 −10%（tune.T1023）。false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T1023 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
 ## T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：吃敏捷、幸运、双攻的招不再扣两道。开着时我方角色卡招：敏捷、幸运、对半的双攻先按 base_line.json 的
