@@ -231,10 +231,13 @@ static func solo(s: XState) -> bool:
 	return XSkillShare.slots(s).filter(func(x): return int(x) > 0).size() <= 1
 
 
+## 单人台要真的清掉了才写 off；组队看现在的第一位，不看换人前留下的旧记录
 static func lead_of(s: XState) -> String:
-	if solo(s) and not legacy:
+	var ranks := XLeadActor.ranks(XPartySkills.records(s))
+	if solo(s) and not legacy and ranks.is_empty():
 		return "off"
-	return "on" if XLeadActor.ranks(XPartySkills.records(s)).size() > 1 and int(XLeadActor.ranks(XPartySkills.records(s))[1]) > 0 else "none"
+	var slots := XSkillShare.slots(s)
+	return "on" if not slots.is_empty() and XLeadActor.skill_of(int(slots[0])) > 0 and not ranks.is_empty() else "none"
 
 
 ## 建档最后一步：照玩家在整队页点「完成」刷一遍队伍技能（光环共享、羁绊、领袖），再核配全没有。以前所有台子都没跑过这一步，自己带的全队光环没算进去

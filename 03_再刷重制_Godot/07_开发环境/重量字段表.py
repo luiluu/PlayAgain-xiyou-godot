@@ -282,6 +282,8 @@ def check_row(table, row, preview=False):
     bad += [(k, repr(row[k])[:80]) for k, (kind, rng, _, mark) in fields.items() if k in row and not value_ok(row[k], kind, rng, mark, preview)]
     if 'stand' in row and isinstance(row['stand'], dict) and finite(row['stand']):
         why = stand_problem(row, 'off')
+        if not why and table == 'A' and row['stand'].get('lead', 'off') != 'off':
+            why = 'A 组是单人台，领袖技没关（写的是 %s）' % row['stand']['lead']
         bad += [('stand', why)] if why else []
     if not bad and not row['err']:  # 台子自己报了错的行，倍率本来就不全
         for text, ok, _ in links:

@@ -614,9 +614,9 @@ static func learnings(a, list: Array) -> Array:
 	return out
 
 
-## 开卡之前已经过了等级的老存档：开战时把够等级的补学上
+## 按 learn 表补学：等级早过了的、触发技能已经会的。学会新招、读档后、整队点完成、开战都跑一遍，幂等；西游档不动（T1025）
 static func sync_learn(a) -> void:
-	if not (a is XActor):
+	if not cards_flag() or not (a is XActor) or not cards_on():
 		return
 	for e in data().get("learn", {}).get(str(int(a.actor_id)), []):
 		var ok: bool = a.skill_ids.has(int(str(e[0]).substr(1))) if e[0] is String else int(a.level) >= int(e[0])

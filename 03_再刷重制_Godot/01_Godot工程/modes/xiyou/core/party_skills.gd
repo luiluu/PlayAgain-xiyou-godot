@@ -29,6 +29,8 @@ static func reset_session() -> void:
 
 ## Scene_Party.commandFinish／Star_Scene_ActorWarehouse.cancelNowScene（都在菜单里，提示总显示）
 static func finish(s: XState) -> Array:
+	for a in s.members():
+		XTianqiSkills.sync_learn(a)  # 启封：换进来的人当场补学（T1025），西游档不动
 	var rec := records(s)
 	var out := XSkillShare.refresh(s, rec)
 	if XBonds.changed(s, rec):

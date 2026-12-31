@@ -10,7 +10,9 @@ func _run() -> void:
 	var kit := Kit.new("xiyou_tianqi_t1025_story_skills")
 	XTianqiSkills.reload_table()
 	_minato()
-	_ichigo()
+	await _ichigo()
+	_load_and_swap()
+	_linked()
 	await _kakashi()
 	_notes()
 	_xiyou()
@@ -34,13 +36,52 @@ func _minato() -> void:
 
 
 func _ichigo() -> void:
-	var a: XActor = _state([148]).actor(148)
-	XTianqiSkills.sync_learn(a)
-	_check("ichigo_without_hollow", not a.skill_ids.has(10528), a.skill_ids)
-	a.learn_skill(10537)
-	var lg := XBattleLogic.new()
-	lg.setup(2, XState.current, XBattleRandom.create("0000000000001025"))
-	_check("ichigo_battle_start", a.skill_ids.has(10528), a.skill_ids)
+	var s := _state([148])   # 走真实虚化升级入口，学会半完全状态当场就有真月牙天冲
+	s.set_variable(20, 28)
+	await _ce(9030)
+	XTianqiSkills.sync_learn(s.actor(148))
+	_check("ichigo_without_hollow", not s.actor(148).skill_ids.has(10537) and not s.actor(148).skill_ids.has(10528), s.actor(148).skill_ids)
+	s.set_variable(1569, 1)
+	await _ce(9030)
+	_check("ichigo_event_at_once", s.actor(148).skill_ids.has(10537) and s.actor(148).skill_ids.count(10528) == 1, s.actor(148).skill_ids)
+
+
+## 招被拿掉但条件已满足（旧档的样子）：直接改 skill_ids，不走学招
+func _strip(s: XState) -> void:
+	if not s.actor(148).skill_ids.has(10537):
+		s.actor(148).skill_ids.append(10537)
+	for row in [[103, 7088], [103, 7091], [148, 10528]]:
+		s.actor(row[0]).skill_ids.erase(row[1])
+
+
+func _all_there(s: XState) -> bool:
+	return s.actor(103).skill_ids.count(7088) == 1 and s.actor(103).skill_ids.count(7091) == 1 and s.actor(148).skill_ids.count(10528) == 1
+
+
+func _load_and_swap() -> void:
+	var s := _state([1, 103, 148])
+	_strip(s)
+	var t := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	_check("load_learned", t != null and not _all_there(s) and _all_there(t), t.actor(103).skill_ids if t != null else [])
+	s = _state([1, 103, 148])
+	for i in 5:
+		s.set_battle_slot(i, 1 if i == 0 else 0)
+	_strip(s)
+	XPartySkills.finish(s)
+	s.set_battle_slot(1, 103)
+	s.set_battle_slot(2, 148)
+	XPartySkills.finish(s)
+	_check("swap_learned", _all_there(s) and not s.actor(1).skill_ids.has(10528), s.actor(103).skill_ids)
+
+
+## 同一套补学的另外两人：触发技能学会当场就有
+func _linked() -> void:
+	for row in [[58, 5109, 10711], [156, 10033, 10739]]:
+		var a: XActor = _state([row[0]], 1).actor(row[0])
+		a.skill_ids.erase(row[1])
+		a.skill_ids.erase(row[2])
+		a.learn_skill(row[1])
+		_check("linked_%d" % row[0], a.skill_ids.count(row[2]) == 1, a.skill_ids)
 
 
 func _mp_line(list: Array) -> int:
@@ -69,10 +110,10 @@ func _set_mp(a: XActor, v: int) -> void:
 
 
 func _kakashi() -> void:
-	for row in [[1617, 35000, "3.5万"], [1618, 40000, "4万"]]:
+	for row in [[1617, 35000, "变强一些再来复制吧！（需要最大魔法 3.5 万）"], [1618, 40000, "变强一些再来复制吧！（需要最大魔法 4 万）"]]:
 		var a: XActor = _state([88]).actor(88)
 		var list := _nested(row[0])
-		_check("copy_%d_nested" % row[0], _mp_line(list) == row[1] and str(list).contains("需求" + row[2]), _mp_line(list))
+		_check("copy_%d_nested" % row[0], _mp_line(list) == row[1] and str(list).contains(row[2]) and not str(list).contains("需求"), _mp_line(list))
 		var codes := KEEP_CODES.filter(func(c): return c != 115)   # 选项去掉后五个分支挨个跑一遍
 		_set_mp(a, row[1] - 1)
 		await _ce(row[0], codes)
@@ -80,6 +121,37 @@ func _kakashi() -> void:
 		_set_mp(a, row[1])
 		await _ce(row[0], codes)
 		_check("copy_%d_at_line" % row[0], COPIES.all(func(i): return a.skill_ids.has(i)), [a.param(1), a.skill_ids.duplicate()])
+	await _copy_menu()
+
+
+## 流派选择（5883）菜单里点得开、真学到招；次数顶过 6 也不再放开；战斗里不出
+func _copy_menu() -> void:
+	var s := _state([88])
+	var a: XActor = s.actor(88)
+	var sc := XSkillScene.new()
+	add_child(sc)
+	sc.actor_index = 0
+	var use := [5883, 5921, 5922].map(func(i): return [a.skill_ids.has(i), sc.usable(XDB.rec("Skills", i))])
+	_check("menu_usable", use.all(func(r): return r[1]) and use[0][0], use)
+	sc.mode = "list"
+	sc.type_index = sc.types().find(4)
+	var list: Array = sc.entries()
+	for i in list.size():
+		if int(list[i].id) == 5883:
+			sc.index = i
+	s.clear_common_event()
+	sc.use_skill()
+	_check("menu_click", int(sc.current().get("id", 0)) == 5883 and sc.to_map and s.peek_common_event() == 1627, [sc.current().get("id", 0), s.peek_common_event()])
+	sc.queue_free()
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000001025"))
+	_check("menu_not_in_battle", not lg.battle_skills(a).any(func(x): return int(x.id) == 5883) and not lg.can_use(a, XDB.rec("Skills", 5883)))
+	var full := func(n: int) -> bool:   # 次数到 n 时，「不能再学」那条判断成不成立
+		for c in XTianqiOldSkills.edit(1627, XDB.rec("CommonEvents", 1627).list):
+			if int(c.code) == 111 and int(c.parameters[1]) == 1235 and int(c.parameters[3]) == 6:
+				return n >= 6 if int(c.parameters[4]) == 1 else n == 6
+		return false
+	_check("menu_count_cap", not full.call(5) and full.call(6) and full.call(9))
 
 
 func _notes() -> void:
@@ -100,5 +172,10 @@ func _xiyou() -> void:
 		s.actor(id).change_level_mv(80)
 	s.actor(148).learn_skill(10537)
 	XTianqiSkills.sync_learn(s.actor(148))
+	XTianqiSkills.sync_learn(s.actor(103))
+	XPartySkills.finish(s)
+	var t := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	_check("xiyou_148_same", t.actor(148).skill_ids.has(10537) and not t.actor(148).skill_ids.has(10528) and not s.actor(148).skill_ids.has(10528) and not t.actor(103).skill_ids.has(7088), t.actor(148).skill_ids)
+	_check("xiyou_menu_same", int(XDB.rec("Skills", 5883).occasion) == 1)
 	_check("xiyou_learn_same", not s.actor(103).skill_ids.has(7088) and not XTianqiSkills.cards_on(), s.actor(103).skill_ids)
 	_check("xiyou_copy_same", _mp_line(_nested(1617)) == 50000 and _mp_line(_nested(1618)) == 80000, [_mp_line(_nested(1617)), _mp_line(_nested(1618))])

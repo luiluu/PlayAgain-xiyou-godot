@@ -12,7 +12,8 @@ extends RefCounted
 ##   主招每回合都打成三招。启封压到 20%，判的就是刚掷的那个数
 ##   DROP（T899）：公共事件里设计稿已去掉的旧增益，逐条命令删，其余照跑
 ##   CE1617／1618 西西卡进阶三、四拷贝（T1025）：最大魔法门槛 5 万、8 万是原版面板的数，启封普通配装 55 级约 3.9 万、60 级约 4.5 万，
-##   按同样留一成余量的难度改成 3.5 万、4 万，提示里的数跟着改；50 级、60 级的限制在 CE1627，不动
+##   按同样留一成余量的难度改成 3.5 万、4 万，提示整句换；50 级、60 级的限制在 CE1627，不动
+##   CE1627 流派选择（5883，启封改成菜单里能点）：「不能再学」原版只判次数 ＝6，用进阶三把次数顶过 6 就又放开，改成 ≥6
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
@@ -33,8 +34,11 @@ const CE_TIANHU_CHAIN := [1406, 1407]
 const TIANHU_CHAIN_VAR := 1169
 const TIANHU_CHAIN_RATE := 20
 
-## 事件号 → [原门槛, 启封门槛, 原提示里的数, 启封提示里的数]
-const COPY_MP := {1617: [50000, 35000, "5万", "3.5万"], 1618: [80000, 40000, "8万", "4万"]}
+## 事件号 → [原门槛, 启封门槛, 启封提示]
+const COPY_MP := {1617: [50000, 35000, "变强一些再来复制吧！（需要最大魔法 3.5 万）"], 1618: [80000, 40000, "变强一些再来复制吧！（需要最大魔法 4 万）"]}
+const CE_COPY_MENU := 1627
+const COPY_COUNT_VAR := 1235
+const COPY_COUNT_MAX := 6
 
 const TIANHU := 104
 const TIANHU_WRONG := 93  # 原版抄错的角色号
@@ -104,6 +108,8 @@ static func edit(id: int, list: Array) -> Array:
 		return _tianhu_chain(list)
 	if COPY_MP.has(id):
 		return _copy_mp(list, COPY_MP[id])
+	if id == CE_COPY_MENU:
+		return _copy_menu(list)
 	if DROP.has(id) and XTianqiBase.TUNE_T899:
 		return list.filter(func(c): return not DROP[id].any(func(d): return _drops(c, d)))
 	return list
@@ -117,7 +123,17 @@ static func _copy_mp(list: Array, row: Array) -> Array:
 		if int(c.code) == 111 and int(p[0]) == 1 and int(p[2]) == 0 and int(p[3]) == int(row[0]):
 			p[3] = row[1]
 		elif int(c.code) == 401:
-			p[0] = str(p[0]).replace("需求" + row[2], "需求" + row[3])
+			if str(p[0]).contains("需求"):
+				p[0] = row[2]
+	return out
+
+
+static func _copy_menu(list: Array) -> Array:
+	var out := list.duplicate(true)
+	for c in out:
+		var p: Array = c.get("parameters", [])
+		if int(c.code) == 111 and int(p[0]) == 1 and int(p[1]) == COPY_COUNT_VAR and int(p[3]) == COPY_COUNT_MAX:
+			p[4] = 1  # ≥
 	return out
 
 
