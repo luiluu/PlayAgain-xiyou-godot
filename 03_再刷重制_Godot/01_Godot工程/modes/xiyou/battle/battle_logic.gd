@@ -373,7 +373,7 @@ func _turn_start_emit(entry: Dictionary) -> void:
 
 
 func _take_state_reserves() -> void:
-	for id in XStateEffects.take_reserves():
+	for id in XTianqiOldSkills.zhang_reserves(self, XStateEffects.take_reserves()):
 		XBattleCommonEvent.reserve(self, id, null, null, XStateEffects.reserve_hand(id))
 
 

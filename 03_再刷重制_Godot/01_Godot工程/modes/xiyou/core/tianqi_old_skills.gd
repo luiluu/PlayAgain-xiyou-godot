@@ -40,6 +40,19 @@ const CE_COPY_MENU := 1627
 const COPY_COUNT_VAR := 1235
 const COPY_COUNT_MAX := 6
 
+## 86 张三丰「三丰突破」：物理攻击门槛 [原版, 启封]；进攻太极（学会陆地神仙后替他出手的事件）拳形态那条判断读错了变量
+const CE_ZHANG := 1600
+const ZHANG_ATK := [15000, 12000]
+const ZHANG_CHOICE := "突破（物理攻击 1.2 万以上再点）"
+const CE_ZHANG_CAST := 1607
+const ZHANG_LAYER_VAR := 1204
+const ZHANG_HIT_VAR := 1205
+const ZHANG := 86
+const ZHANG_GOD := 5870
+const ZHANG_HITS := 8
+static var ZHANG_COUNT := true
+const CE_SHENNONG := 2500
+
 const TIANHU := 104
 const TIANHU_WRONG := 93  # 原版抄错的角色号
 const TIANHU_COPY := {10506: 7497, 10507: 7500}  # 对手那份里的副本 → 本人的招（已改写）
@@ -111,6 +124,14 @@ static func edit(id: int, list: Array) -> Array:
 		return _copy_mp(list, COPY_MP[id])
 	if id == CE_COPY_MENU:
 		return _copy_menu(list)
+	if id == CE_ZHANG:
+		return _zhang(list)
+	if id == CE_ZHANG_CAST:
+		return _zhang_cast(list)
+	if id == CE_SHENNONG:   # 原版会了圆满就再也升不到大圆满，还漏忘旧的那层；用西游档修好的那份
+		var ce := {"list": list.duplicate(true)}
+		XQilinxing._patch_ce_2500(ce)
+		return ce.list
 	if id == CE_TIDE and XTianqiBase.TUNE_T1021:
 		return _tide(list)
 	if DROP.has(id) and XTianqiBase.TUNE_T899:
@@ -128,6 +149,47 @@ static func _copy_mp(list: Array, row: Array) -> Array:
 		elif int(c.code) == 401:
 			if str(p[0]).contains("需求"):
 				p[0] = row[2]
+	return out
+
+
+static func _zhang(list: Array) -> Array:
+	var out := list.duplicate(true)
+	for c in out:
+		var p: Array = c.get("parameters", [])
+		if int(c.code) == 111 and int(p[0]) == 1 and int(p[3]) == ZHANG_ATK[0]:
+			p[3] = ZHANG_ATK[1]
+		elif int(c.code) == 102:
+			p[0][0] = ZHANG_CHOICE
+		elif int(c.code) == 402 and int(p[0]) == 0:
+			p[1] = ZHANG_CHOICE
+	return out
+
+
+## 太极剑形态数的是「造成 8 次伤害」（1205），太极拳形态原版错读成太极之力层数（1204）正好 8，几乎一次都不出手
+static func _zhang_cast(list: Array) -> Array:
+	var out := list.duplicate(true)
+	for c in out:
+		var p: Array = c.get("parameters", [])
+		if int(c.code) == 111 and int(p[0]) == 1 and int(p[1]) == ZHANG_LAYER_VAR and int(p[3]) == 8:
+			p[1] = ZHANG_HIT_VAR
+	return out
+
+
+## 太极进攻（敌人身上的状态 2009）每受一次伤害预约一次 1607。预约只有一格：几次伤害只算到一次，还会顶掉刚放的招自己带的事件
+## （太极拳的再施放和太极之力、队友带事件的招）。启封改成：没学会陆地神仙的不预约；学会的按真实次数数，满 8 次替他出手一次，
+## 每回合最多一次，出手当回合剩下的伤害不记
+static func zhang_reserves(logic, ids: Array) -> Array:
+	if not ZHANG_COUNT or not ids.has(CE_ZHANG_CAST) or not on():
+		return ids
+	var out := ids.filter(func(i): return i != CE_ZHANG_CAST)
+	var a: XActor = logic.state.actor(ZHANG)
+	if a == null or not logic.actors.has(a) or a.is_dead() or not a.skill_ids.has(ZHANG_GOD) or int(logic.get_meta("zhang_turn", -1)) == int(logic.turn):
+		return out
+	var n: float = logic.state.variable(ZHANG_HIT_VAR) + ids.count(CE_ZHANG_CAST)
+	logic.state.set_variable(ZHANG_HIT_VAR, minf(n, ZHANG_HITS - 1))   # 事件自己还会加 1，正好到 8
+	if n >= ZHANG_HITS:
+		logic.set_meta("zhang_turn", int(logic.turn))
+		XBattleCommonEvent.reserve_after(logic, CE_ZHANG_CAST)
 	return out
 
 
