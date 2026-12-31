@@ -1441,6 +1441,8 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 			var cur := XTianqiSkills.heal_cut_pct(holder, id)
 			if int(holder.state_turns.get(id, 1)) > 1:
 				return "当前受疗 −%d%%，下回合 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [cur, maxi(0, cur - decay), step, cap]
+			if XTianqiSkills.heal_cut_one_turn(holder, id):  # 首领减半后只留当回合，等不到加深（T1020 小修）
+				return "当前受疗 −%d%%；吸血不受影响" % cur
 			return "当前受疗 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [cur, step, cap]
 		return "受疗 −%d%%，下回合 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [base, maxi(0, base - decay), step, cap]
 	if XTianqiGear.touches_xiandao_state(id):

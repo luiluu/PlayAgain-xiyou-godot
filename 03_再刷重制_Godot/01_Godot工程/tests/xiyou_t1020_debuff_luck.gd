@@ -401,7 +401,26 @@ func _kinds() -> void:
 		flipped.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 2, "value": 0.5}]
 		flipped.note = ""
 		_check("data_flip_%d" % id, XSideStatus.bad_state(flipped) and XSideStatus.debuff_tab(flipped))
-	for id in [833, 1400, 1423, 2787, 1789]:  # 自己付的代价和写明不可驱散的：负面色、洗不掉
+	# 自己付的代价按同一条规则重算，和名单一条不差（T1020 小修）
+	var camps: Dictionary = preload("res://tests/virtual_player/t1020_state_kind_dump.gd").camps()
+	var cost := []
+	for id in camps:
+		var c: Dictionary = camps[id]
+		var by_source: bool = XTianqiSkills.control_state(id) and c.get("own", []).all(func(x): return str(x).ends_with("序列") or str(x).ends_with("self_states"))
+		if c.has("foe") or by_source or id == 969 or not XSideStatus.bad_state(XDB.rec("States", id)):
+			continue
+		if XSideStatus.UNCLEARABLE.has(id) or not XSideStatus.is_perm_state(XDB.rec("States", id)):
+			cost.append(id)
+	cost.sort()
+	_check("cost_rule", cost == XSideStatus.UNCLEARABLE.filter(func(x): return not x in [833, 2787]), cost)
+	_check("cost_not_foe", camps.get(844, {}).get("own", []).is_empty() and camps.get(1353, {}).get("own", []).is_empty())
+	# 首领身上 1 回合的重伤：状态栏不写加深；小怪、我方照写
+	e.add_state(53)
+	a.add_state(53)
+	_check("wound_text", int(e.state_turns[53]) == 1 and XTianqiGearCard.state_text(XDB.rec("States", 53), e) == "当前受疗 −40%；吸血不受影响" and XTianqiGearCard.state_text(XDB.rec("States", 53), a).contains("加重"), [e.state_turns.get(53), XTianqiGearCard.state_text(XDB.rec("States", 53), e)])
+	e.remove_state(53)
+	a.remove_state(53)
+	for id in XSideStatus.UNCLEARABLE + [1789]:  # 自己付的代价和写明不可驱散的：负面色、洗不掉
 		_check("cost_%d" % id, XSideStatus.bad_state(XDB.rec("States", id)) and not XTianqiElementEffects.cleanseable_debuff(id))
 	for id in [637, 651, 2567, 1271, 527]:
 		_check("good_%d" % id, not XSideStatus.bad_state(XDB.rec("States", id)))
