@@ -594,7 +594,7 @@ static func apply(logic, u, skill: Dictionary, t) -> Array:
 	var borrow := int(action.get("borrow", -1))
 	var spear: bool = bool(action.get("spear", false))
 	if not XTianqiLedger.is_recast(logic) and ((is_main(id) and (id == MAIN[3] or (borrow == 3 and spear))) or (id == RANDOM[3] and spear)):
-		if not (_tq() and (_boss(t) or int(seal_turn.get(t, -99)) > logic.turn - 3)):  # 天启篇：首领不封，同一目标 3 回合内只封一次
+		if not (_tq() and (_boss(t) or int(seal_turn.get(t, -99)) > logic.turn - 3)) and XTianqiCombat.foe_lands(logic, u, t, SEAL):  # 天启篇：首领不封，同一目标 3 回合内只封一次
 			logic._state_add(t, SEAL)
 			if _tq() and t.state_ids.has(SEAL):
 				seal_turn[t] = logic.turn

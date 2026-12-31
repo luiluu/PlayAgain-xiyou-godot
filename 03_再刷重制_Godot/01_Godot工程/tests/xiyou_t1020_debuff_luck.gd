@@ -74,10 +74,10 @@ func _state(lg: XBattleLogic, u: XBattler, t: XBattler, id: int, v1: float, roll
 
 
 ## 效果 32：降得下去吗
-func _down(lg: XBattleLogic, u: XBattler, t: XBattler, pid: int, roll: float, certain := true) -> bool:
+func _down(lg: XBattleLogic, u: XBattler, t: XBattler, pid: int, roll: float) -> bool:
 	t.buffs[pid] = 0
 	_roll(lg, roll)
-	var got := lg.add_debuff_effect(u, t, pid, 3, {}, certain) and t.buffs[pid] < 0
+	var got := lg.add_debuff_effect(u, t, pid, 3) and t.buffs[pid] < 0
 	t.buffs[pid] = 0
 	return got
 
@@ -105,6 +105,10 @@ func _run() -> void:
 	_foe_to_us()
 	_same_side()
 	_old()
+	_direct()
+	_zhanchen()
+	_low_floors()
+	_kinds()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -114,16 +118,25 @@ func _run() -> void:
 
 
 func _table() -> void:
-	for p in [[0, 231.0], [1, 231.0], [5, 359.0], [18, 1361.0], [28, 2578.2], [30, 2995.0], [36, 2995.0]]:
-		_check("std_%d" % p[0], is_equal_approx(XTianqiCombat.std_luck_at(p[0]), p[1]), XTianqiCombat.std_luck_at(p[0]))
+	# 锚点直接对基准线表：L 变的那一层，运行时要一模一样（表换了没跑 --sync-luck 这里就红）
+	var src: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../00_设计/启封调怪/基准线_试算.json"))).base
+	var prev := -1.0
+	for f in range(1, 1 + src.size()):
+		if not src.has(str(f)):
+			continue
+		for d in src[str(f)]:
+			var l := float(src[str(f)][d].L)
+			if l != prev or f >= 30:
+				_check("std_src_%d_%s" % [f, d], is_equal_approx(XTianqiCombat.std_luck_at(f), l), [XTianqiCombat.std_luck_at(f), l])
+		prev = float(src[str(f)].values()[0].L)
 	var lg := _logic(464)
 	var a: XActor = lg.actors[0]
 	var e: XEnemy = lg.enemies[0]
 	var std := XTianqiCombat.std_luck(lg)
-	_check("std_floor28", is_equal_approx(std, 2578.2), std)
+	_check("std_floor28", is_equal_approx(std, XTianqiCombat.std_luck_at(28)), std)
 	for m in [1.0, 1.4, 0.6, 9.0, 0.0]:
 		_luk(a, roundf(std * m))
-		var d := clampf((a.luk - 2578.2) / 2578.2 * 0.25, -0.25, 0.25)
+		var d := clampf((a.luk - std) / std * 0.25, -0.25, 0.25)
 		_check("mult_%.1f" % m, absf(a.luk / std - m) < 0.1 * maxf(1.0, m) and is_equal_approx(lg._luk_rate(a, e), 1.0 + d) and is_equal_approx(lg._luk_rate(e, a), 1.0 - d), [a.luk, lg._luk_rate(a, e), lg._luk_rate(e, a)])
 		_check("certain_%.1f" % m, lg._luk_rate(a, e, true) == 1.0 and lg._luk_rate(e, a, true) == 1.0)
 	lg.end_battle()
@@ -167,8 +180,7 @@ func _foe_to_us() -> void:
 		_check("us_down_r50", _down(lg, e, a, 3, 0.499) and not _down(lg, e, a, 3, 0.501)))
 	_with_trait(a, rec, XBattler.TRAIT_DEBUFF_RATE, 3, 0.0, func():
 		_check("us_down_r100", not _down(lg, e, a, 3, 0.0)))
-	# 自己先掷过几率的（心魔战颤）仍看幸运
-	_check("us_down_pct", _down(lg, e, a, 3, 0.749, false) and not _down(lg, e, a, 3, 0.751, false))
+	_check("us_down_pct", is_equal_approx(lg.debuff_chance(e, a, 3, 0.45), 0.45 * 0.75), lg.debuff_chance(e, a, 3, 0.45))
 	# 我方打首领：抗性 50%／100%、免疫、普攻附带
 	var er := e.data()
 	_with_trait(e, er, XBattler.TRAIT_STATE_RATE, POISON, 0.5, func():
@@ -213,3 +225,187 @@ func _old() -> void:
 			_check(k + "sure_ignores_rate", _state(lg, e, a, POISON, 1.0, HIGH, 0)))
 		lg.end_battle()
 	XTianqiCombat.DEBUFF_LUCK = true
+
+
+## 直接挂状态的入口（T1020 返修 1）：命中被动、行动收尾、装备「命中时」、动作序列，同一条判定。普通附加骰固定 0.09，抗性 0 都挂、有效度 0 都不挂、免疫都不挂
+func _direct() -> void:
+	var lg := _logic(464)
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var er := e.data()
+	var id := POISON
+	var rows := {
+		"rate100": func(roll): return _lands(lg, a, e, id, 1.0, roll),
+		"rate50": func(roll): return _lands(lg, a, e, id, 0.5, roll),
+	}
+	_check("direct_free", rows.rate100.call(HIGH) and rows.rate50.call(0.09) and not rows.rate50.call(0.63))
+	_with_trait(e, er, XBattler.TRAIT_STATE_RATE, id, 0.5, func():
+		_check("direct_r50", rows.rate100.call(0.499) and not rows.rate100.call(0.501) and rows.rate50.call(0.18) and not rows.rate50.call(0.32)))
+	_with_trait(e, er, XBattler.TRAIT_STATE_RATE, id, 0.0, func():
+		_check("direct_r100", not rows.rate100.call(0.0) and not rows.rate50.call(0.0)))
+	_with_trait(e, er, XBattler.TRAIT_STATE_RESIST, id, 1.0, func():
+		_check("direct_immune", not rows.rate100.call(0.0) and not rows.rate50.call(0.0)))
+	_check("direct_ally", _lands(lg, a, lg.actors[1], id, 1.0, HIGH) and not _lands(lg, a, lg.actors[1], id, 0.5, 0.51))
+	# 真入口：on_hit（晴明封禁之术、沙僧流沙…：表里每一条带 state／stack／pick 的），有效度 0 一条都不能挂
+	var acts: Dictionary = XTianqiSkills.data().get("actors", {})
+	var n := 0
+	var free := 0
+	for key in acts:
+		for row in acts[key].get("on_hit", []):
+			var ids: Array = [row.state] if row.has("state") else ([row.stack.state] if row.has("stack") else row.get("pick", []))
+			if ids.is_empty():
+				continue
+			n += 1
+			for zero in [false, true]:
+				var u := _actor_as(lg, int(key), row.get("need", ""))
+				if u == null:
+					continue
+				var f := {"targets": [e], "on_hit_done": []}
+				for x in ids:
+					if e.state_ids.has(int(x)):
+						e.remove_state(int(x))
+				var trs := ids.map(func(x): return {"code": XBattler.TRAIT_STATE_RATE, "dataId": int(x), "value": 0.0})
+				if zero:
+					er.traits.append_array(trs)
+					e.param_mark_dirty()
+				_roll(lg, 0.0)
+				XTianqiSkills._on_hit(lg, u, XDB.rec("Skills", int(row.skills[0])), e, f)
+				var got := ids.any(func(x): return e.state_ids.has(int(x)))
+				if zero:
+					for tr in trs:
+						er.traits.erase(tr)
+					e.param_mark_dirty()
+					_check("on_hit_%s_%d_zero" % [key, int(ids[0])], not got, row)
+				elif got:
+					free += 1
+	_check("on_hit_rows", n > 0 and free > 0, [n, free])
+	# 行动收尾 foe_states
+	var m := 0
+	for sid in XTianqiSkills._skills:
+		var fs: Array = XTianqiSkills.spec(int(sid)).get("foe_states", [])
+		for r in fs:
+			m += 1
+			var st := int(r.state)
+			var tr := {"code": XBattler.TRAIT_STATE_RATE, "dataId": st, "value": 0.0}
+			_roll(lg, 0.0)
+			XTianqiSkills._foe_states(lg, a, XDB.rec("Skills", int(sid)))
+			var got1 := e.state_ids.has(st)
+			e.remove_state(st)
+			er.traits.append(tr)
+			e.param_mark_dirty()
+			XTianqiSkills._foe_states(lg, a, XDB.rec("Skills", int(sid)))
+			_check("foe_states_%s" % sid, not e.state_ids.has(st), [got1, r])
+			er.traits.erase(tr)
+			e.param_mark_dirty()
+	_check("foe_states_rows", m > 0, m)
+	# 能力下降直接挂
+	_with_trait(e, er, XBattler.TRAIT_DEBUFF_RATE, 3, 0.0, func():
+		_check("direct_down_r100", not XTianqiCombat.foe_debuff_lands(lg, a, e, 3)))
+	_check("direct_down_free", XTianqiCombat.foe_debuff_lands(lg, a, e, 3) and XTianqiCombat.foe_debuff_lands(lg, null, e, 3))
+	lg.end_battle()
+	# 西游档：入口恒放行
+	var old := _logic(464, false)
+	_with_trait(old.enemies[0], old.enemies[0].data(), XBattler.TRAIT_STATE_RATE, id, 0.0, func():
+		_check("direct_xiyou", XTianqiCombat.foe_lands(old, old.actors[0], old.enemies[0], id) and XTianqiCombat.foe_debuff_lands(old, old.actors[0], old.enemies[0], 3)))
+	old.end_battle()
+
+
+func _lands(lg: XBattleLogic, u: XBattler, t: XBattler, id: int, rate: float, roll: float) -> bool:
+	_roll(lg, roll)
+	return XTianqiCombat.foe_lands(lg, u, t, id, rate, {}, {}, roll)
+
+
+## 借名单里第一个人的身子当 key 号角色，只为过 on_hit 的角色号；要专属物的先看 owns，过不了就跳过
+func _actor_as(lg: XBattleLogic, key: int, need) -> XActor:
+	var u: XActor = lg.state.actor(key) if lg.state.actors.has(key) else null
+	if u == null:
+		XTianqi._joining = true
+		lg.state.add_actor(key)
+		XTianqi._joining = false
+		u = lg.state.actor(key)
+	if u == null or (str(need) != "" and not XTianqiSkills.owns(u, need)):
+		return null
+	return u
+
+
+## 沾尘：45% × 幸运倍数 × 有效度 × 不染 × 曜岳，一次总几率，刷新同一掷（小o P2-1）
+func _zhanchen() -> void:
+	var lg := _logic(469)
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var c := {"p": {"debuff_params": [2], "debuff_turns": 2, "chance_pct": 45}}
+	var std := XTianqiCombat.std_luck(lg)
+	for w in [[0.0, 56.25], [9.0, 33.75]]:
+		_luk(a, roundf(std * w[0]))
+		var p := 45.0 * lg._luk_rate(e, a)
+		_check("zc_luck_%s" % w[0], absf(p - w[1]) < 0.6, [p, a.luk])
+		for refresh in [false, true]:
+			for hit in [true, false]:
+				a.buffs[2] = -1 if refresh else 0
+				a.buff_turns[2] = 1 if refresh else 0
+				XTianqiXinmoTraits.force_roll = p - 0.01 if hit else p + 0.01
+				XTianqiXinmoTraits.force_param = 0
+				XTianqiXinmoTraits._zhanchen(lg, c, e, a)
+				_check("zc_%s_%s_%s" % [w[0], refresh, hit], (a.buff_turns[2] == 2 and a.buffs[2] == -1) == hit, [a.buffs[2], a.buff_turns[2]])
+	a.buffs[2] = 0
+	XTianqiXinmoTraits.force_roll = -1.0
+	XTianqiXinmoTraits.force_param = -1
+	lg.end_battle()
+
+
+## 低层（1、5、10 层）：敌人的必中减益招也看抗性，写几率的只在 0.75～1.25 倍之间，角色幸运 0 和极高都不出界（小o P3-2）
+func _low_floors() -> void:
+	for f in [1, 5, 10]:
+		var lg := _logic(int(XGuardianRework.TROOPS[f]))
+		var a: XActor = lg.actors[0]
+		var e: XEnemy = lg.enemies[0]
+		var rec := XDB.rec("Actors", a.actor_id)
+		_check("low%d_sure" % f, _state(lg, e, a, POISON, 1.0, HIGH, 0))
+		_with_trait(a, rec, XBattler.TRAIT_STATE_RATE, POISON, 0.5, func():
+			_check("low%d_sure_r50" % f, _state(lg, e, a, POISON, 1.0, 0.499, 0) and not _state(lg, e, a, POISON, 1.0, 0.501, 0)))
+		for w in [[0.0, 1.25], [10000000.0, 0.75]]:
+			_luk(a, w[0])
+			_check("low%d_luck%d" % [f, w[0]], absf(lg._luk_rate(e, a) - w[1]) < 0.001 and absf(lg._luk_rate(a, e) - (2.0 - w[1])) < 0.001, [a.luk, lg._luk_rate(e, a)])
+		lg.end_battle()
+
+
+## 状态分类：界面、净化、首领减半、减益抵抗同一个答案（返修 1 第 5 条）
+func _kinds() -> void:
+	var lg := _logic(464)
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var diff := []
+	for i in range(XDB.table("States").size()) + range(XDB.table("States").size(), 20000):  # 连表外的启封新状态（10801 起、11501 起、10940 起）
+		var st := XDB.rec("States", i)
+		if i <= 1 or st.is_empty() or str(st.get("name", "")) == "":
+			continue
+		var bad := XSideStatus.bad_state(st)
+		var tab := XSideStatus.state_kind(st, false) == "减益"
+		if XSideStatus.is_negative_kind(st) != bad or (XBossStatus.kind_of(st) == "Debuff") != tab or (XBossStatus.panel_kind(st) == "Debuff") != tab or XSmartAI.harmful_state(i) != tab \
+				or XTianqiRunewords.is_debuff_state(i) != tab or XTianqiQiyinRule.debuff_state(i) != tab or XTianqiSuits.cleanseable_debuff(i) != tab \
+				or XTianqiElementEffects.cleanseable_debuff(i) != (tab and i != XTianqiElementEffects.ST_HOLY):
+			diff.append(i)
+	_check("kinds_same", diff.is_empty(), diff)
+	XImportedBalance.set_acting(a)
+	for p in [[1832, "恨锁天地"], [1397, "乾坤挪移"], [1752, "岩脊"], [1093, "笔记本的歌词"], [1372, "阴阳五雷"], [53, "重伤"], [241, "极致冰冷"], [91, "出血"], [935, "恶拳标记"], [1067, "戮仙印记"]]:
+		var st := XDB.rec("States", p[0])
+		_check("bad_" + p[1], XSideStatus.bad_state(st))
+		if int(st.get("autoRemovalTiming", 0)) > 0:
+			_check("half_" + p[1], XTianqiSkills.boss_turns(e, p[0], 3) == 2, XTianqiSkills.boss_turns(e, p[0], 3))
+	XImportedBalance.set_acting(null)
+	# 分类跟着数据走：碎情、生门、时间行走、必中这几条现在对敌人是好事，归增益；数据改成坏事就自动变减益，不靠写死的号
+	for id in [803, 1062, 1517, 527]:
+		var good := XDB.rec("States", id)
+		_check("data_good_%d" % id, not XSideStatus.bad_state(good) and not XSideStatus._TIANQI_KIND_OVERRIDE.has(id), good.get("name", ""))
+		var flipped := good.duplicate(true)
+		flipped.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 2, "value": 0.5}]
+		flipped.note = ""
+		_check("data_flip_%d" % id, XSideStatus.bad_state(flipped) and XSideStatus.debuff_tab(flipped))
+	for id in [833, 1400, 1423, 2787, 1789]:  # 自己付的代价和写明不可驱散的：负面色、洗不掉
+		_check("cost_%d" % id, XSideStatus.bad_state(XDB.rec("States", id)) and not XTianqiElementEffects.cleanseable_debuff(id))
+	for id in [637, 651, 2567, 1271, 527]:
+		_check("good_%d" % id, not XSideStatus.bad_state(XDB.rec("States", id)))
+	lg.end_battle()
+	var old := _logic(464, false)
+	_check("kinds_xiyou_old", not XSideStatus.unified() and not XBattleEval.harmful_state(53) and XBossStatus.kind_of(XDB.rec("States", 24)) == "Debuff")
+	old.end_battle()

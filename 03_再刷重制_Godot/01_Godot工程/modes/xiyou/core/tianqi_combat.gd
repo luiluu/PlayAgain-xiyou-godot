@@ -632,6 +632,38 @@ static func foe_debuff(logic, u, t) -> bool:
 	return (u is XActor) != (t is XActor) and debuff_luck_on(logic)
 
 
+## 一个状态挂到对手身上的总几率（T1020 返修 1）：rate（1＝必定）× 状态有效度 × 幸运倍数，写明几率的再乘该系元素通过率（T891）；免疫为 0。
+## 技能效果 21 有自己的一份（还带符文之语的命中加成）；命中被动、行动收尾、装备「命中时」、开场状态、动作序列 ADD STATE 这些直接挂的都问这里。
+## 西游档、开关关、自己人之间、没有出手方：原样返回 rate。阵亡不归这里（各条即死自己判）
+static func foe_rate(logic, u, t, id: int, rate := 1.0, skill := {}, row := {}) -> float:
+	if id == XBattleLogic.DEATH_STATE or u == null or t == null or not foe_debuff(logic, u, t) or XAlienBattle.forced_state(t, id):
+		return rate
+	if (t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) or XTianqiRunewordSigs.blocks_state(t, id) or XTianqiSuits.blocks_state(t, id)) and not XTianqiPlagueAlien.forced_state(t, id):
+		return 0.0
+	var p: float = rate * logic.state_rate(t, id) * debuff_luck(logic, u, t, rate >= 1.0)
+	if rate < 1.0 and p > 0.0 and not XBattleLogic.is_item(skill):
+		p *= XTianqiElementEffects.old_state_through(logic, u, t, skill, id, row)
+	return p
+
+
+## 同上，直接问挂不挂得上。roll＝调用处已经掷好的 0～1（只用于写明几率的）；不给就在需要时掷一次，必定且没被抗性扣的不掷
+static func foe_lands(logic, u, t, id: int, rate := 1.0, skill := {}, row := {}, roll := -1.0) -> bool:
+	var p := foe_rate(logic, u, t, id, rate, skill, row)
+	if p >= 1.0:
+		return true
+	if p <= 0.0:
+		return false
+	return (roll if roll >= 0.0 and rate < 1.0 else logic._float("foe_state")) < p
+
+
+## 能力下降直接挂到对手身上（不走 add_debuff_effect 的几处）
+static func foe_debuff_lands(logic, u, t, pid: int) -> bool:
+	if u == null or not foe_debuff(logic, u, t):
+		return true
+	var p: float = logic.debuff_chance(u, t, pid)
+	return p >= 1.0 or (p > 0.0 and logic._float("foe_debuff") < p)
+
+
 ## 写明几率的倍数＝1＋(出手方−目标)÷标准幸运×swing，限在 1±swing。敌人的幸运一律当成这一层的标准幸运，不读面板
 static func debuff_luck(logic, u, t, certain: bool) -> float:
 	if certain or (u is XActor) == (t is XActor):

@@ -671,9 +671,12 @@ func _battle_start_states_now(list = null) -> void:
 	for a in (actors if list == null else list):
 		XTianqiElements.hold(a)  # T943：开战状态没有行动者，记下是谁带来的
 		for tag in a.battle_start_state_tags():
-			if _float("start_state") * 100.0 >= float(tag[2]):
+			var start_roll := _float("start_state")
+			var foe_tag: bool = str(tag[0]) in ["StartRomEmePushState", "StartAEPushState"] and XTianqiCombat.debuff_luck_on(self)
+			if start_roll * 100.0 >= float(tag[2]) and not foe_tag:
 				continue
 			var sid := int(tag[1])
+			var start_p := float(tag[2]) / 100.0  # 启封（T1020 返修 1）：挂给对面的看目标抗性、免疫、幸运
 			match str(tag[0]):
 				"StartPushState":
 					_state_add(a, sid)
@@ -684,13 +687,18 @@ func _battle_start_states_now(list = null) -> void:
 				"StartRomEmePushState":
 					var foes := alive(enemies)
 					if not foes.is_empty():
-						_state_add(foes[_mod(foes.size(), "start_enemy")], sid)
+						var foe: XBattler = foes[_mod(foes.size(), "start_enemy")]
+						if not foe_tag or XTianqiCombat.foe_lands(self, a, foe, sid, start_p, {}, {}, start_roll):
+							_state_add(foe, sid)
 				"StartRomPushState":
 					var all: Array = actors + alive(enemies)
-					_state_add(all[_mod(all.size(), "start_any")], sid)
+					var any: XBattler = all[_mod(all.size(), "start_any")]
+					if XTianqiCombat.foe_lands(self, a, any, sid):  # 几率上面已经掷过；抽到自己人照挂
+						_state_add(any, sid)
 				"StartAEPushState":
 					for e in alive(enemies):
-						_state_add(e, sid)
+						if not foe_tag or XTianqiCombat.foe_lands(self, a, e, sid, start_p, {}, {}, start_roll):
+							_state_add(e, sid)
 				"StartWTPushState":
 					for x in actors:
 						_state_add(x, sid)
@@ -4351,7 +4359,10 @@ func _push_rows(u: XBattler, t: XBattler, sign: float, skill := {}, hit_row := {
 		rows = []  # 天启篇弱者专属词条 娜莎「连环电」（T882）：传出去的电不再判附加状态
 	for row in rows:
 		var push_roll := _float("push_state") * 100.0
-		if push_roll < float(row.probability):
+		if sign > 0.0 and XTianqiCombat.foe_debuff(self, u, t):  # 启封（T1020 返修 1）：装备、被动的「命中时挂」和技能同一条判定（抗性、免疫、幸运、该系通过率）
+			if XTianqiCombat.foe_lands(self, u, t, int(row.stateId), float(row.probability) / 100.0, skill, hit_row, push_roll / 100.0):
+				_push_row_state(t, int(row.stateId))
+		elif push_roll < float(row.probability):
 			if sign > 0.0 and float(row.probability) < 100.0:  # 启封（T891）：写明几率的该系状态看目标该系抗性，技能、装备一样；掷中了才算，不挪随机
 				var through := XTianqiElementEffects.old_state_through(self, u, t, skill, int(row.stateId), hit_row)
 				if through < 1.0 and push_roll >= float(row.probability) * through:

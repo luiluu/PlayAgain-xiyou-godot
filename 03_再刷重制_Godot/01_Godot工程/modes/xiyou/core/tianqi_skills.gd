@@ -2025,7 +2025,7 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 				if not pd.has(t):
 					pd.append(t)
 					f.pick_done = pd
-					if XTianqiElementEffects.old_state_lands(logic, u, t, skill, int(pk.foe), r.get("best_row", {})):  # T891：看该系抗性
+					if XTianqiElementEffects.old_state_lands(logic, u, t, skill, int(pk.foe), r.get("best_row", {})) and XTianqiCombat.foe_lands(logic, u, t, int(pk.foe)):  # T891：看该系抗性；T1020 返修 1：再看状态抗性、免疫
 						logic.sequence_add_state(t, int(pk.foe))
 			if pk.has("self") and not bool(f.get("pick_self_done", false)):
 				f.pick_self_done = true
@@ -2597,9 +2597,9 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 			var base := int(XDB.rec("States", id).get("maxTurns", 0))
 			if t.is_state_affected(id) and int(t.state_turns.get(id, 0)) == base:
 				t.state_turns[id] = base + int(r.get("turns", 1))
-		if r.has("state") and t.is_alive() and logic._float("tianqi_skill_on_hit") < float(r.get("rate", 0.0)):
+		if r.has("state") and t.is_alive() and XTianqiCombat.foe_lands(logic, u, t, int(r.state), float(r.get("rate", 0.0)), skill, {}, logic._float("tianqi_skill_on_hit")):  # T1020 返修 1：和技能效果同一条判定
 			t.add_state(int(r.state))
-		if r.has("stack") and t.is_alive() and (not r.stack.has("rate") or logic._float("tianqi_skill_on_hit") < float(r.stack.rate)):  # 叠层（曹操霸道真气）：层数记在目标 state_data，封顶 cap（cap_with 专属物提高）；rate 按几率多叠（白晶晶毒吻）
+		if r.has("stack") and t.is_alive() and XTianqiCombat.foe_lands(logic, u, t, int(r.stack.state), float(r.stack.get("rate", 1.0)), skill, {}, logic._float("tianqi_skill_on_hit") if r.stack.has("rate") else -1.0):  # 叠层（曹操霸道真气）：层数记在目标 state_data，封顶 cap（cap_with 专属物提高）；rate 按几率多叠（白晶晶毒吻）
 			var sk: Dictionary = r.stack
 			var cap := int(sk.get("cap", 1))
 			for k in sk.get("cap_with", {}):
@@ -2610,9 +2610,11 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 				t.state_data[key] = 0
 			t.state_data[key] = mini(cap, int(t.state_data.get(key, 0)) + int(sk.get("add", 1)))
 			t.add_state(int(sk.state))
-		if r.has("pick") and t.is_alive() and not (r.pick as Array).is_empty() and logic._float("tianqi_skill_on_hit") < float(r.get("rate", 1.0)):
+		if r.has("pick") and t.is_alive() and not (r.pick as Array).is_empty() and (XTianqiCombat.foe_debuff(logic, u, t) or logic._float("tianqi_skill_on_hit") < float(r.get("rate", 1.0))):
 			var pick: Array = r.pick  # 从几个状态里随机挂一个（晴明尸鬼尽封随机封一项属性）
-			t.add_state(int(pick[mini(pick.size() - 1, int(logic._float("tianqi_skill_on_hit") * pick.size()))]))
+			var got := int(pick[mini(pick.size() - 1, int(logic._float("tianqi_skill_on_hit") * pick.size()))])
+			if not XTianqiCombat.foe_debuff(logic, u, t) or XTianqiCombat.foe_lands(logic, u, t, got, float(r.get("rate", 1.0)), skill):
+				t.add_state(got)
 	if not f.is_empty():
 		f.on_hit_done = done
 
@@ -2875,7 +2877,7 @@ static func _self_heal(u, skill: Dictionary, logic = null) -> void:
 ## - extend_self [{state, turns, need}]：打到目标、自己带着这个状态时多 turns 回合（巨剑术延长酒神，三剑只算主招这一次）
 ## - end_states [{state, need, to}]：放完挂状态，to＝target 挂给打到的目标（复活招要等人站起来才挂得上），不写挂自己
 ## - cast_grow 键：成长次数 +1，同一套 grow 规则（希格雯每 every 次涨 per）
-static func _end_self(u, f: Dictionary) -> void:
+static func _end_self(logic, u, f: Dictionary) -> void:
 	var sp := spec(int(f.skill.get("id", 0)))
 	for id in sp.get("consume_self", []):
 		if u.is_state_affected(int(id)):
@@ -2889,7 +2891,7 @@ static func _end_self(u, f: Dictionary) -> void:
 		if r.has("need") and not owns(u, r.need):
 			continue
 		for t in (f.targets if str(r.get("to", "")) == "target" else [u]):
-			if t.is_alive():
+			if t.is_alive() and XTianqiCombat.foe_lands(logic, u, t, int(r.state)):  # 挂给打到的敌人时看抗性、免疫（T1020 返修 1）；自己和队友照挂
 				t.add_state(int(r.state))
 	if sp.has("cast_grow") and u is XActor:
 		_grow_add(u, str(sp.cast_grow))
@@ -3002,7 +3004,7 @@ static func _foe_states(logic, u, skill: Dictionary) -> void:
 		return
 	for r in spec(int(skill.get("id", 0))).get("foe_states", []):
 		for e in logic.alive(logic.enemies):
-			if logic._float("tianqi_skill_on_hit") < float(r.get("rate", 1.0)):
+			if XTianqiCombat.foe_lands(logic, u, e, int(r.state), float(r.get("rate", 1.0)), skill, {}, logic._float("tianqi_skill_on_hit")):  # T1020 返修 1
 				e.add_state(int(r.state))
 
 
@@ -3187,7 +3189,7 @@ static func end_action(logic, u, skill) -> Array:
 			XTianqiWeakB1C.note_drain(logic, u, f.skill, float(u.tp))  # 弱者专属词条 天蓬「天蓬神力」（T857）：耗掉的 TP 一半存成余气
 			u.tp = 0.0  # 技能行 tp_drain：放完耗光 TP（天蓬神霄净世诀）
 		_consume(logic, u, f)
-		_end_self(u, f)
+		_end_self(logic, u, f)
 		_charge(logic, u, f)
 		_ally_state(logic, u, f.skill)
 		_foe_drain(logic, u, f.skill)

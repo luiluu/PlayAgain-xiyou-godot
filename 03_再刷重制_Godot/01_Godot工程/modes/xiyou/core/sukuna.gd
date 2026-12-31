@@ -383,7 +383,9 @@ static func _add_layer(logic, a, t) -> void:
 		_layers(logic, t, int(d.layers) + 1)
 
 
-static func _wound(logic, t) -> void:
+static func _wound(logic, a, t) -> void:
+	if not XTianqiCombat.foe_lands(logic, a, t, WOUND):
+		return
 	logic._state_add(t, WOUND)
 	target_data(t).wound_until = round + 1
 
@@ -517,7 +519,7 @@ static func apply(logic, a, skill: Dictionary, t) -> Array:
 	var hit: bool = used and landed
 	var layers := int(cast.layers) if not cast.is_empty() else int(target_data(t).layers)
 	if hit and slash(id) and layers >= 2:
-		_wound(logic, t)
+		_wound(logic, a, t)
 	if not cast.is_empty() and hit:
 		cast.hit = true
 	if id == 10232:

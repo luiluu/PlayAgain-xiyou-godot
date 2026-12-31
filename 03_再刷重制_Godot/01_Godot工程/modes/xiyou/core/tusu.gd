@@ -416,7 +416,7 @@ static func apply_cuoshi(logic, e) -> bool:
 	var rate := XGuyu.curve(lv, [0.85, 0.70], [20, 60]) if hyper else XGuyu.curve(lv, [0.90, 0.80], [20, 60])
 	var until := r + (2 if hyper else 1)
 	var sid := state_id("cuoshi2" if hyper else "cuoshi")
-	if sid <= 0 or _resist(e, sid):
+	if sid <= 0 or _resist(e, sid) or not XTianqiCombat.foe_lands(logic, tusu(), e, sid):
 		return false
 	var c = _cuoshi.get(e)
 	var max_stack := 2 if has_kairen("hammer") else 1
@@ -431,7 +431,11 @@ static func apply_cuoshi(logic, e) -> bool:
 	for k in ["cuoshi", "cuoshi2"]:
 		_set_state(logic, e, state_id(k), false)
 	logic._state_add(e, sid)
-	if not hyper and logic._float("tusu_stun") < ((0.0 if XTianqiCombat.boss_or(e, e.boss_difficulty_boss) or _hyper(e) else 0.1) if _tq() else logic.state_rate(e, STUN_STATE)) and not _resist(e, STUN_STATE):  # 天启篇：10% 击晕，首领无效
+	if not hyper:
+		var roll: float = logic._float("tusu_stun")
+		var p := (0.0 if XTianqiCombat.boss_or(e, e.boss_difficulty_boss) or _hyper(e) else XTianqiCombat.foe_rate(logic, tusu(), e, STUN_STATE, 0.1)) if _tq() else float(logic.state_rate(e, STUN_STATE))  # 天启篇：10% 击晕，首领无效；看目标抗性、幸运（T1020 返修 1）
+		if roll >= p or _resist(e, STUN_STATE):
+			return true
 		logic._state_add(e, STUN_STATE)
 	return true
 
@@ -629,7 +633,7 @@ static func user_effect(logic, u, skill: Dictionary, t) -> void:
 			_guard = {"targets": [], "action": null}
 	if (key == "arm.zhenji" or key == "support.zhenhun") and t is XEnemy and t.is_alive():
 		apply_cuoshi(logic, t)
-	if key == "support.jianqi" and has_kairen("sword") and t is XEnemy and t.is_alive():
+	if key == "support.jianqi" and has_kairen("sword") and t is XEnemy and t.is_alive() and XTianqiCombat.foe_debuff_lands(logic, u, t, 3):
 		logic.sequence_buff(t, 3, true, false, KAIREN_SWORD_DEBUFF_TURNS)  # 开刃·剑：物防减益 2 回合（直接挂，不掷）
 
 

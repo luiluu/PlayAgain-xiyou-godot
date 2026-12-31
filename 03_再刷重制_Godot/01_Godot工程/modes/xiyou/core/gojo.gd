@@ -700,5 +700,5 @@ static func damage_ops(item: Dictionary, a) -> Array:
 ## 进阶一：茈「收」命中的敌人减速 10% 一回合
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	XTianqiGojoTrial.after_apply(logic, u, skill, t, r)  # 专属试炼战怀玉：天逆鉾打掉 1 个印
-	if knows(u, ADV[0]) and int(skill.get("id", 0)) == PURPLE_IN and t is XEnemy and t.is_alive() and not bool(r.get("missed", false)) and not bool(r.get("evaded", false)):
+	if knows(u, ADV[0]) and int(skill.get("id", 0)) == PURPLE_IN and t is XEnemy and t.is_alive() and not bool(r.get("missed", false)) and not bool(r.get("evaded", false)) and XTianqiCombat.foe_lands(logic, u, t, ST_SLOW):
 		logic._state_add(t, ST_SLOW)
