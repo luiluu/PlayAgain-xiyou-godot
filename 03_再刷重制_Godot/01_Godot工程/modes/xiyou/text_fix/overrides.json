@@ -1981,6 +1981,8 @@
   {"at": "Items:3025/note", "from": "text=魔法防御+15% size=", "to": "text=魔抗 +15% size=", "ref": "T1008"},
   {"at": "Items:3026/description", "from": "\n魔法攻击+18%；魔法防御+18%；魔法闪避率+6%", "to": "\n魔法攻击 +18%；魔抗 +18%；魔法闪避率 +6%", "ref": "T1008"},
   {"at": "Items:3026/note", "from": "text=同一件装备同类最多1颗，全身同类只算最高3颗 size=", "to": "text=同装备同类限 1 颗，全身同类只计最高 3 颗 size=", "ref": "T1008"},
-  {"at": "Items:3026/note", "from": "text=魔法防御+18% size=", "to": "text=魔抗 +18% size=", "ref": "T1008"}
+  {"at": "Items:3026/note", "from": "text=魔法防御+18% size=", "to": "text=魔抗 +18% size=", "ref": "T1008"},
+  {"at": "Items:1783/name", "from": "李静", "to": "李靖", "ref": "T1024", "why": "错字"},
+  {"at": "Items:1791/description", "from": "李静", "to": "李靖", "ref": "T1024", "why": "错字"}
  ]
 }

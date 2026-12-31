@@ -331,9 +331,15 @@ func _debuff_rate() -> void:
 		lg.enemies.pop_back()
 	_who(lg, 131).tp = 100.0
 	_check("rate.tank_big", _pick(lg, 131) == 5649, _pick(lg, 131))
+	# T1020 统一减益分类后，5647 紧绷节拍（状态 1172，物抗×3）也认成减益：关折减时先被 5647 带离大招 5649，敌方已有 1172 时仍会被 5646 带离 5649；开折减均选大招 5649
 	XBattleEval.TQ_DEBUFF_READY = 1.0
-	_check("rate.tank_repro", _pick(lg, 131) in [5646, 5647], _pick(lg, 131))  # 重现的是「小招减益压过大招 5649」；T1020 改了减益几率，两个小招谁在前会变
+	var repro := _pick(lg, 131)
+	_check("rate.tank_repro", repro == 5647 and XSideStatus.debuff_tab(XDB.rec("States", 1172)), repro)
+	lg.enemies[0].add_state(1172)
+	_check("rate.tank_repro_5646", _pick(lg, 131) == 5646, _pick(lg, 131))
 	XBattleEval.TQ_DEBUFF_READY = 0.5
+	_check("rate.tank_big_with_1172", _pick(lg, 131) == 5649, _pick(lg, 131))
+	lg.enemies[0].remove_state(1172)
 	var ev := XBattleEval.create_for(lg, _who(lg, 131))
 	var foe: XBattler = lg.enemies[0]
 	var seal := 130  # 封技：只有特性 42，没有行动限制（吃我一痔、黄牌、球来等带它）

@@ -321,13 +321,13 @@ def passive_desc(output, stats, skills, states, system, sid=0):
             ix = int(key.removeprefix('passiveXPBST'))
             labels.append(rate(XPARAM_NAMES[ix], -pct if ix == 3 else pct))
         elif key == 'passiveIRUP':
-            labels.append('物品掉落率提高')
+            labels.append(rate('物品掉落率', pct) if sid in (2753, 2754, 2785, 7198) else '物品掉落率提高')
         elif key == 'passiveGRUP':
-            labels.append('精魂获取提高')
+            labels.append(rate('精魂掉落率', pct))
         elif key == 'passiveEXTTP':
             labels.append(f'TP 上限 +{pct}')
         elif key.startswith('passiveSPBST'):
-            labels.append(rate('资源获取', pct))
+            labels.append(rate('经验获取率' if key == 'passiveSPBST9' else '资源获取', pct))
         elif key.startswith(('PushState', 'PushsubState')):
             ix = int(STATES.fullmatch(key)[1])
             state = '封技' if ix == 741 else states[ix]['name']
@@ -480,10 +480,15 @@ def passive_row(sk, ce_skills, skills, states, system):
     if output:
         row['note_add'] = '\n' + '\n'.join(f'<{key}:{value}>' for key, value in output.items())
     if labels:
-        desc = '，'.join(labels)
-        if sid == 2822:
-            desc += '。头盔、护甲、裤子及鞋子无法发挥效果'
-        row['desc'] = [f'效果：{desc}']
+        if sid in (2753, 2754, 2785):
+            row['desc'] = [f'效果：{lb}' for lb in labels]
+        elif sid == 7198:
+            row['desc'] = ['效果：精魂掉落率 +10%', '效果：物品掉落率 +10%', '效果：行动速度 +10%，幸运 +10%']
+        else:
+            desc = '，'.join(labels)
+            if sid == 2822:
+                desc += '。头盔、护甲、裤子及鞋子无法发挥效果'
+            row['desc'] = [f'效果：{desc}']
     return row
 
 

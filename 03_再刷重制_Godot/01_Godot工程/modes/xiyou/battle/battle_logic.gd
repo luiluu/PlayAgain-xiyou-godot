@@ -1616,6 +1616,7 @@ func start_turn() -> void:
 
 
 func _start_turn_body() -> void:
+	_tp_once.clear()  # T1021：回合边界，「一次出手」重新计
 	XTianqiWeakAffix.turn_begin(self)  # 天启篇弱者专属词条：自然回合开始，每回合次数清零（多动、强制行动、追加不清）
 	XStateEffects.battle_turn = turn + 1
 	XGuyu.start_turn(turn + 1)  # 谷雨 startTurn 包装（最外层）：原 startTurn 期间 round＝turnCount＋1
@@ -1768,6 +1769,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	var before := _movable_snapshot()
 	if is_over() or u.is_dead():
 		return logs
+	if _exec_depth == 0:
+		_tp_once.clear()
 	XTianqiLedger.begin_action(self, u)  # T826：新主行动清零单次出手内再释放熔断计数
 	XTianqiAffixBattle.reset_recast_plan(self)
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
@@ -1997,6 +2000,7 @@ func _audit_log_states(prefix: String, logs: Array, from_idx: int) -> void:
 
 ## 回合结束（MV onTurnEnd）：解除防御、再生、状态回合 -1；恢复行动的人只补进下个回合。
 func end_turn() -> Array:
+	_tp_once.clear()  # T1021：回合末的强制出手另算一次
 	var out := _end_turn_body()
 	out.append_array(XTianqiReid.flush(self))  # T915 转世：回合末掉血倒下的
 	XTianqiMaSpar.refill(self)  # T880 切磋：回合末的掉血记「其他」、回满
@@ -3657,6 +3661,7 @@ var _steal_seg := {}  # T978：正在结算的这一下的吸血效率和已用�
 var _seg_set := 0  # T977：正在打第几套（0 起），红印按套涨伤
 var _exec_forcing := false  # T863：正在跑的 execute 是不是强制行动（怒击之类的普攻不吃连击、指虎）
 var _extra_hit := {}
+var _tp_once := {}  # T1021：上一次 act()／回合边界起已经按 tpOnce 回过 TP 的人
 
 
 func is_substituting(b: XBattler) -> bool:
@@ -4397,6 +4402,10 @@ func _user_tp_gain(u: XBattler, skill: Dictionary) -> void:
 	var gain := 0.0 if _gear_seg_user != null and is_same(u, _gear_seg_user) else floorf(float(skill.get("tpGain", 0)) * u.tcr)  # T928：装备追加的段数不额外回 TP
 	if not _extra_hit.is_empty() and is_same(u, _extra_hit.u):
 		gain = XTianqiAttackLine.outer_gain(float(_extra_hit.rate), gain)  # D567：外源多打的整套回一半，尾击不回
+	if gain > 0.0 and bool(skill.get("tpOnce", false)):  # T1021：连击、追加、再放都算同一次出手
+		if _tp_once.has(u):
+			gain = 0.0
+		_tp_once[u] = true
 	resources.silent_gain(u, "tp", XTianqiFamineAlien.tp_gain(self, u, gain))  # 天启篇饥荒线：熬夜者
 	_finish_lifecycle_operation(resources, u)
 

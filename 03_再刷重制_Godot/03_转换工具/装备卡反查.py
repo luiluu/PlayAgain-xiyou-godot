@@ -36,7 +36,7 @@ def has(*labels):
 
 XP = ["命中", "闪避", "暴击率", "暴击闪避", "魔闪", "反射", "反击", "回生", "回魔", "TP 回复"]
 SP = ["仇恨", "防御", "受疗", "药效|药剂", "魔法?消耗|魔耗", "充能", "物理承伤|^承伤", "魔法承伤|^承伤", "地形", "经验"]
-P8 = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
+P8 = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷|行动速度", "幸运"]
 EL = dict(enumerate(json.loads((MODE / "generated/db/System.json").read_text(encoding="utf8"))["elements"]))
 
 
@@ -56,7 +56,7 @@ def label(k):
     if head == "rate":
         return "(?:%s|所有元素).*承伤" % EL[int(sub)]
     if head == "pen":
-        return "(?:%s).*无视防御|^无视防御" % EL.get(int(sub), "无")
+        return "(?:%s).*无视双抗|^无视双抗" % EL.get(int(sub), "无")
     if head == "flat":
         return "每段.*承伤"
     if head == "sk":
@@ -139,7 +139,7 @@ TRAITS = {
     23: (lambda v, t: abs(t["value"] - 1) < 1e-9 or stat("s%d" % t["dataId"])(v, t) or v["zero"](23, t["dataId"], 1), "仇恨、承伤等十项"),
     31: (lambda v, t: t["dataId"] <= 1 or name("攻击属性")(v, t), "攻击属性（物理是默认，不写）"),
     32: ("state", "普攻附带状态"),
-    33: (lambda v, t: abs(t["value"]) < 1e-9 or stat("spd")(v, t) or v["zero"](33, t["dataId"], 0), "攻速"),
+    33: (None, "攻击速度特性：原版没人读，启封按 T977 不在卡上显示"),
     34: (None, "攻击次数，启封九线停用"),
     61: (None, "再动，启封九线停用"),
     35: (None, "攻击技能（特性 35）：core、battle 全库搜过，没有读取方"),
@@ -148,7 +148,7 @@ TRAITS = {
     43: ("skill", "装备带来的技能"),
     51: (has("可用"), "可用武器"),
     52: (has("可用"), "可用防具"),
-    53: (name("不能更换"), "锁定栏"),
+    53: (name("不能更换|不可更换"), "锁定栏"),
     54: (name("占用副手|不能装备"), "封栏"),
     55: (has("双持"), "双持"),
     62: (name("掩护"), "掩护"),
@@ -345,7 +345,7 @@ def said(c, text, tnums, tbare):
 
 TUNE_ORDER = (
     "D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783",
-    "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941", "T952",
+    "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941", "T952", "T1023", "T1030",
 )
 
 
@@ -607,10 +607,10 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
 
     # 逐行做 P2-2 防重复/防矛盾检查（每行独立检查，不把多行同名状态拼一起误报）
     for lbl_r, row_b in state_rows:
-        if "首领最多" in row_b:
-            put("miss", "状态行残留旧措辞", "应统一为「对首领每回合至多 5%」：「%s」" % row_b[:90])
-        if row_b.count("对首领每回合至多") > 1:
-            put("miss", "状态行封顶说明叠写两遍", "同一行出现多次「对首领每回合至多」：「%s」" % row_b[:90])
+        if "首领最多" in row_b or "首领每回合至多" in row_b:  # 现行写法是「上限」
+            put("miss", "状态行残留旧措辞", "应统一为「对首领每回合上限 5%」：「%s」" % row_b[:90])
+        if row_b.count("对首领每回合上限") > 1:
+            put("miss", "状态行封顶说明叠写两遍", "同一行出现多次「对首领每回合上限」：「%s」" % row_b[:90])
         bp = row_b.split("\u3000", 1)[1] if "\u3000" in row_b else (row_b.split("：", 1)[1] if "：" in row_b else "")
         if bp:
             if len(re.findall(r"(?:每段承伤|承伤每段)\s*[−-]\d", bp)) > 1:
@@ -833,7 +833,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                     if not re.search(pat_x, body_part):
                         put("miss", "状态 %d「%s」特性22·%d" % (sid, nm, xi), "实战应为 %s%s，卡面为「%s」" % ("+" if eff_xv > 0 else "−", want_s, body_part[:80]))
                     if xi == 7 and xv < 0 and to_enemy and boss_neg_hrg_cap > 0:
-                        want_boss = "对首领每回合至多 %d%%" % boss_neg_hrg_cap
+                        want_boss = "对首领每回合上限 %d%%" % boss_neg_hrg_cap
                         if want_boss not in body_part:
                             put("miss", "状态 %d「%s」首领掉血封顶" % (sid, nm), "应注明「%s」，卡面为「%s」" % (want_boss, body_part[:80]))
 
@@ -890,7 +890,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                     if not re.search(r"再动\s*\+%s" % re.escape(want_a), body_part):
                         put("miss", "状态 %d「%s」再动" % (sid, nm), "实战应为「再动 +%s」，卡面为「%s」" % (want_a, body_part[:80]))
 
-        # T944：真受首领每回合 5% 封顶的敌方持续扣血状态（负 hrg 或 life-based DoT，无论是否走 _tq_state_note），都必须注明「对首领每回合至多 5%」
+        # T944：真受首领每回合 5% 封顶的敌方持续扣血状态（负 hrg 或 life-based DoT，无论是否走 _tq_state_note），都必须注明「对首领每回合上限 5%」
         if to_enemy and boss_neg_hrg_cap > 0:
             neg_hrg_sum = sum(float(tr["value"]) for tr in st.get("traits", []) if int(tr["code"]) == 22 and int(tr["dataId"]) == 7)
             is_neg_hrg = neg_hrg_sum < -1e-9
@@ -903,7 +903,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                 elif re.search(r"\bb\.(?:hp|mhp|hp_rate)\b", st_note):
                     is_life_dot = True
             if is_neg_hrg or is_life_dot:
-                want_boss = "对首领每回合至多 %d%%" % boss_neg_hrg_cap
+                want_boss = "对首领每回合上限 %d%%" % boss_neg_hrg_cap
                 if want_boss not in body_part:
                     put("miss", "状态 %d「%s」首领掉血封顶" % (sid, nm), "应注明「%s」，卡面为「%s」" % (want_boss, body_part[:80]))
 
@@ -992,7 +992,6 @@ def check(d):
     live_pool = {int(e["id"]): e for e in dl_data.get("state_confirm_class", {}).get("pool", [])}
     bt_data = json.loads((MODE / "tianqi_data/balance_table.json").read_text(encoding="utf8"))
     combat_rules = bt_data.get("combat_rules", {})
-    steal_scale = 6.0 / (float(combat_rules.get("enemy_hp_pct", 40)) / 100.0)  # 同 XTianqiNoX6.steal_mult = 1 / (1/6 * enemy_hp_pct/100)
     raw_w, raw_a = load("Weapons"), load("Armors")
     res = {"on": [], "none": [], "miss": [], "open": []}
     for k, v in d.items():
@@ -1015,15 +1014,12 @@ def check(d):
         v["amp0"] = lambda e, v=v: not v["yep"].get("elementAmplify", {}).get(str(e)) and not v["yep"].get("elementAmplifyN", {}).get(str(e))   # 实战视图里这一系已经是 0
         # 通道五：状态六维、增伤/封顶、承伤(含敌方屏蔽/我方相加)、命中闪避(含敌方暴击上限)、回血/首领掉血封顶、归池/停用、再动清理、复活概率、吸血倍率、持续回合、效果程序逐项比对
         check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, split_caps, live_pool, combat_rules, put)
-        # 通道 5f（P2-12）：换普攻招式自带 <HP Life Steal> 按启封实算倍率核对（如 W:466 30% -> 450%）
+        # 通道 5f（P2-12、T1024）：换普攻招式自带 <HP Life Steal> 的，普攻行写「吸血」、不写百分比（实回多少随怪的折血倍数变）
         for m_ra in re.finditer(r"<Replace Attack:\s*(\d+)>", v["note"]):
-            sk_ra = skills.get(int(m_ra.group(1)), {})
-            m_ls = re.search(r"(?i)<HP Life Steal:\s*([\d.]+)%>", str(sk_ra.get("note", "")))
-            if m_ls:
-                want_ls = fmt_num(float(m_ls.group(1)) * steal_scale) + "%"
+            if re.search(r"(?i)<HP Life Steal:", str(skills.get(int(m_ra.group(1)), {}).get("note", ""))):
                 atk_rows_txt = "；".join(b for a, b in card["rows"] if a == "普攻")
-                if ("吸取造成伤害的 %s 生命" % want_ls) not in atk_rows_txt:
-                    put("miss", "普攻吸血换算（SK %s）" % m_ra.group(1), "启封实算应为「吸取造成伤害的 %s 生命」，卡面为「%s」" % (want_ls, atk_rows_txt[:80]))
+                if sum(a == "普攻" and b.startswith("吸血") for a, b in card["rows"]) != 1 or "吸取造成伤害" in atk_rows_txt:
+                    put("miss", "普攻吸血（SK %s）" % m_ra.group(1), "应写一行「吸血」（不重复、不写百分比），卡面为「%s」" % atk_rows_txt[:80])
         # 一、标签
         for m in re.findall(r"<([^<>\n]+)>", v["note"]):
             tag = re.split(r"[:：]", m)[0].strip()
@@ -1140,6 +1136,9 @@ def check(d):
                         q = next(q for q in hit if q[0] in ("none", "dead"))
                         if q[2] and all((21, int(x[1:])) in gone or (22, int(x[1:])) in gone for x in q[2] if re.match(r"[px]\d$", x)) and all(re.match(r"[px]\d$", x) for x in q[2]):
                             put("none", c, "启封专属装备改写时去掉了这项特性（XTianqiGear.stat_list 的改写视图里没有）")
+                            continue
+                        if re.fullmatch(r"攻击速度\s*[+-]\d+", c):  # 点名与否都一样：特性 33 全库没人读
+                            put("none", c, "原版攻击速度没人读，启封按 T977 不显示")
                             continue
                         if k in ref:
                             put("miss", c, "装备号被点名（%s），要人工判定" % "、".join(ref[k][:4]))

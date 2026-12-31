@@ -166,7 +166,7 @@ def expect(v):
         if n:
             by[fmt(min(n / max(1.0, di.get("percent_pen_ratio", 4)), di.get("percent_pen_cap_pct", 15) / 100) * 100)].append(e)
     for n, es in by.items():
-        out[(n + "%", "无视防御" if len(es) >= 8 else "、".join(ELEMENTS[e] for e in es) + "伤害无视防御")] = "破防"
+        out[(n + "%", "无视双抗" if len(es) >= 8 else "、".join(ELEMENTS[e] for e in es) + "伤害无视双抗")] = "破防"
     # 招式：同一招写几次相同标签时后一个盖前一个（meta 的读法）
     sp = {}
     for i, n in tags(note, r"<SkillPass(\d+):\s*([^>]*%[^>]*)>"):
