@@ -1484,8 +1484,28 @@ const TOJI := 171
 const TOJI_MAIN := [10216, 10217, 10218, 10219]
 const TOJI_SHAPES := [2630, 2631, 2632, 2633]
 
-## 甚尔（installNativeTojiRuntime）：普攻是当前形态的主技能（没有形态状态算第一形态）；宿傩（installNativeSukunaRuntime）恒为 10238
+## T1018 回退：false＝普攻被换成技能的人，被封战技／封魔法时连攻击都放不出
+static var SEALED_ATTACK_BACK := true
+
+## T1018：启封里普攻被换成技能、那招又正被封着放不出时，退回普通「攻击」；封印一解除就恢复。手动指令、自动战斗、is_attack 都读这里
 func attack_skill_id() -> int:
+	var id := _own_attack_id()
+	return ATTACK_SKILL_ID if id != ATTACK_SKILL_ID and SEALED_ATTACK_BACK and not state_ids.is_empty() and _attack_sealed(id) else id
+
+
+## 封印的判法同 XBattleLogic.can_use 的两条（技能类型、单个技能）；屠苏武具态的「归形」不算普攻，不管
+func _attack_sealed(id: int) -> bool:
+	if not XTianqiSkills.cards_on() or XTusu.bound_tusu(self):
+		return false
+	if traits_set(XBattler.TRAIT_SKILL_SEAL).has(id):
+		return true
+	var rec := XDB.rec("Skills", id)
+	var stype := int(rec.get("stypeId", 0))
+	return stype > 0 and traits_set(XBattler.TRAIT_STYPE_SEAL).has(stype) and not XAlienBattle.silence_bypass(self, rec)
+
+
+## 甚尔（installNativeTojiRuntime）：普攻是当前形态的主技能（没有形态状态算第一形态）；宿傩（installNativeSukunaRuntime）恒为 10238
+func _own_attack_id() -> int:
 	if actor_id == TOJI:
 		for i in TOJI_SHAPES.size():
 			if is_state_affected(TOJI_SHAPES[i]):
