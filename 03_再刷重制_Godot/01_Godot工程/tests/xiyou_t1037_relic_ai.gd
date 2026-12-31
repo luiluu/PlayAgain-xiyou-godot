@@ -312,3 +312,34 @@ func _a1() -> void:
 	_act(l2, a, 80, l2.enemies[0])
 	v.append(aid.call(80) if l2.enemies[0].is_state_affected(32) else -1.0)
 	_check("debuff_aid", v[0] > 0.0 and v[0] <= 3.0 and v[1] == 0.0 and v[2] == 0.0 and v[3] < v[0], v)
+	# 换招：带减益的原选不再被纯伤害招换掉；原选没带减益的，开不开都一样（不为减益换招）
+	var l3 := _fight(101, "bare", [], BOSS_TROOP, [106, 123, 3])
+	var kept := []
+	var pushed := []
+	for id in [106, 123, 3]:
+		var w = l3.state.actor(id)
+		for tp in range(0, 101, 20):
+			for e in l3.enemies:
+				e.state_ids.clear()
+				e.hp = e.mhp
+			l3.turn += 1
+			l3.auto_seen.clear()
+			w.cooldowns.clear()
+			w.mp = w.mmp
+			w.tp = float(tp)
+			var got := {}
+			for on in [true, false]:
+				XTianqiAutoPlan.AID = on
+				l3.auto_seen.clear()
+				got[on] = int(XSmartAI.choose(l3, w, false, false).get("skill", {}).get("id", 0))
+			XTianqiAutoPlan.ON = false
+			XTianqiAutoPlan.AID = true
+			var ai := XSmartAI.new(l3, w)
+			var raw := int(ai._choose(false, false).get("skill", {}).get("id", 0))
+			XTianqiAutoPlan.ON = true
+			var has: bool = ai.scored.any(func(r): return int(r.c.rec.id) == raw and float(r.r.get("aid", 0.0)) > 0.0)
+			if has and got[true] == raw and got[false] != raw:
+				kept.append([id, tp, raw, got[false]])
+			if not has and got[true] != got[false]:
+				pushed.append([id, tp, raw, got])
+	_check("aid_guard", not kept.is_empty() and pushed.is_empty(), [kept, pushed])

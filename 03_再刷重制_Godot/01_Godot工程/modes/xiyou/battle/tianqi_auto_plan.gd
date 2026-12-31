@@ -256,8 +256,11 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 	if known.is_empty() and (paid or ready.size() < 2):
 		return {}
 	var all := ready.values().map(func(o): return _row(ai, o.rec, now if int(o.rec.id) == int(skill.id) else _est(ai, o.rec, foes)))
-	for o in all:  # T1037：这一动顺手挂的减益折成伤害（打分里减益占几成，就按几成折），只算现在这一动：挂上以后同一个减益不再给分
-		o.aid = o.d * float(ready[o.id].r.get("aid", 0.0)) if AID else 0.0
+	# T1037：原来选的招顺手挂减益的，折成伤害（打分里减益占几成，就按几成折），免得被纯伤害招换掉。别的招的减益最多抵到一样多：打分时已经比过减益，不为减益换招。
+	# 只算现在这一动：挂上以后同一个减益不再给分
+	var aid: float = now * float(ready[int(skill.id)].r.get("aid", 0.0)) if AID and ready.has(int(skill.id)) else 0.0
+	for o in all:
+		o.aid = minf(aid, o.d * float(ready[o.id].r.get("aid", 0.0)))
 	all.append_array(known.map(func(w): return _row(ai, w[0], w[1])))
 	all.sort_custom(func(x, y): return x.d > y.d)
 	var opts := all.filter(func(o): return o.id == int(skill.id) or o.id == free.id)

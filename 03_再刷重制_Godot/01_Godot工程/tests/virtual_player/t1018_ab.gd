@@ -3,6 +3,7 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 ## 先跑新规则；整场一次都没换过招就不再跑旧的（两边必然一样）。坦克、辅助不进规划，不跑。
 ##   --cost=12 只量前 12 回合本人每次出手的单次选招耗时（攒／不攒各选 7 遍取中位；要单独跑）
 ##   --vs=t1037 两边都攒大招，只切换 T1037 的两条小规则（回 TP 按打中几个人算、换招算上减益），两边都跑满
+##   --vs=hold 新的一边改成「原选招带的减益值它一半以上的伤害，这一动就不换」，旧的一边同 --vs=t1037 的旧规则；只为比哪种做法好，正式代码里没有
 ##   --by-skill 逐招对账：估伤和实打差多少
 ##   --part=k-n 按人分片  --actors=1,95  --floors=12,21,28,36  --seed=3（或 --seeds=1-5）  --out=<json>
 ## 结果 rows：{a, f, s, sw 换招次数, n 出手次数, us 单次选招最久微秒, new: [个人每回合, 队伍每回合, 回合], old: 同}
@@ -10,7 +11,8 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 
 class ABLogic extends BossBench:
 	var on := true
-	static var small := "--vs=t1037" in OS.get_cmdline_user_args()
+	static var hold := "--vs=hold" in OS.get_cmdline_user_args()
+	static var small := hold or "--vs=t1037" in OS.get_cmdline_user_args()
 	var sw := 0
 	var acts_n := 0
 	var us := 0
@@ -43,6 +45,11 @@ class ABLogic extends BossBench:
 		if small:
 			XTianqiAutoPlan.AIMED = on
 			XTianqiAutoPlan.AID = on
+			if hold and on:
+				XTianqiAutoPlan.ON = false
+				var ai := XSmartAI.new(self, u)
+				var raw := int(ai._choose(false, true, true).get("skill", {}).get("id", 0))
+				XTianqiAutoPlan.ON = not ai.scored.any(func(r): return not r.c.item and int(r.c.rec.id) == raw and float(r.r.get("aid", 0.0)) >= 0.5)
 		else:
 			XTianqiAutoPlan.ON = on
 		var was := XTianqiAutoPlan.swapped
