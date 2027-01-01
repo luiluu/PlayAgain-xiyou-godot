@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1125",
-  "sequence": 1125,
-  "next": "dev.1126",
-  "nextSequence": 1126,
+  "current": "dev.1126",
+  "sequence": 1126,
+  "next": "dev.1127",
+  "nextSequence": 1127,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "合批 1231d：T1027＋T1028 专属法宝两批 34 件特效、T1031 四骑士受击结算与统一收口、T1032 碎骨巨棒与装备补数、T1035 11 件卡面未生效装备补齐、T1034 启封治疗固定值结算",
+  "currentChange": "合批 1231e：T1018 自动战斗攒大招与梦魇到期、T1029 卡面净化免疫与虎姐补唱、T1025＋T1026 补招与张三丰陆地神仙、T1017 量数台子真实楼层与配装、T1037 自动战斗适配专属法宝",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
