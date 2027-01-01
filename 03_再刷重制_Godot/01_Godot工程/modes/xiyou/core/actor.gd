@@ -705,6 +705,8 @@ func learn_skill(id: int) -> void:
 	XTianqiOldSkills.learned(self, id)  # 天启篇老招改写（T850）：斯盖天龙帝爪接过龙魂强击的熟练度
 	if fresh:
 		XTianqiSkillLevel.learned(self, id)  # 天启篇：新学会的招从当前上限 −3 起步（T887）
+		if skill_ids.has(id):
+			XTianqiSkills.sync_learn(self)  # 天启篇：学会某招就连带补的（一护半完全状态→真月牙天冲），当场就有（T1025）
 
 func forget_skill(id: int) -> void:
 	read_touch()

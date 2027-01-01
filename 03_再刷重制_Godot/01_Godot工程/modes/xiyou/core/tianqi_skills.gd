@@ -617,12 +617,18 @@ static func learnings(a, list: Array) -> Array:
 	return out
 
 
-## 开卡之前已经过了等级的老存档：开战时把够等级的补学上
+## 按 learn 表补学：等级早过了的、触发技能已经会的。学会新招、读档后、整队点完成、开战都跑一遍，幂等；西游档不动（T1025）
+const SYNC_GROWN := {3768: [3769, 3777]}  # 维利挥拳：练出后面几段时忘掉的第一段，手里有 3769～3777 任何一段就不再补回来
+
+
 static func sync_learn(a) -> void:
-	if not (a is XActor):
+	if not cards_flag() or not (a is XActor) or not cards_on():
 		return
 	for e in data().get("learn", {}).get(str(int(a.actor_id)), []):
 		var ok: bool = a.skill_ids.has(int(str(e[0]).substr(1))) if e[0] is String else int(a.level) >= int(e[0])
+		var grown: Array = SYNC_GROWN.get(int(e[1]), [])
+		if ok and not grown.is_empty() and a.skill_ids.any(func(i): return i >= grown[0] and i <= grown[1]):
+			continue
 		if ok and not a.skill_ids.has(int(e[1])):  # "s技能号"：学了那个技能（进阶给的被动）就补学（小青剑破万光）
 			a.learn_skill(int(e[1]))
 
@@ -3409,6 +3415,7 @@ const FIGHT_MARKS := [WOUND_STACK_META, WOUND_TURN_META, WOUND_FULL_META, PUT_ME
 
 ## 开战（XBattleLogic._start_battle_effects）和战斗结束：全队（含助力位、替补）和敌人一起清
 static func clear_fight(logic) -> void:
+	XTianqiOldSkills.zhang_clear(logic)
 	var all: Array = logic.actors + logic.enemies
 	if logic.state != null:
 		all = all + logic.state.members()

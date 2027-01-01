@@ -14,11 +14,24 @@ from unittest import mock
 spec = importlib.util.spec_from_file_location('tune', Path(__file__).resolve().parent / '调怪验场.py')
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-FREEZE = {'kit': 'ladder_v0.2', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32, 'bleed': 0.0}
+FREEZE = {'kit': 'ladder_v0.3', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32, 'bleed': 0.0}
+
+
+def stand(f, **kw):
+    """站在这一层守层者那张图、天平货照真实生效"""
+    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'x']] if 6 <= f <= 33 else [], 'grow': True, 'goods': 'on', 'given': False, 'lv': m.SPEC.level_cap(f), 'gear_lv': 1, 'prog': f, 'squad': 'first', 'supply': 'none',
+            'line': 'war', 'troop': 2, 'who': [1, 2, 3, 4], 'lead': 'on', 'lv_cap': m.SPEC.level_cap(kw.get('prog', f)), 'gear_cap': m.SPEC.gear_cap(kw.get('prog', f)), **kw}
+
+
+STAND = stand(22)
+
+
+LOSS = {'n': 900, 'i': 100, 'e': 0, 's': 0, 'o': 0, 'g': 0, 'q': 0, 'bal': 0}
+SPLIT = {'foe': LOSS, 'ours': LOSS, 'kills': [[9, 80, '168', 3333, '0:532', 'n']], 'acts': 80, 'boss': {'0:532': {'can': 10, 'act': 9, 'lost': 1, 'forced': 0, 'fail': 0, 'took': 0, 'main': True, 'on': {'22': 6}, 'fon': {}}}, 'mob_only': False, 'put': {}, 'seal': {}}
 
 
 def rows(n, wins, turns=10, **over):
-    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, 'bleed': 0.0, **over} for i in range(n)]
+    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, 'bleed': 0.0, 'stand': dict(STAND), 'split': SPLIT, **over} for i in range(n)]
 
 
 def cell(kind, f, diff, seeds, line='-', **kw):
@@ -213,6 +226,70 @@ class GatherTests(unittest.TestCase):
         raw = {'up_22_jianxian_-': [{'bleed': 0.0}, {'bleed': 0.13}]}
         self.assertEqual(m.report(self.spec, self.merged(), raw)[2], 2)
 
+    def test_wrong_stand_gives_no_verdict(self):
+        """站错层、没写站位、天平货口径混了、旧站法：一条就不出结论"""
+        def cut(d): d['rows'][3].pop('stand')
+        def floor(d): d['rows'][3]['stand'] = stand(21)
+        def nomap(d): d['rows'][3]['stand']['map'] = 0
+        def goods(d): d['rows'][3]['stand']['goods'] = 'off'
+        def legacy(d): d['rows'][3]['stand'] = {'legacy': True}
+        def other(d): d['rows'][3]['stand']['map'] = 9999
+        def resist(d): d['rows'][3]['stand']['resist'] = 21
+        def named(d): d['rows'][3]['stand'].update(map=9999, given=True)
+        def free(d): d['rows'][3]['stand']['supply'] = 'free'
+        def nosplit(d): d['rows'][3].pop('split')
+        def mobsplit(d): d['rows'][3]['split'] = {**SPLIT, 'mob_only': True, 'boss': {k: {**b, 'main': False} for k, b in SPLIT['boss'].items()}}
+        def badsplit(d): d['rows'][3]['split'] = {**SPLIT, 'boss': {}}
+        for edit, word in ((other, '该站 119 号图'), (resist, '抗性按 21 层算'), (named, '不该自己点名图'), (cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在'), (free, '无限补给'), (nosplit, '分账'), (badsplit, '没有敌人的行动账'), (mobsplit, '里没有首领')):
+            text, _, rc = m.report(self.spec, self.merged(edit))
+            self.assertEqual(rc, 2, edit.__name__)
+            self.assertIn(word, text)
+            self.assertNotIn('过线', text)
+
+    def test_plan_before_send(self):
+        """返修3 P3-5：发出去之前 plan.json 就写好。发完本机硬断，收回来照样出报告；没发出去的不留东西，同名还能再开"""
+        class Cut(BaseException):
+            pass
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m.cloud, 'state_dir', lambda name: Path(tmp) / name):
+            d = Path(tmp) / 'h'
+            argv = ['run', 'xinmo', '--name', 'h', '--seeds', '1', '--n', '2']
+            def refused(*_): raise SystemExit('工作树不干净')
+            with mock.patch.object(m, 'run_cloud', refused), self.assertRaises(SystemExit):
+                m.main(argv)
+            self.assertEqual(list(d.iterdir()), [])
+            def sent(*_):
+                self.assertEqual(json.loads((d / 'plan.json').read_text())['teams'], 2)   # 发的那一刻已经在了
+                (d / 'state.json').write_text('{}')
+                raise Cut()
+            with mock.patch.object(m, 'run_cloud', sent), self.assertRaises(Cut):
+                m.main(argv)
+            (d / 'merged.json').write_text(json.dumps({'jobs': {}}))
+            self.assertEqual(m.main(['report', 'h']), 2)   # 一条没收回：点名缺哪些，不是 FileNotFoundError
+            self.assertIn('缺', (d / 'report.md').read_text())
+            with self.assertRaises(SystemExit):
+                m.main(argv)   # 发过的不许同名重开
+
+    def test_xinmo_stand(self):
+        """心魔在大厅打，守层者站通关层那张图，两场都算通关的那一层、都是进度多一层的队；六档都要过；行里写的层、种子、难度、队号要跟作业一样"""
+        spec = {'mode': 'xinmo', 'name': 'x', 'seeds': [1], 'passed': [5], 'teams': 2, 'diff': 'jianxian', 'n': {}}
+        def run(c=5, edit=lambda rows: None):
+            spec['passed'] = [c]
+            heart = lambda **kw: stand(c, prog=c + 1, squad='heart', **kw)
+            rs = [{'passed': c, 'floor': c, 'seed': 1, 'diff': 'jianxian', 'team_idx': i, 'xinmo': {'won': True, 'lost': False, 'to': False, 'real': heart(map=4, given=True, goods='none')}, 'guardian': {'won': True, 'real': heart()}} for i in (0, 1)]
+            edit(rs)
+            return ''.join(m.gather({'jobs': {'a': {'seed': 1, 'each': {'passed': str(c)}, 'ok': True, 'result': {'x': {'rows': rs, 'missing': []}}}}}, spec)[2])
+        for c in (5, 10, 15, 20, 25, 30):
+            self.assertEqual(run(c), '')
+            self.assertIn('心魔那场', run(c, lambda rs: rs[1]['xinmo'].update(real=stand(c + 1, map=4, given=True, prog=c + 2, squad='heart'))))
+            self.assertIn('守层者那场', run(c, lambda rs: rs[1]['guardian'].update(real=stand(c - 1, prog=c, squad='heart'))))
+            self.assertIn('队型不对', run(c, lambda rs: rs[0]['guardian'].update(real=stand(c))))
+        self.assertIn('该在大厅打', run(5, lambda rs: rs[0]['xinmo']['real'].update(map=10)))
+        for key, bad in (('passed', 99), ('floor', 99), ('seed', 99), ('seed', '1'), ('diff', 'lianyu'), ('floor', None)):   # 小o 的反例：真结果只改这几栏
+            self.assertIn('行里%s 写的是 %s' % (key, bad), run(5, lambda rs: rs[1].update({key: bad})))
+        for bad in (0, 2, None):
+            self.assertIn('队号是', run(5, lambda rs: rs[1].update(team_idx=bad)))
+        self.assertIn('没写站在', run(5, lambda rs: rs[1].pop('guardian')))
+
     def test_bleed_must_be_a_finite_number(self):
         """小A P1-4 的坏例：字符串、布尔、空、NaN、无穷、缺字段，写在 freeze 或行里，放不放行都返回 2、不抛异常"""
         gone = object()
@@ -254,7 +331,7 @@ class GatherTests(unittest.TestCase):
                     out = {}
                     for i, (j, r) in enumerate(zip(jobs, sim.rows(len(jobs), const=sim.flat(30)))):
                         h, b = (head, row) if i == 1 else (0.0, 0.0)
-                        doc = {'cell': j['each']['cell'], 'seed': j['seed'], 'freeze': dict(FREEZE, bleed=h), 'errors': [], 'rows': [dict(r, bleed=b)]}
+                        doc = {'cell': j['each']['cell'], 'seed': j['seed'], 'freeze': dict(FREEZE, bleed=h), 'errors': [], 'rows': [dict(r, bleed=b, stand=dict(STAND))]}
                         out[j['id']] = {'seed': j['seed'], 'each': j['each'], 'ok': True, 'result': {'x.json': doc}}
                     (Path(tmp) / nm).mkdir()
                     (Path(tmp) / nm / 'merged.json').write_text(json.dumps({'jobs': out}))

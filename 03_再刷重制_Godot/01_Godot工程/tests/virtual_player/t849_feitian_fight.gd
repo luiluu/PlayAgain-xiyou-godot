@@ -59,7 +59,9 @@ func _one(f: int, troop: int, diff: String, mode: String, sd: int) -> void:
 	if id == 0:
 		id = int(GUARDIAN[f]) if GUARDIAN.has(f) else int(XGuardianRework.TROOPS[f])
 	var logic: XBattleLogic = VPLogic.new()
+	RF.arm(s)
 	logic.setup(id, s, XBattleRandom.create(str(s.random_master)))
+	RF.guard(logic, s)
 	logic.auto = true
 	_drain(logic, logic.troop_events())
 	var foes := logic.enemies.map(func(e): return "%s 血%d 攻%d 魔%d 物防%d" % [e.display_name(), roundi(e.mhp), roundi(e.atk), roundi(e.mat), roundi(e.def)])
@@ -99,5 +101,6 @@ func _one(f: int, troop: int, diff: String, mode: String, sd: int) -> void:
 		left += maxf(0.0, e.hp)
 	var line := {"floor": f, "troop": id, "diff": diff, "mode": mode, "seed": sd, "lv": lv, "foes": foes, "won": logic.is_won(), "lost": logic.is_lost(), "turns": done,
 		"left_pct": roundi(left / maxf(1.0, hp0) * 100), "casts": casts, "dmg": by, "best_cast": best, "best_pct": snappedf(float(best.values().max() if not best.is_empty() else 0.0) / maxf(1.0, hp0) * 100, 0.1)}
+	line.merge(RF.row())
 	print("T849_FIGHT ", JSON.stringify(line))
 	logic.end_battle(0)

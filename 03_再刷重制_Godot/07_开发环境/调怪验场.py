@@ -38,6 +38,7 @@ def load_mod(name, path):
 
 cloud = load_mod('cloud_bench', HERE / '云端量数.py')
 ela = load_mod('elastic', HERE / '血量弹性.py')
+SPEC = load_mod('spec', HERE / '重量字段表.py')
 
 DIFF = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
 CN = dict(zip(DIFF, ['寻常', '艰险', '九死', '炼狱', '证道']))
@@ -291,7 +292,7 @@ def judge(cells):
                     break
         observe = c['kind'] in ('w4', 'en') or c['kind'] == 'lo' and c['f'] < LOW_FROM or c.get('tier') == '天外首领'
         verdict = {1: '不过线', 2: '待判'}.get(hp, '观测') if observe else '场数不够' if short else '不过线' if bad else '待判' if hp == 2 else '种子分歧' if split else '过线'
-        out.append({**{k: v for k, v in c.items() if k not in ('seeds', 'elastic')}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'verdict': verdict})
+        out.append({**{k: v for k, v in c.items() if k not in ('seeds', 'elastic')}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'ledger': SPEC.pool_split(rows), 'verdict': verdict})
     at = {(c['kind'], c['f'], c['diff'], c['line']): c for c in out if c['kind'] != 'co'}
     for (kind, f, d, line), c in at.items():
         up = at.get(('up', f, d, line))
@@ -337,6 +338,32 @@ def bleed_error(freeze, rows, allow=False):
     return '' if allow or not on else '带着 --bleed=%s，是对照数，不能进正式汇总（对照用途加 --allow-bleed）' % '、'.join(map(str, on))
 
 
+def stand_error(rows, floor, **kw):
+    """每场实际站的层、天平货口径（real_floor.gd 写在行里）：层要是这一格的，货要照真实生效。返回第一条毛病"""
+    for r in rows:
+        why = SPEC.stand_problem(r, 'on', **kw)
+        if not why and r['stand']['f'] != floor:
+            why = '这一格是 %s 层，实际站在 %s 层' % (floor, r['stand']['f'])
+        if why:
+            return why
+    return ''
+
+
+def xinmo_error(rows, c, seed, spec):
+    """心魔逐行跟作业核对：通关层、层、种子、难度、第几支队不重不缺，两场都是「过了这一层的队」。返回第一条毛病"""
+    want = {'passed': c, 'floor': c, 'seed': seed, 'diff': spec['diff']}
+    for r in rows:
+        off = ['%s 写的是 %s，作业要 %s' % (k, r.get(k), v) for k, v in want.items() if r.get(k) != v or type(r.get(k)) is not type(v)]
+        if off:
+            return '行里' + '；'.join(off)
+        for part, hall in (('xinmo', True), ('guardian', False)):
+            why = stand_error([{'stand': (r.get(part) or {}).get('real')}], c, hall=hall, squad='heart', boss=not hall)
+            if why:
+                return ('心魔那场：' if hall else '守层者那场：') + why
+    idx = [r.get('team_idx') for r in rows]
+    return '' if sorted(idx, key=str) == list(range(spec['teams'])) else '队号是 %s，该是 0～%d 各一支' % (idx, spec['teams'] - 1)
+
+
 def same_freeze(a, b, allow=False):
     cut = lambda f: {k: v for k, v in f.items() if not (allow and k == 'bleed')}
     return cut(a) == cut(b)
@@ -375,6 +402,16 @@ def gather(merged, spec, allow_bleed=False):
                     errors.append(tag + '：代码或数据版本跟别的条不一样')
                     continue
                 freeze = d['freeze']
+                co = c.get('kind') == 'co'   # 分栏有自己点名的图、进度另定；别的格都是首次到这一层的队打守层者或骑士
+                off = stand_error(d['rows'], c['f'], given=co, squad='field' if co else 'first', boss=not co) or next(('分账' + w for w in (SPEC.split_problem(r.get('split')) or ('里没有首领' if not co and r['split']['mob_only'] else '') for r in d['rows']) if w), '')
+                if off:
+                    errors.append(tag + '：' + off)
+                    continue
+            else:   # 通过 c 层之后打的心魔照第 c 层算，在大厅打；陪练的守层者站第 c 层那张图。两场同一层，和 xinmo_probe.gd 一致
+                off = xinmo_error(d['rows'], int(c['cell']), sd, spec)
+                if off:
+                    errors.append(tag + '：' + off)
+                    continue
             got[sd, c['cell']] = d['rows']
     return got, freeze, errors
 
@@ -420,6 +457,13 @@ def report(spec, merged, elastic=None, allow_bleed=False):
             ub = '（95%% 上界 %.1f%%）' % upper95(s['wins'], s['n']) if r['kind'] == 'lo' and r['diff'] == 'zhengdao' else ''
             out.append('| %s | %d | %.0f%%%s | %s | %s | %d | %d | %s | %s | %s |' % (r['where'] + (' `%s`' % r['key'] if r.get('key') else ''), s['n'], s['win'], ub, t(s['turns']),
                        '、'.join('%s: %.0f%%/%s' % (k, v['win'], t(v['turns'])) for k, v in r['per'].items()), s['timeout'], s['instant'], hp_text(s), r['verdict'], '；'.join(r['bad'])))
+    led = [c for c in rows if c.get('ledger')]
+    if led:
+        pct = lambda v: '%.0f%%' % (v * 100)
+        out += ['', '## 分账', '', '首领出手＝自己真出手÷本该行动（被控得没轮到也算本该行动），场上事件强制它放的招单列；减益在场的分母也是它。逐招逐状态看 json 里的 ledger。', '',
+                '| 格 | 敌人掉血 普通／即死／回合末 | 我方掉血 普通／即死／回合末 | 首领出手 | 事件强制 | 在场最久的减益 |', '|---|---|---|---:|---:|---|']
+        out += ['| %s | %s | %s | %d/%d | %d | %s |' % (c['where'], '／'.join(pct(c['ledger']['foe_loss'][k]) for k in 'nie'), '／'.join(pct(c['ledger']['our_loss'][k]) for k in 'nie'),
+                c['ledger']['boss_act'], c['ledger']['boss_can'], c['ledger']['boss_forced'], '、'.join('%s %s' % (k, pct(v)) for k, v in list(c['ledger']['cover'].items())[:4])) for c in led]
     out += ['', '## 报警', ''] + (['- **%s**：%s（%s）' % (a['where'], a['text'], a['code']) for a in alarms] or ['无'])
     return '\n'.join(out) + '\n', {'rows': rows, 'alarms': alarms, 'freeze': freeze, 'errors': [], 'bleed': allow_bleed}, CONTROL if allow_bleed else 1 if failed or alarms else 0
 
@@ -470,7 +514,7 @@ def elastic(a):
             if not doc or doc['errors'] or len(doc['rows']) != 1:
                 bad = '坏数'
             else:
-                bad = bleed_error(doc.get('freeze'), doc['rows'], a.allow_bleed) or ('' if same_freeze(doc['freeze'], freeze, a.allow_bleed) else '混版本')
+                bad = bleed_error(doc.get('freeze'), doc['rows'], a.allow_bleed) or ('' if same_freeze(doc['freeze'], freeze, a.allow_bleed) else '混版本') or stand_error(doc['rows'], int(doc['cell'].split('_')[1]), boss=True)
             if bad:
                 print('%s：种子 %d %s' % (bad, v['seed'], v['each']['cell']))
                 return 2
@@ -502,7 +546,7 @@ def run_cloud(jobs, scene, name, seeds, a):
 def make_spec(a):
     spec = {'mode': a.mode, 'name': getattr(a, 'name', '-'), 'seeds': cloud.parse_seeds(a.seeds)}
     if a.mode == 'xinmo':
-        spec.update(passed=floors_of(a.floors) if a.floors else XINMO, teams=a.n or 3, diff=(a.diffs or 'jianxian'))
+        spec.update(passed=floors_of(a.floors) if a.floors else XINMO, teams=a.n or 4, diff=(a.diffs or 'jianxian'))
         jobs = cloud.make_jobs(spec['seeds'], ['passed=' + ','.join(map(str, spec['passed']))],
                                ['--passed={passed}', '--difficulty=' + spec['diff'], '--teams=%d' % spec['teams']])
         return spec, XSCENE, jobs, len(jobs) * spec['teams'] * 2
@@ -537,7 +581,7 @@ def main(argv=None):
         p.add_argument('--diffs')
         p.add_argument('--kinds')
         p.add_argument('--seeds', default='1-3')
-        p.add_argument('--n', type=int, help='每条几场（默认 10，狂暴 3；xinmo 是几支队，默认 3）')
+        p.add_argument('--n', type=int, help='每条几场（默认 10，狂暴 3；xinmo 是几支队，默认 4）')
         p.add_argument('--parts', type=int, default=10, help='证道下沿每个种子分几条')
         p.add_argument('--shards', type=int, default=12)
         p.add_argument('--wait', type=int, default=540)
@@ -569,16 +613,20 @@ def main(argv=None):
             print(' ', c['cell'], c.get('tier', ''), c.get('key', ''))
         return 0
     d = cloud.state_dir(a.name)
-    if (d / 'state.json').exists() or (d / 'plan.json').exists():
+    if any((d / x).exists() for x in ('state.json', 'merged.json', 'local')):
         raise SystemExit('%s 已经有了：接着等用 wait，重新量换个 --name' % a.name)
     if a.cmd == 'local':
         d.mkdir(parents=True)
         (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
         run_local(jobs, scene, a.name)
         return finish(a.name)
-    rc = run_cloud(jobs, scene, a.name, spec['seeds'], a)
-    if d.is_dir() and (d / 'state.json').exists():
-        (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))   # 发出去之前就写好：发完本机断了，也能照它收表
+    try:
+        rc = run_cloud(jobs, scene, a.name, spec['seeds'], a)
+    finally:
+        if not (d / 'state.json').exists():   # 没发出去（工作树不干净、撞名）：撤掉，同一个名字还能再开
+            (d / 'plan.json').unlink()
     return finish(a.name) if rc in (0, 1) else rc
 
 

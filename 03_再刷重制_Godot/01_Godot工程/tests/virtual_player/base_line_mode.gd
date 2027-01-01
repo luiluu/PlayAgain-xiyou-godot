@@ -10,6 +10,7 @@ extends RefCounted
 ##   两遍一样的算直伤，不一样的按「常数＋比例×血」拆，只留常数；拆不开的（两遍行动对不上）整格标 split_ok=false，不冒充。
 ## 建档：默认走进度标尺正式建档器（ladder_build.gd），freeze.kit 写它的版本号；--snapshots=<目录>（floor_<层>*.json）改喂存档，freeze.kit 写 snapshot。
 
+const RF := preload("res://tests/virtual_player/real_floor.gd")
 const TB := preload("res://tests/virtual_player/team_builder.gd")
 const LB := preload("res://tests/virtual_player/ladder_build.gd")
 const VERSION := "base-1"
@@ -81,6 +82,7 @@ func measure(s: XState, f: int, difficulty: String, seed_val: int) -> Dictionary
 			row.split_ok = false
 	var h := float(row.per_foes.get("1", {}).get("direct", 0.0))
 	row["H"] = roundi(h)
+	row.merge(RF.row())
 	for n in foes:
 		if n > 1 and h > 0.0:
 			row.G[str(n)] = roundi(float(row.per_foes[str(n)].direct) / h * 100.0)
@@ -121,7 +123,7 @@ static func median(v: Array) -> float:
 
 static func _copy(d: Dictionary, src: XState) -> XState:
 	var c := XState.from_dict(d.duplicate(true))
-	c.set_variable(20, src.variable(20))
+	RF.carry(src, c)
 	return c
 
 
@@ -235,7 +237,7 @@ func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, 
 	tr.members = ms
 	tr.pages = []
 	var logic := XBattleLogic.new()
-	logic.setup(tid, s, XBattleRandom.create(XRandomStream.hex64(seed_val * 1009 + n)))
+	RF.open_dummy(logic, tid, s, XBattleRandom.create(XRandomStream.hex64(seed_val * 1009 + n)))
 	logic.auto = true
 	var foe: Array = logic.enemies
 	for e in foe:
@@ -347,7 +349,7 @@ func freeze(kit: String) -> Dictionary:
 	for p in _files("res://modes/xiyou/tianqi_data", ".json"):
 		data.update((p + FileAccess.get_file_as_string(p)).to_utf8_buffer())
 	return {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit, "foe_take": foe_take(),
-		"code_md5": code.finish().hex_encode(), "data_md5": data.finish().hex_encode(), "switches_off_default": off, "rules": XTianqi.RULES_VERSION, "pool_hp": POOL_HP}
+		"code_md5": code.finish().hex_encode(), "data_md5": data.finish().hex_encode(), "switches_off_default": off, "rules": XTianqi.RULES_VERSION, "pool_hp": POOL_HP, "goods": "on" if RF.goods else "off"}
 
 
 static func _files(dir: String, ext: String) -> Array:

@@ -395,7 +395,16 @@ def advance(st, a):
         save(st)
 
 
+def check_picked(name):
+    """第二段没选上的名字不许开跑：直接拿以前存下的命令跑也一样拦（选单只认 重量第二段.json，由 重量台子.py 读）"""
+    sys.path.insert(0, str(HERE))
+    import 重量台子
+    if name in 重量台子.STAGE2_OFF:
+        raise RuntimeError('%s 没选进第二段（重量第二段.json），没有开跑：先加进去再重出计划' % name)
+
+
 def cmd_run(a):
+    check_picked(a.name)
     if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,40}', a.name):
         raise RuntimeError('--name 只用小写字母、数字、横线，如 t875-peak')
     if (state_dir(a.name) / 'state.json').exists():
@@ -425,6 +434,7 @@ def cmd_wait(a):
 
 
 def cmd_rerun(a):
+    check_picked(a.name)
     st = load(a.name)
     if st['pushed']:
         raise RuntimeError('上一轮还没收回来，先 wait %s' % a.name)

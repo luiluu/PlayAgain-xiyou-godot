@@ -49,6 +49,8 @@ static func lines_of(id: int) -> Array:
 	if not actors is Dictionary:
 		return []
 	var row = actors.get(str(id))
+	if row == null and XTianqiPlaceholders.LOCAL_PICK.has(id) and XTianqiPlaceholders.unlocked(id):  # T1017：开放后的占位角色备注在 placeholders 段（同六维）
+		row = table().get("placeholders", {}).get(str(id))
 	if not row is Dictionary:
 		return []
 	var out := []

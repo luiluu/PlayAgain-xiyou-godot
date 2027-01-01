@@ -15,6 +15,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / '07_开发环境'))
+import 重量字段表 as SPEC
+
 DIFF = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
 SEGS = [(1, 5), (6, 11), (12, 18), (19, 25), (26, 30), (31, 36)]
 ANCHORS = [1, 5, 6, 11, 12, 18, 19, 22, 25, 26, 29, 30, 31, 32, 33, 34, 35, 36]
@@ -22,7 +25,7 @@ SEEDS = 3
 BIAS = 10  # 段比和本层直接量的比差超过 10 个百分点就单列
 
 
-KITS = ('snapshot', 'ladder_v0.2')  # 能拿去定数的建档：虚拟玩家存档、进度标尺正式建档器（ladder_build.gd 的 KIT）
+KITS = ('snapshot', 'ladder_v0.3')  # 能拿去定数的建档：虚拟玩家存档、进度标尺正式建档器（ladder_build.gd 的 KIT）
 
 
 def geo(a, b, t):
@@ -65,6 +68,9 @@ def merge(docs):
         elif d['freeze'] != freeze:
             raise SystemExit('%s 的冻结点和前面不一样，不能混：%s' % (name, [k for k in freeze if freeze[k] != d['freeze'].get(k)]))
         for r in d['rows']:
+            why = SPEC.stand_problem(r, 'on')
+            if why:
+                raise SystemExit('%s：%d 层 %s 种子 %d：%s' % (name, r['floor'], r['diff'], r['seed'], why))
             if not r['split_ok']:
                 raise SystemExit('%s：%d 层 %s 种子 %d 的直伤拆不开（两遍行动对不上），先查' % (name, r['floor'], r['diff'], r['seed']))
             if r['H'] <= 0 or sorted(r['G']) != ['2', '3', '4', '5']:

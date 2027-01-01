@@ -180,7 +180,7 @@ func _cards() -> void:
 	check("coefs", range(11701, 11708).map(func(i): return [int(XTianqiSkills.spec(i).damage.coef), int(XTianqiSkills.spec(i).damage.get("sub_coef", 0))]) == [[2, 0], [1, 0], [2, 0], [2, 0], [2, 1], [4, 0], [4, 2]])
 
 
-## 六维读占位段那一行（只给开放了的里德，181、182 不动）；图鉴技能栏有内容，学招没有重复
+## 六维读占位段那一行（只给开放了的；这时只开放里德，181、182 照旧全 C）；图鉴技能栏有内容，学招没有重复
 func _book_six(s: XState, a: XActor) -> void:
 	check("six_dim", XTianqiSixDim.of_actor(183) == {"output": "S", "survive": "B", "speed": "C", "wit": "B", "resolve": "A", "support": "B"}, XTianqiSixDim.of_actor(183))
 	check("six_dim_others", XTianqiSixDim.of_actor(181) == XTianqiSixDim.neutral() and XTianqiSixDim.of_actor(182) == XTianqiSixDim.neutral())
@@ -197,7 +197,11 @@ func _book_six(s: XState, a: XActor) -> void:
 	check("learn_once", uniq.size() == a.skill_ids.size(), a.skill_ids)
 	XTianqiPlaceholders.unlock_override = {}
 	check("closed_book_six", XTianqiSixDim.of_actor(183) == XTianqiSixDim.neutral() and XTianqiReid.book_learn(183).is_empty())
+	check("closed_note", XTianqiActorNotes.lines_of(183).is_empty())
+	XTianqiPlaceholders.unlock_override = {181: true, 182: true}   # T1017：芙空、咩咩子开放后也读占位段，不再是全 C、控制抗性 0
+	check("six_dim_open", XTianqiSixDim.of_actor(181).speed == "SS" and XTianqiSixDim.of_actor(182).resolve == "A" and XTianqiSixDim.resist_pct_of(XTianqiSixDim.of_actor(182)) > 0)
 	XTianqiPlaceholders.unlock_override = {183: true}
+	check("open_note", XTianqiActorNotes.lines_of(183).size() == 2, XTianqiActorNotes.lines_of(183))
 	check("book_other", XTianqiReid.book_learn(11).is_empty() and s != null)
 
 

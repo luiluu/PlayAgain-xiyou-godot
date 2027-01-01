@@ -11,6 +11,7 @@ extends Node
 ## 心魔「立住」＝赢且打心魔的人活着（XZhenqi.on_victory 同口径）。--xinmo=off：关 XGuardianRework.XINMO（心魔照原版，对照用）。
 ## 输出每行：XINMO passed=C team=[…] who=立境人 xinmo=won/stand/turns guardian=won/turns，末尾汇总 XINMO_SUMMARY。
 
+const RF := preload("res://tests/virtual_player/real_floor.gd")
 const BD := preload("res://tests/virtual_player/baseline_dps.gd")
 const LB := preload("res://tests/virtual_player/ladder_build.gd")
 
@@ -53,10 +54,11 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
-func _state(p: Dictionary, c: int, seed_val: int) -> XState:
+## 闭关在大厅打，已通 c 层；守层者那场站第 c 层的图
+func _state(p: Dictionary, c: int, seed_val: int, hall := true) -> XState:
 	var b := LB.build(c + 1, difficulty, difficulty, p.team, p.helper, seed_val)
 	missing.append_array(b.report.missing)
-	b.state.map_id = 4   # 大厅（闭关之所在大厅）
+	RF.enter(b.state, c, c + 1, RF.HALL if hall else 0, {"squad": "heart"})
 	return b.state
 
 
@@ -80,7 +82,9 @@ static func start_xinmo(s: XState, a: XActor, c: int) -> int:
 func _fight(s: XState, troop: int, who: XActor = null) -> Dictionary:
 	XState.current = s
 	var logic := XBattleLogic.new()
+	RF.arm(s, troop)
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
+	RF.guard(logic, s)
 	logic.auto = true
 	var foe: Array = logic.enemies.filter(func(e): return not e.hidden)
 	var info := {"enemy": foe.map(func(e): return e.display_name()), "eids": foe.map(func(e): return int(e.enemy_id)), "lv": s.battle_members().map(func(a): return int(a.level)), "hp": foe.map(func(e): return int(e.mhp)),
@@ -127,6 +131,7 @@ func _fight(s: XState, troop: int, who: XActor = null) -> Dictionary:
 	for e in logic.enemies:
 		left += maxf(0.0, float(e.hp)) if e.is_alive() else 0.0
 	info["won"] = logic.is_won()
+	info["real"] = RF.row().stand   # stand 这个键已经给了「本人站着」
 	info["lost"] = logic.is_lost()
 	info["to"] = not logic.is_over()
 	info["turns"] = done
@@ -202,8 +207,8 @@ func _run() -> void:
 			var xm := _fight(s, troop, who)
 			var gd := {}
 			if guardian:
-				gd = _fight(_state(p, int(c), sd), int(XGuardianRework.TROOPS[int(c)]))
-			rows.append({"passed": c, "floor": int(c) + 1, "diff": difficulty, "seed": seed_v, "team_idx": i, "helper": p.helper, "team": team, "who": who.actor_id, "troop": troop, "xinmo": xm, "guardian": gd})
+				gd = _fight(_state(p, int(c), sd, false), int(XGuardianRework.TROOPS[int(c)]))
+			rows.append({"passed": c, "floor": int(c), "diff": difficulty, "seed": seed_v, "team_idx": i, "helper": p.helper, "team": team, "who": who.actor_id, "troop": troop, "xinmo": xm, "guardian": gd})
 			sum.n += 1
 			sum.xinmo += 1 if bool(xm.won) else 0
 			sum.lost += int(bool(xm.lost))
