@@ -245,13 +245,12 @@ static func build_state(team: Array, gear: Dictionary, floor_no: int, level: int
 		XState._become_current(s)  # 180～182 的记录要当前档是启封档才有
 		if team.has(95):
 			s.set_variable(1490, 10)  # 三笠按成长完成的超强者算（同 t445 _lianyu_state）
+		NEED.join(s, team)
 		s._ensure_slots()
 		for i in team.size():
-			if not s.party.has(int(team[i])):
-				XTianqi._joining = true
-				s.add_actor(int(team[i]))
-				XTianqi._joining = false
 			s.set_battle_slot(i, int(team[i]))
+	else:
+		NEED.join(s, s.battle_members().map(func(x): return int(x.actor_id)))
 	for id in team:
 		var a := s.actor(int(id))
 		a.change_level_mv(level)
