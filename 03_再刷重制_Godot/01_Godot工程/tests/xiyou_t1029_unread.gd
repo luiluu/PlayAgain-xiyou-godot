@@ -184,6 +184,30 @@ func _encore() -> void:
 	_switch(true)
 
 
+## 切档清理链：清掉 _types／_ids 缓存后，切到西游档与切回天启档均按当前档重新取值
+func _cache_switch() -> void:
+	var prev_state := XState.current
+	var r2 := _setup(46, [2026], "")
+	var a2: XActor = r2[1]
+	var tq_ids := XTianqiBuffType.ids("诅咒")
+	var tq_types := XTianqiBuffType.types(str(XDB.rec("Skills", 2026).get("note", "")), "ImmunityBuff")
+	_check("cache_filled", not XTianqiBuffType._ids.is_empty() and not XTianqiBuffType._types.is_empty() and tq_ids.has(99) and XTianqiBuffType.type_of(1062) == "祝福" and tq_types == ["诅咒"], [tq_ids.size(), tq_types, XTianqiBuffType.type_of(1062)])
+	r2[0].end_battle(0)
+	var tq_state := XState.current
+	XState.reset_save_caches()
+	_check("cache_cleared", XTianqiBuffType._ids.is_empty() and XTianqiBuffType._types.is_empty(), [XTianqiBuffType._ids.size(), XTianqiBuffType._types.size()])
+	var xy := XState.new_game_blank(false)
+	XState.current = xy
+	XState.reset_save_caches()
+	var xy_ids := XTianqiBuffType.ids("诅咒")
+	_check("cache_reloaded_xiyou", XTianqiBuffType._ids.has("诅咒") and xy_ids.has(99) and XTianqiBuffType.type_of(1062) == "诅咒" and XTianqiBuffType.resists(xy.actor(46)).is_empty(), [xy_ids.size(), XTianqiBuffType.type_of(1062)])
+	XState.current = tq_state
+	XState.reset_save_caches()
+	var tq_ids2 := XTianqiBuffType.ids("诅咒")
+	_check("cache_reloaded_tq", XTianqiBuffType._ids.has("诅咒") and tq_ids2.has(99) and XTianqiBuffType.type_of(1062) == "祝福" and XTianqiBuffType.resists(a2).has(99), [tq_ids2.size(), XTianqiBuffType.type_of(1062)])
+	XState.current = prev_state
+
+
 func _run() -> void:
 	TestEnv.isolate("xiyou_t1029_%d" % OS.get_process_id())
 	XMessageBox.auto = true
@@ -192,6 +216,7 @@ func _run() -> void:
 	_immune()
 	_dion_again()
 	_encore()
+	_cache_switch()
 	XTianqiWeakAffix.test_entries.clear()
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1029_unread", "passed": passed, "total": results.size()}))

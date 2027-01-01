@@ -337,6 +337,7 @@ static func reset_runtime_caches() -> void:
 	XTianqiAttackLine._mag.clear()
 	XTianqiAttackLine._elem.clear()
 	XTianqiStateTip.clear_cache()
+	XTianqiBuffType.clear_cache()
 	XTianqiFukong.clear_cache()
 	XTianqiFukong._temp.clear()
 	XTianqiFukong._pending_counters.clear()

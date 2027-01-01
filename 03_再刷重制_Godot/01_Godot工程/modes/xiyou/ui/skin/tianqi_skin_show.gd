@@ -270,16 +270,21 @@ static func _orb_rows(rec: Dictionary, type: String) -> Dictionary:
 	return {"rows": rows, "flat": flat}
 
 
-## 宝珠给的被动（<ShareLearnSkill>）：几个被动的同一项加在一起写（承伤也是相加，见 XActor._sparam_now）；状态、必中、精魂另起行；主动招写「习得」
+## 宝珠给的被动（<ShareLearnSkill>）：几个被动的同一项加在一起写（承伤也是相加，见 XActor._sparam_now）；免疫、状态、必中、精魂另起行；主动招写「习得」
 static func _granted_rows(note: String) -> Array:
 	var sum := {}
 	var extra := []
+	var imm := []
 	for id in XSkillShare._ids(XSkillShare._learn_re, note):
 		var sk := XDB.rec("Skills", id)
 		var raw := XTianqiGearCard._collect(sk)
 		for k in raw:
 			var v := XTianqiGearCard.capped(sk, k, float(raw[k]))
 			sum[k] = v if not sum.has(k) else float(sum[k]) + v - (1.0 if XTianqiGearCard._is_rate(k) else 0.0)
+		var sk_imm := XTianqiBuffType.types(str(sk.get("note", "")), "ImmunityBuff") if XTianqiBuffType.on() else []
+		for t in sk_imm:
+			if not imm.has(t):
+				imm.append(t)
 		var push := XTianqiGearCard.push_rows(str(sk.get("note", "")))
 		for r in push:
 			extra.append(_kv(str(r.label), str(r.text)))
@@ -289,12 +294,14 @@ static func _granted_rows(note: String) -> Array:
 			extra.append(_kv("精魂掉落率", XTianqiGearCard._pct(gold)))
 		for m in _certain_re.search_all(str(sk.get("note", ""))):
 			extra.append(_kv("招式", XTianqiGearCard._skill(int(m.get_string(1))) + "必中"))
-		if raw.is_empty() and push.is_empty():
+		if raw.is_empty() and push.is_empty() and sk_imm.is_empty():
 			if int(sk.get("occasion", 0)) != 3 and int(sk.get("scope", 0)) > 0:
 				extra.append(_kv("习得", "「%s」" % str(sk.get("name", ""))))
 			else:
 				for t in said:
 					extra.append(_kv("效果", str(t)))
+	if not imm.is_empty():
+		extra.push_front(_kv("免疫", "、".join(PackedStringArray(imm))))
 	return _ability_rows(sum) + extra
 
 
