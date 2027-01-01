@@ -130,7 +130,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var k := key_of(b)
 	var type := int(item.get("damage", {}).get("type", 0))
 	if k == "thrift" and type == 3:
-		return [{"op": "mul", "field": "healingMultiplier", "value": maxf(0.0, 1.0 - value("thrift", "heal", level_of(b)) / 100.0)}]
+		return [{"op": "mul", "field": "healingTaken", "value": maxf(0.0, 1.0 - value("thrift", "heal", level_of(b)) / 100.0)}]
 	if k == "again" and type in [1, 5] and a != b:
 		return [{"op": "mul", "field": "incomingMultiplier", "value": 1.0 + value("again", "taken", level_of(b)) / 100.0}]
 	return []

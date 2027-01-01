@@ -369,7 +369,7 @@ static func stat_row(k: String, v: float) -> Array:
 	var sub := k.get_slice(":", 1) if k.contains(":") else ""
 	match k.get_slice(":", 0):
 		"tpmax": return ["TP", "TP 上限 " + _signed(v)]
-		"eln": return ["治疗", "每次 " + _signed(v)] if _element(int(sub)) == "治疗" else ["增伤", "每段%s伤害 %s" % [_element(int(sub)), _signed(v)]]
+		"eln": return ["治疗", "每次主动 " + _signed(v)] if _element(int(sub)) == "治疗" else ["增伤", "每段%s伤害 %s" % [_element(int(sub)), _signed(v)]]
 		"rate": return ["承伤", "%s %s" % ["所有元素" if sub == "all" else "所有伤害" if sub == "dmg" else _element(int(sub)), _pct(v - 1.0)]]
 		"imm": return ["免疫", str(XDB.rec("States", int(sub)).get("name", ""))]
 		"bonus": return ["增伤", "伤害 " + _pct(v)]
@@ -545,7 +545,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 
 
 ## 名目的颜色：T888 的属性色（XStatText），表里没有的几样借同类的，不另起颜色
-const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "暴击闪避": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "TP 回复": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
+const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "暴击闪避": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "TP 回复": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次主动治疗": "heal",
 	"魔耗": "mp", "充能": "tp", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "除物理外全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen", "无视双抗": "pen"}
 
 
@@ -2124,7 +2124,9 @@ static func code_fx(obj: Dictionary) -> bool:
 	var base := int(obj.get("base", obj.get("id", 0)))
 	if CODE_FX[kind].has(base):
 		return true
-	return kind == "armor" and XTianqiBase.TUNE_T941 and CODE_FX_T941_ARMOR.has(base)
+	if kind == "armor" and XTianqiBase.TUNE_T941 and CODE_FX_T941_ARMOR.has(base):
+		return true
+	return kind == "armor" and XTianqiRelicFx.on() and (base == XTianqiRelicFx.HANNYA or XTianqiRelicFx.RELIC.values().has(base))
 
 
 ## 说明行里的注释括号，只有这几种可以去掉；别的括号一律跟主干一起留着（「剑诀多一段（+20%）」不能只剩「+20%」）
@@ -2137,7 +2139,7 @@ const NOTE_BRACKETS := [
 ## 括号前面是一句话（不是特效名）：带数、带动词
 const STATEMENT_RX := "\\d|多.段|翻倍|有效|每[层级次]|承受|可以|不会|随.*提[升高]|伤害.*[+−-]"
 ## 打头的条件：后面几句都挂在它下面，要留一起留，不能拆开单删
-const COND_RX := "^(?:本场每|每(?!段|级|回合)|当|若|如果|装备.{0,4}武器时|普攻|.{0,8}(?<!同)时(?!间)|.{0,10}后$|进入战斗|战斗开始|开局|开场|.{0,8}(?:低于|高于|不足)|.{0,6}(?:几率|概率)(?:获得|使|为|让|对))"
+const COND_RX := "^(?:本场每|每(?!段|级|回合)|当|若|如果|装备.{0,4}武器时|普攻|.{0,8}(?<!同)时(?!间)|.{0,28}(?<!同)时$|.{0,10}后$|进入战斗|战斗开始|开局|开场|.{0,8}(?:低于|高于|不足)|.{0,6}(?:几率|概率)(?:获得|使|为|让|对))"
 
 
 ## 说明行 → {extra: 附加行, suits: 套装原句, owner: 专属, growth: 成长}。raw 是没封顶的能力数，fixed 是单件固定特效的句子

@@ -15,7 +15,7 @@ const POINTS := {
 }
 const SCALARS := ["skillMultiplier", "flatSkill", "normalAdd", "criticalAdd", "finalAdd", "finalMultiplier",
 	"growthMultiplier", "settlementMultiplier", "physicalDefenseRate", "magicalDefenseRate",
-	"physicalDamageMultiplier", "magicalDamageMultiplier", "flatMitigationRate", "healingMultiplier",
+	"physicalDamageMultiplier", "magicalDamageMultiplier", "flatMitigationRate", "healingMultiplier", "healingTaken",
 	"physicalIncomingPierce", "magicalIncomingPierce", "resistancePierce", "incomingMultiplier"]
 const MAPS := ["elementAdd", "elementMultiplier", "flatMitigationAdd"]
 const OTHER := ["mode", "kind", "elements", "noElement", "categoryMax"]

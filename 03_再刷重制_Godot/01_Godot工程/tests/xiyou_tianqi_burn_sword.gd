@@ -75,6 +75,13 @@ func _taken() -> void:
 func _once_only() -> void:
 	var p := _stage()
 	var a: XActor = p[1]
+	# T1027：诛仙自带 123 诛仙剑在放完燃血后会挂 12% 最大生命护盾，吸光下方小额受击伤；先摘法宝以单独测 2720 受伤 +50% 不重复叠
+	for i in a.equips.size():
+		var eq = a.equips[i]
+		if eq is Dictionary and int(eq.get("base", eq.get("id", 0))) == 123:
+			a.equips[i] = null
+	a.refresh_passive()
+	a.shield = 0.0
 	var lg: XBattleLogic = p[2]
 	var e: XEnemy = lg.enemies[0]
 	lg.act(a, XDB.rec("Skills", SKILL), e)

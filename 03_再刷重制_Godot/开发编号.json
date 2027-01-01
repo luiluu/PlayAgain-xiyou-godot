@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1124",
-  "sequence": 1124,
-  "next": "dev.1125",
-  "nextSequence": 1125,
+  "current": "dev.1125",
+  "sequence": 1125,
+  "next": "dev.1126",
+  "nextSequence": 1126,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "合批 1231c：T1021 逐浪泳池次序与三招回能量、T1020 启封减益命中与统一状态分类、T1023＋T1024 卡面与实际对齐及兑换道具卡、T1030 宿傩术式精研与空间斩／次元斩卡面",
+  "currentChange": "合批 1231d：T1027＋T1028 专属法宝两批 34 件特效、T1031 四骑士受击结算与统一收口、T1032 碎骨巨棒与装备补数、T1035 11 件卡面未生效装备补齐、T1034 启封治疗固定值结算",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }

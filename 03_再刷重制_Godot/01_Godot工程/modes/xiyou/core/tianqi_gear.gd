@@ -1597,6 +1597,8 @@ static func elem_amp_view(item):
 	var sp = elem_amp_table().get(sec, {}).get(str(base_id))
 	if not (sp is Dictionary) or sp.is_empty() or borrowed_base(item) or (kind == "weapon" and XTianqiAbyssWeapons.touches("Weapons", base_id)):
 		return item
+	if str(sp.get("tune", "")) == "T1032" and not XTianqiBase.TUNE_T1032:
+		return item  # T1032 才加进表的两件，跟着那一批的开关退
 	var src_note := str(item.get("note", ""))
 	var fin := armor_final_on() and kind == "armor" and sp.get("final") is Dictionary and plain_armor(item)
 	if fin:

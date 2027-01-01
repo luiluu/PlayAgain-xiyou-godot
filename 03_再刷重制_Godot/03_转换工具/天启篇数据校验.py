@@ -1627,7 +1627,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899', 'T935', 'T941', 'T952', 'T1023', 'T1030')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T941、T952 加写了没生效的；T1023 加卡面对平；T1030 加术式精研；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899', 'T935', 'T941', 'T952', 'T1023', 'T1030', 'T1032', 'T1035')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T941、T952 加写了没生效的；T1023 加卡面对平；T1030 加术式精研；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -2805,7 +2805,7 @@ ACTOR_REF_LITERALS = {
         'skills/7095/name': '头柱',
         **{'%sskills/%d/desc/1' % (pre, sid): '椰羊' for pre in ('', 'tune/D200/') for sid in range(7222, 7227)},
         'skills/7235/name': '椰羊', 'gear/armor:4554/name': '椰羊', 'gear/armor:4554/desc/0': '椰羊',
-        'skills/9967/name': '钢琴卡', 'states/1539/name': '不摇碧莲',
+        'skills/9967/name': '钢琴卡', 'tune/T1022/gear/armor:138/desc/0': '钢琴卡', 'states/1539/name': '不摇碧莲',
     },
     'actor_notes.json': {
         'actors/96/story': '人鱼歌姬', 'actors/120/story': '护士长', 'actors/142/story': '半边天', 'actors/154/story': '菠萝包',
@@ -7143,6 +7143,7 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
                         bad.append('%s tier＝%d 与 req_level＝%d 不对齐（应在 %d～%d）' % (gkey, t, lv, lo_lv, hi_lv))
                 # P3-1 备忘：此处先套 abyss_rec 再算 eff_lo，W1833（tier 4）物理 +12% 靠 abyss_gear.json 的 Element Amplify 1: +12% 满足有效下限；后续勿借 abyss_gear 绕过高档武器下限
                 orig_ea = {str(int(x)): v for x, v in ((rec.get('yep') or {}).get('elementAmplify') or {}).items()}  # T952：4553、4555 原备注写成 01～09
+                orig_ea.update({ek: n / 100 for ek, n in v.get('orig', {}).items()})  # T1032：原版只写了字、没给标签的，字上的百分数当原值
                 for ek, val in amp.items():
                     if str(ek).isdigit() and str(ek) != str(int(ek)):
                         bad.append('%s.amp[%s] 元素号带前导 0，结算查不到' % (gkey, ek))
@@ -7257,6 +7258,9 @@ def card_elem_view(sec: str, k: str, raw: dict, table: dict, rework: dict, abyss
     for e, v in re.findall(r'(?i)<Element Amplify (\d+): ([+-]\d+)[%％]>', note):
         amp[int(e)] = amp.get(int(e), 0) + int(v)
     row = (table.get(sec) or {}).get(k)
+    if isinstance(row, dict) and 'tune' in row:  # T1032：卡面那句由同名 tune 层放回来
+        for pat, to in rework['tune'][row['tune']]['gear']['%s:%s' % (sec[:-1], k)]['note_sub']:
+            note = re.sub(pat, lambda m, t=to: t.replace('$1', m.group(1)), note)
     if isinstance(row, dict):
         use = row.get('final', row) if sec == 'armors' else row
         for pair in use.get('subs') or []:

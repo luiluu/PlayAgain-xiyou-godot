@@ -474,13 +474,10 @@ static func _damage_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	var type := int(item.get("damage", {}).get("type", 0))
 	if type == 3:
-		var hm := 1.0
-		if a is XActor:
-			hm *= 1.0 + _pv(a, "heal_dealt") / 100.0
-		if b is XActor:
-			hm *= 1.0 + _pv(b, "heal_received") / 100.0
-		if hm != 1.0:
-			ops.append({"op": "mul", "field": "healingMultiplier", "value": hm})
+		for x in [[a, "heal_dealt", "healingMultiplier"], [b, "heal_received", "healingTaken"]]:
+			var hm := 1.0 + _pv(x[0], x[1]) / 100.0 if x[0] is XActor else 1.0
+			if hm != 1.0:
+				ops.append({"op": "mul", "field": x[2], "value": hm})
 		return ops
 	if not type in [1, 5]:
 		return ops
@@ -838,6 +835,20 @@ static func _recast_targets(logic, u, skill: Dictionary, orig_targets: Array, f 
 	return out
 
 
+## T1032：普攻后追加一击打谁——这次行动的主目标；倒了随机换一个活着的敌人。主目标是自己人（普攻换成给自己、队友放的招，混乱打到队友）返回 null
+static func _follow_target(logic, cast: Dictionary):
+	var main = cast.get("main")
+	if main == null:
+		var tgts: Array = cast.get("exec_targets", cast.get("targets", []))
+		main = tgts[0] if not tgts.is_empty() else null
+	if main == null or main.is_actor():
+		return null
+	var foes: Array = logic.alive(logic.enemies)
+	if foes.is_empty() or foes.has(main):
+		return null if foes.is_empty() else main
+	return foes[int(logic._int(0, foes.size() - 1, "tq_gear_follow_target")) if foes.size() > 1 else 0]
+
+
 ## T826（D463）／R1：完整重放整招（含段数、行动序列、反射、掩护与角色施招包装），
 ## 走实际施招路径 logic._invoke，不耗蓝／TP、不动冷却、层数类不二次扣层；
 ## 区间内 XTianqiLedger.is_recast(logic) 为真，禁止触发再动、再释放、冷却推进、九曲回针计次与击杀追加效果。
@@ -926,6 +937,11 @@ static func end_action(logic, u, skill) -> Array:
 							logic.sequence_add_state(foe, st_id)
 					XImportedBalance.set_acting(prev_acting)
 				continue
+			var follow_t = null
+			if str(rf.get("mode", "")) == "follow":  # T1032 碎骨：只追打一个活着的敌人；这一下打的是自己人就不触发
+				follow_t = _follow_target(logic, cast)
+				if follow_t == null or logic._float("tq_gear_follow") >= float(rf.chance):
+					continue
 			var rf_skill := XTianqiGearBookFx.recast_skill(rf, cast_skill)
 			if rf_skill.is_empty():
 				continue
@@ -945,7 +961,9 @@ static func end_action(logic, u, skill) -> Array:
 					var sc := int(rf_skill.get("scope", 1))
 					var alive_e: Array = logic.alive(logic.enemies)
 					var rf_tgts := []
-					if sc == 2:
+					if follow_t != null:
+						rf_tgts = [follow_t]
+					elif sc == 2:
 						rf_tgts = alive_e.duplicate()
 					elif sc in [3, 4, 5, 6]:
 						var cnt := sc - 2
@@ -962,6 +980,7 @@ static func end_action(logic, u, skill) -> Array:
 						"exec_hits": maxi(1, int(rf_skill.get("repeats", 1))),
 						"main": rf_tgts[0], "countered": bool(cast.get("countered", false)), "extra": [],
 					}
+				var rf_from := logs.size()
 				st.depth = int(st.depth) + 1
 				if uncap:
 					logs.append_array(_tagged(replay_skill(logic, u, rf_skill, rf_plan), "特效"))
@@ -973,6 +992,18 @@ static func end_action(logic, u, skill) -> Array:
 							logs.append_array(logic.mark_views([logic.apply(u, rf_skill, t)]))
 							XTianqiQiyinEffects.fu_note(logic, u, before_rf)
 				st.depth = int(st.depth) - 1
+				if rf.has("then_state"):  # T1032：追加那一击打中谁就给谁挂；几率跟别的减益一样判（该系抗性＋状态抗性、免疫），首领回合减半由状态那一层管
+					var prev = XImportedBalance.acting_battler()
+					XImportedBalance.set_acting(u)
+					for r in logs.slice(rf_from):
+						if str(r.get("type", "")) != "hit" or not is_same(r.get("user"), u) or int(r.skill.get("id", 0)) != int(rf_skill.id) or r.get("missed", false) or r.get("evaded", false) or r.get("unused", false):
+							continue
+						var t = r.target
+						if t.is_actor() or not t.is_alive():
+							continue
+						if XTianqiElementEffects.old_state_lands(logic, u, t, rf_skill, int(rf.then_state), r.get("best_row", {})) and XTianqiCombat.foe_lands(logic, u, t, int(rf.then_state)):
+							logic.sequence_add_state(t, int(rf.then_state))
+					XImportedBalance.set_acting(prev)
 	if not u.is_alive() or u.is_attack(cast_skill):
 		return logs
 	if uncap and not can_recast_skill(logic, u, cast_skill):

@@ -176,7 +176,7 @@ func _horsemen() -> void:
 	# 饥荒：绝粮、资历、结党
 	lg = _knight("famine")
 	ids = _by_id(_collect_pure(lg))
-	_check("famine_rules", ids.has("horsemen:famine:starve") and ids.has("horsemen:famine:seniority") and ids.has("horsemen:famine:devour")
+	_check("famine_rules", ids.has("horsemen:famine:starve") and ids.has("horsemen:famine:seniority") and ids.has("horsemen:famine:seen") and ids.has("horsemen:famine:devour")
 		and str(ids["horsemen:famine:starve"].counter) == "禁回 MP／TP", ids.keys())
 	lg.end_battle(2)
 	# 瘟疫：开场「瘟疫笼罩」日志 ↔ 疫病条（−10%，真减号）；1 阶段嘲讽；二阶段「混子之盾出现了」↔ 盾条

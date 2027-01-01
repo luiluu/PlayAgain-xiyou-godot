@@ -1107,6 +1107,9 @@ static func on_ledger_shield_granted(owner: int, target, source: String) -> void
 
 ## XShieldLedger.absorb 钩子：某来源期限盾被伤害击破（归 0）时，仅当该来源来自坚不可摧持有者才触发本回合承伤 -20%
 static func on_ledger_shield_broken(target, source: String) -> void:
+	if XTianqiRelicFx.quiet_shield:
+		on_ledger_shield_removed(target, source)
+		return
 	if not on() or not BATCH_2M or source == "" or not (target is XActor):
 		return
 	var logic = XAlienBattle.active_logic()
@@ -1190,6 +1193,9 @@ static func on_native_shield_added(target, delta: float) -> void:
 
 ## XBattler.absorb_shield 钩子：按分段队列 FIFO 扣除原生护盾，任意来自坚不可摧持有者的段被打穿即触发本回合承伤 -20%（即使尚有别来源护盾）
 static func on_native_shield_absorbed(target, absorb: float, shield_after: float) -> void:
+	if XTianqiRelicFx.quiet_shield:  # T1028 水晶花自扣：同撤销，只减不算击破
+		on_native_shield_revoked(target, absorb, shield_after)
+		return
 	if not on() or not BATCH_2M or absorb <= 0.0 or not (target is XActor):
 		return
 	var logic = XAlienBattle.active_logic()
@@ -1719,7 +1725,7 @@ static func after_single_hit_counter(logic, u: XBattler, skill: Dictionary, t: X
 	if tcnt >= COUNTER_MAX_PER_TURN:
 		return []  # 次段管控：每人每回合最多反击 2 次
 	st.counter_rolled[t] = seq
-	if logic._float("rw_counter") >= 0.15:
+	if logic._float("rw_counter") >= 0.15 * XTianqiHorsemen.counter_mult(logic, t):
 		return []
 	st.counter_turn_cnt[t] = tcnt + 1
 	var prev_crit = st.get("counter_crit_actor")

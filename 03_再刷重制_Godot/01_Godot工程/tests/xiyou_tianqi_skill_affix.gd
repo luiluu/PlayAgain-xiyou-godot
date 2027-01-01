@@ -160,6 +160,11 @@ func _pools() -> void:
 	_check("pool_sukuna", XTianqiSkillAffix.pool(172).map(func(r): return r[0]) == [10229, 10230, 10231, 10232], XTianqiSkillAffix.pool(172))
 	_check("pool_toji", XTianqiSkillAffix.pool(171).map(func(r): return r[0]) == [10216, 10217, 10218, 10219], XTianqiSkillAffix.pool(171))
 	_check("pool_raven_max", XSkillMastery.note_max(10127) == 0)
+	_check("pool_free_action_out",
+		not XTianqiSkillAffix.pool(82).any(func(r): return int(r[0]) == 11715)
+		and not XTianqiSkillAffix.pool(71).any(func(r): return int(r[0]) == 10755)
+		and not XTianqiSkillAffix.pool(183).any(func(r): return int(r[0]) in [11708, 11709]),
+		[XTianqiSkillAffix.pool(82), XTianqiSkillAffix.pool(71), XTianqiSkillAffix.pool(183)])
 
 
 ## 每人 20%、主力三倍；只带一人、三人、满队，同一招几率不变；不满五人时补不上的那份抽空

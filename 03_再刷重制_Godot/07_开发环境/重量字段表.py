@@ -45,7 +45,7 @@ B_ROW = {
     **ROW, 'suite': 'str=rep|grad|t945|shield|nanoha2x2|rune', 'case': 'str', 'focus': 'int>=0', 'diff': 'str=jiusi|lianyu', 'floor': 'int1..36', 'line': 'str=war|famine|death|plague',
     'won': 'bool', 'lost': 'bool', 'turns': 'int>0', 'hp0': 'num>0', 'left': 'num>=0', 'deaths': 'int>=0', 'focus_dpt': 'num>=0', 'team_dpt': 'num>0', 'heal_per_turn': 'num>=0',
     'lifesteal_per_turn': 'num>=0!', 'lifesteal_raw_per_turn': 'num>=0', 'max_shield': 'num>=0', 'max_total_shield': 'num>=0', 'shield_turns': 'int>=0', 'self_team_shield_turns': 'int>=0',
-    'total_shield_turns': 'int>=0', 'native_shield_turns': 'int>=0', 'shield_sources': 'dict>=0', 'back': 'num>=0', 'acts': 'dict>=0', 'casts': 'dict>=0', 'ms': 'num>=0',
+    'total_shield_turns': 'int>=0', 'native_shield_turns': 'int>=0', 'shield_sources': 'dict>=0', 'back': 'num>=0', '~sealed': 'int>=0', 'acts': 'dict>=0', 'casts': 'dict>=0', 'ms': 'num>=0',
     'split': 'dict',   # 分账（split_ledger.gd，T1017 返修 1 起有）：掉血分三种、谁带走的、首领自己出手几次、事件强制它放几次、减益那几次里有几次在身上、本人被封几回合
 }
 C_ROW = {**ROW, 'case': 'str', 'ratio': 'num>0'}

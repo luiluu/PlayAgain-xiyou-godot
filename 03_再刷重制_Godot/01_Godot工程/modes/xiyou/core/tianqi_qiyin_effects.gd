@@ -606,7 +606,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var hp_dmg := float(r.get("hp", 0.0))
 	# 被攻击时的判决（殉印 5 件）：敌人这次行动打中持有者，反击一次
 	if u is XEnemy and t is XActor and hit and hp_dmg > 0.0 and _has(logic, t, "judgment:on_hit") and t.is_alive():
-		if not f.is_empty() and not f.hit_on_holder.has(t):
+		if not f.is_empty() and not f.hit_on_holder.has(t) and XTianqiHorsemen.counter_mult(logic, t) > 0.0:
 			f.hit_on_holder[t] = true
 			_lose_hp(logic, u, floorf(XTianqiNoX6.scale_direct(t, u, floorf(t.mhp * float(_p(logic, t, "judgment:on_hit").max_hp_pct) / 100.0) * XTianqiResist.mech_rate(logic, t, u, "qiyin:judgment"))), st.logs)  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 	if not (u is XActor) or f.is_empty() or not is_same(f.u, u):
@@ -961,9 +961,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	var type := int(item.get("damage", {}).get("type", 0))
 	if type == 3:
-		var hm := heal_mult(logic, a, b)
-		if hm != 1.0:
-			ops.append({"op": "mul", "field": "healingMultiplier", "value": hm})
+		for x in [["healingMultiplier", heal_mult(logic, a, null)], ["healingTaken", heal_taken_mult(logic, b)]]:
+			if x[1] != 1.0:
+				ops.append({"op": "mul", "field": x[0], "value": x[1]})
 		return ops
 	if not type in [1, 5]:
 		return ops
@@ -1073,6 +1073,12 @@ static func heal_mult(logic, a, b) -> float:
 	var m := 1.0
 	if a is XActor:
 		m *= 1.0 + float(_p(logic, a, "heal_shield_pct").get("value", 0)) / 100.0
+	return maxf(0.0, m * heal_taken_mult(logic, b))
+
+
+## heal_mult 里目标那一半（受到的治疗）：弓与冠代价、病从口入满疫
+static func heal_taken_mult(logic, b) -> float:
+	var m := 1.0
 	if b is XActor:
 		m *= 1.0 + float(_p(logic, b, "heal_taken_pct").get("value", 0)) / 100.0
 	if b is XEnemy and int(_unit(logic, b).plague) > 0:

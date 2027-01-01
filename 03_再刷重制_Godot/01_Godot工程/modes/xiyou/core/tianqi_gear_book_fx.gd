@@ -6,8 +6,17 @@ extends RefCounted
 ## - 回退：ENABLED = false 即刻回退（_recs 与 XActor 技能缓存均纳入 ENABLED 位，无需手清缓存）。
 
 static var ENABLED := true
+## T1032：武器 426 碎骨巨棒的「碎骨」（普通攻击后几率追加一击并挂碎甲）。回退：BONE_CRUSH = false（卡面同时不写这一行）
+static var BONE_CRUSH := true
 
 const ENTRIES: Array = [
+	# ---- T1032：普通攻击后的追加（mode＝follow；chance 触发几率，cast_skill_id 放哪一招，dmg_mult 倍率，then_state 追加那一击打中后挂的状态） ----
+	{
+		"kind": "weapon", "id": 426, "mode": "follow", "skills": [], "n": 1, "chance": 0.3,
+		"cast_skill_id": 1, "dmg_mult": 0.25, "then_state": 12,
+		"fx": "碎骨", "card": "「碎骨」　普通攻击后 30% 追加一击（物攻 ×25%），命中时附加「碎甲」（物理抗性 −10%，3 回合；按目标地系抗性判定，对首领为 2 回合）",
+		"legacy_keys": ["特效:碎骨", "特效：碎骨"],
+	},
 	# ---- T960 第一批（15 件生效装备） ----
 	{
 		"kind": "armor", "id": 480, "mode": "hits", "skills": [117, 453], "n": 1,
@@ -240,9 +249,13 @@ static func entry_for(kind: String, base_id: int) -> Dictionary:
 	if not on():
 		return {}
 	for e in ENTRIES:
-		if _entry_matches_id(e, kind, base_id):
+		if _entry_matches_id(e, kind, base_id) and _live(e):
 			return e
 	return {}
+
+
+static func _live(e: Dictionary) -> bool:
+	return str(e.mode) != "follow" or BONE_CRUSH
 
 
 static func has_gear(kind: String, base_id: int) -> bool:
@@ -282,7 +295,7 @@ static func is_legacy_line(obj: Dictionary, text: String) -> bool:
 		return false
 	var k := _obj_key(obj)
 	for e in ENTRIES:
-		if _entry_matches_id(e, str(k[0]), int(k[1])):
+		if _entry_matches_id(e, str(k[0]), int(k[1])) and _live(e):
 			return _matches_legacy(e.legacy_keys, text)
 	for u in UNLEARNABLE:
 		if str(u.kind) == k[0] and int(u.id) == int(k[1]):
@@ -352,7 +365,10 @@ static func recasts_for(u, skill: Dictionary) -> Array:
 	var out := []
 	for e in ENTRIES:
 		var m := str(e.mode)
-		if (m != "recast" and m != "apply_state") or not (e.skills as Array).has(sid):
+		if m == "follow":
+			if not _live(e) or not u.is_attack(skill) or not int(skill.get("scope", 0)) in [1, 2, 3, 4, 5, 6]:  # 普攻换成给自己、队友放的招不触发
+				continue
+		elif (m != "recast" and m != "apply_state") or not (e.skills as Array).has(sid):
 			continue
 		if has_equipped(u, e):
 			out.append(e)
@@ -385,16 +401,17 @@ static func recast_cri(skill: Dictionary, target, cri: float) -> float:
 	return cri
 
 
-## 再次释放／追放实际放出去的那条技能记录（实战和自动战斗估伤共用）：追放别的招取那一招，改了倍率、必暴线、范围、不连招的给浅拷贝
+## 再次释放／追放实际放出去的那条技能记录（实战和自动战斗估伤共用）：追放别的招取那一招；改了倍率、必暴线、范围、不连招或本来会回 TP 的给浅拷贝
 static func recast_skill(rf: Dictionary, cast_skill: Dictionary) -> Dictionary:
 	var base: Dictionary = XDB.rec("Skills", int(rf.cast_skill_id)) if int(rf.get("cast_skill_id", 0)) > 0 else cast_skill
 	var mult := float(rf.get("dmg_mult", 1.0))
 	var crit_hp := float(rf.get("crit_hp_below", 0.0))
 	var scope := int(rf.get("scope_override", 0))
 	var no_follow := bool(rf.get("no_follow", false))
-	if base.is_empty() or (is_equal_approx(mult, 1.0) and crit_hp <= 0.0 and scope <= 0 and not no_follow):
+	if base.is_empty() or (is_equal_approx(mult, 1.0) and crit_hp <= 0.0 and scope <= 0 and not no_follow and int(base.get("tpGain", 0)) == 0):
 		return base
 	var out := base.duplicate()
+	out["tpGain"] = 0  # T1032：追加、再施放那一下不额外回 TP
 	if not is_equal_approx(mult, 1.0):
 		out["_tq_recast_mult"] = mult
 	if crit_hp > 0.0:
@@ -421,7 +438,7 @@ static func ai_plan(a, rec: Dictionary) -> Dictionary:
 			continue
 		var sub := recast_skill(rf, rec)
 		if not sub.is_empty():
-			subs.append({"rec": sub, "times": maxi(1, int(rf.get("n", 1))) + float(rf.get("extra_chance", 0.0)),
+			subs.append({"rec": sub, "times": (maxi(1, int(rf.get("n", 1))) + float(rf.get("extra_chance", 0.0))) * float(rf.get("chance", 1.0)),
 				"same": int(rf.get("cast_skill_id", 0)) <= 0 and int(rf.get("scope_override", 0)) <= 0, "crit_hp": float(rf.get("crit_hp_below", 0.0))})
 	var sid := int(rec.get("id", 0))
 	for e in ENTRIES:

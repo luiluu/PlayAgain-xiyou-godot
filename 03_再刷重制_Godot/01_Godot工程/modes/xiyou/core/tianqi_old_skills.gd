@@ -115,6 +115,7 @@ static func edit(id: int, list: Array, logic = null) -> Array:
 		return _itachi(list)
 	if id == CE_XIAOQING:
 		return _xiaoqing(list)
+	list = XTianqiRelicFx.sword_edit(id, list)  # T1028 烽舞
 	if CE_WUJI.has(id):
 		return _without_kill_growth(list)
 	if id == CE_TIANHU_FOE:

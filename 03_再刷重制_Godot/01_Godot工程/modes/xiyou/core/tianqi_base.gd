@@ -85,12 +85,18 @@ static var TUNE_T952 := true
 ## T1021：朵莉亚、雷加尔、刘备、爽世的接线毛病（tune.T1021，叠在最后；逐浪先开泳池那半在 XTianqiOldSkills）。
 ## false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T1021 := true
+## T1022（D577，T1027 实装第一批）：专属法宝特效（XTianqiRelicFx）和卡面（tune.T1022）。false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T1022 := true
 ## T1023（tune.T1023）：卡面没写还在生效的、和卡面相反的——2184 坐骑、雷降三招删隐藏加成，803 碎情、625 八门金锁、261 怨毒改回卡面写的符号，
 ## 极光剑一两个增益改挂自己，地域烙印删开场给敌人的必中，五本血脉换效果，33 条无视抗性旧句换成无视双抗，坐骑卡写出教的招。
 ## false＋XTianqiSkills.reload_table() 回退；血脉兑换道具卡的文字在 text_fix/rules.json，不随本开关回退
 static var TUNE_T1023 := true
 ## T1030（tune.T1030）：术式精研三本每本让宿傩攻击招伤害 +5%（原版抬的术式威力启封不读），空间斩、次元斩卡面照实际写。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T1030 := true
+## T1032：卡面写了数、实战没有的装备补标签（承伤、爆伤、伤害、治疗值、两件元素伤），坐骑删元素伤害句；数值和卡面一起退。回退：false＋XTianqiSkills.reload_table()
+static var TUNE_T1032 := true
+## T1035：接着 T1032，又认出来的 11 件（10 件补标签，退役专武 92 删掉那句）；数值和卡面一起退。回退：false＋XTianqiSkills.reload_table()
+static var TUNE_T1035 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
 ## T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：吃敏捷、幸运、双攻的招不再扣两道。开着时我方角色卡招：敏捷、幸运、对半的双攻先按 base_line.json 的
@@ -455,6 +461,8 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 			var mx := re_x.search(out)
 			if mx != null:
 				out = out.substr(0, mx.get_start()) + "×" + _fold_fmt(mx.get_string(1).to_float() * (s_fold / s_raw)) + out.substr(mx.get_end())
+	if changed:  # 折算过的项拼出来不带空格，同一行里没折算的项跟着去掉「×」前的空格
+		out = out.replace(" ×", "×")
 	return out
 
 
