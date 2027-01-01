@@ -269,7 +269,8 @@ func _form_peaks(a: XActor) -> Array:
 ## 硬放的（forced_main：直接摆状态、列星、开刃、龙气，谷雨白送六十次治疗攒满的储备终结）一律只进上限（返修3，小o P2-2）
 func _base_and_cap(row: Dictionary, a: XActor) -> void:
 	var ly: Dictionary = row.get("lianyu", {"cast_peaks": [], "forced_main": []})   # 没有这一栏＝一招伤害招都没有，退回去硬量的普攻（117）
-	if int(a.actor_id) in FORMS:
+	row["lower_bound"] = int(a.actor_id) in FORMS   # 只照固定次序试过几招，不敢说是他最高的：汇总写「至少这么多」，不据此判低。开场那一下反而最高的（屠苏）也算
+	if row.lower_bound:
 		ly.cast_peaks = _form_peaks(a)
 	var pool: Array = ly.cast_peaks
 	var all: Array = pool + ly.forced_main

@@ -10,6 +10,7 @@ import copy
 import importlib.util
 import io
 import json
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -36,7 +37,7 @@ WEAK_WAN = {9: 97, 30: 123}  # 30 贴着弱者上沿，两个种子判不准
 def whole(pk, avg=1.0, high=1.0, sid=1):
     """整次两栏和理论上限：选定的那招采两次，均值、最高、赢家次数都从这两次来"""
     top, low = pk * high, pk * (2 * avg - high)
-    return {'base_from': 'natural', 'cap_peak': pk, 'cap_skill': 1, 'cap_learned': True, 'whole_skill': sid, 'whole_name': '某招', 'whole_avg': (top + low) / 2, 'whole_max': top,
+    return {'lower_bound': False, 'base_from': 'natural', 'cap_peak': pk, 'cap_skill': 1, 'cap_learned': True, 'whole_skill': sid, 'whole_name': '某招', 'whole_avg': (top + low) / 2, 'whole_max': top,
             'whole_by': {str(sid): [low, top]}, 'whole_wins': {str(sid): 2}}
 
 
@@ -202,7 +203,7 @@ PEAKS = ('peak', 'peak_single', 'peak_base', 'peak_with_echo', 'segments')
 def scale(x):
     """整行峰值按同一倍数写错单位：行里自己不矛盾，只能靠区间认出来。"""
     more = lambda row: {'cap_peak': row['cap_peak'] * x, 'whole_avg': row['whole_avg'] * x, 'whole_max': row['whole_max'] * x, 'whole_by': {k: [v * x for v in y] for k, y in row['whole_by'].items()}} if 'whole_by' in row else {}
-    return lambda row: {**row, **more(row), **{f: None if row[f] is None else [v * x for v in row[f]] if f == 'segments' else row[f] * x for f in PEAKS}}
+    return lambda row: {**row, **more(row), **{f: None if row[f] is None else [v * x for v in row[f]] if f == 'segments' else row[f] * x for f in PEAKS if f in row}}
 
 
 gone = lambda row: None
@@ -461,7 +462,7 @@ def test_t1017_counterexamples():
     x = SPEC.pool_split([{'split': mobs}, {'split': early}], 168)
     assert not SPEC.split_problem(mobs) and (x['mob_only'], x['boss_act']) == (1, 1), x
     # 返修3 P2-2：硬放的不管标成自然还是形态都不收；形态要写明先放了哪几招；绑定队只剩上限照收
-    ok_form = {**bundle()['A'][1]['rows'][0], 'base_from': 'form', 'walk': [10333, 10336]}
+    ok_form = {**bundle()['A'][1]['rows'][0], 'base_from': 'form', 'lower_bound': True, 'walk': [10333, 10336]}
     why = lambda row: ''.join(str(x[1]) for x in SPEC.check_row('A', row))
     assert why(ok_form) == '' and '硬放' in why({**ok_form, 'forced': True}) and '硬放' in why({**ok_form, 'base_from': 'natural', 'walk': [1], 'forced': True}) and '先放了哪几招' in why({k: v for k, v in ok_form.items() if k != 'walk'})
     # 符文：关着那几场他没打出伤害，除不出倍率，写明有效几对，不许当 0 或崩
@@ -595,6 +596,7 @@ def test_plan_commands():
             assert '没有开跑' in str(e), e
         else:
             raise AssertionError('对不上还是开跑了：' + why)
+    old_cmd = BENCH.other_command(next(o for o in BENCH.OTHERS if o['name'] == 't1017-rw-core'))   # 删项前存下的命令
     # 返修3 P3-4：第二段只从选单取：删项、换人后命令、分批、清单一起变；没选的开不了跑
     keep = [list(x) for x in (BENCH.PLAN, BENCH.OTHERS, BENCH.LANES)]
     try:
@@ -610,6 +612,23 @@ def test_plan_commands():
                 assert '没有开跑' in str(e), e
             else:
                 raise AssertionError('没选的开跑了')
+        # 返修4 P3-4：rw-core 的命令直调 云端量数.py，拿删项前存下的那条去跑也要拦，补跑也拦；选上了就不拦
+        called, was = [], (CLOUD.save, CLOUD.advance, CLOUD.load)
+        sys.modules['重量台子'] = BENCH
+        try:
+            CLOUD.save = CLOUD.advance = CLOUD.load = lambda *x: called.append(x)
+            argv = shlex.split(old_cmd)
+            assert argv[1].endswith('云端量数.py') and argv[argv.index('--name') + 1] == 't1017-rw-core', old_cmd
+            for args in (argv[2:], ['rerun', 't1017-rw-core']):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err):
+                    rc = CLOUD.main(args)
+                assert rc and '没选进第二段' in err.getvalue() and not called, (args, rc, err.getvalue())
+            CLOUD.check_picked('t1017-stun')
+            CLOUD.check_picked('t875-peak')
+        finally:
+            CLOUD.save, CLOUD.advance, CLOUD.load = was
+            del sys.modules['重量台子']
         BENCH.PLAN[:], BENCH.OTHERS[:], BENCH.LANES[:] = keep
         BENCH.pick_stage2({'t1017-stun': {}, 't1017-rw-core': {}})
         assert '--name t1017-stun' in BENCH.render_plan_md([r for r in BENCH.PLAN if r['stage'] == 2], stage=2)   # 第一路没选，第二路照样排
@@ -813,6 +832,56 @@ def test_table_scale():
     print('PASS 系数改了区间跟着走、真弱的人只进离群名单')
 
 
+def test_lower_bound():
+    """返修4 P2-6：固定次序量出来的人是「至少这么多」：不判低、不进同定位中位，高了照判。三行是台子种子 1 的原数（只去掉配装和逐招明细）。"""
+    real = json.loads((HERE / '测试重量汇总_下界三人.json').read_text())
+    man = {'rows': {'A': {'actor:%d' % a: '1' for a in (175, 176, 177)}}, 'tiers': BENCH.actor_tiers(), 'support': BENCH.support_actors(), 'stun': [], 'roles': BENCH.actor_roles(), 'base_damage': 0.5}
+    doc = lambda rows: {'A': {1: {'group': 'A', 'seed': 1, 'preflight': PF, 'pre_merge_missing': [], 'rows': rows, 'roster': {str(a): x for a, x in man['tiers'].items()}}}}
+    go = lambda rows: judge(doc(rows), json.loads(json.dumps({**man, 'rows': {'A': {'actor:%d' % r['actor']: '1' for r in rows}}})))
+    lows = lambda res: {o['actor'] for k in ('very_low', 'role_low', 'outliers_band', 'outliers_relative') for o in res[k] if o.get('side', 'low') == 'low'}
+    highs = lambda res: {o['actor'] for k in ('outliers_band', 'outliers_relative') for o in res[k] if o['side'] == 'high'}
+    sec = lambda md, h: md.split(h)[1].split('\n##')[0]
+    # 小o 那三行原样：三人都不判低，点名表没有 low，名字旁写明，原数和上限照列，中位只给参考
+    res = go(real)
+    md = SUM.render_md(res)
+    assert res['ok'] and not lows(res) and res['lower_bound'] == [175, 176, 177] and not res['role_few'], (res['anomalies'], lows(res))
+    spot = sec(md, '## 三、重点单列')
+    assert '至少这么多' in spot and '| low |' not in spot and 'low' not in {r['t867_band_status'] for r in res['spotlight_actors']}
+    assert all('| %d（至少这么多） | 超强者 | %s | %s |' % x in sec(md, '### 4.2.3') for x in ((175, 398.32, 975.79), (176, 86.74, 194.67), (177, 277.22, 277.22))), sec(md, '### 4.2.3')
+    assert res['role_ref'] == [{'tier': 'super', 'role': '辅助', 'n': 0, 'median_wan': None, 'n_all': 3, 'median_all_wan': 277.22}] and '连他们一起 3 人，中位 277.22 万' in md
+    assert all(res['for_t594_six_dim'][str(a)]['lower_bound'] for a in (175, 176, 177))
+    # 造的璇：谷雨两倍、屠苏八倍，璇只有含他们的中位的 0.4 倍
+    up = {175: 2, 176: 8, 177: 1}
+    res = go([scale(up[r['actor']])(r) for r in real])
+    assert res['ok'] and 177 not in lows(res) and res['role_ref'][0]['median_all_wan'] == 693.91, (res['anomalies'], lows(res), res['role_ref'])
+    # 同定位够三个普通人：璇照样不进偏低；普通人自己低于一半照样点名，中位只算普通人
+    man['tiers'] = {**man['tiers'], **{a: 'super' for a in (901, 902, 903, 904)}}
+    man['roles'] = {**man['roles'], **{a: '辅助' for a in (901, 902, 903, 904)}}
+    xuan = next(r for r in real if r['actor'] == 177)
+    plain = lambda a, x: {**scale(x)({k: v for k, v in xuan.items() if k not in ('walk', 'stands')}), 'actor': a, 'base_from': 'natural', 'lower_bound': False, 'stand': stand(36, lead='off', who=[a])}
+    res = go(real + [plain(901, 3), plain(902, 3), plain(903, 3), plain(904, 1)])
+    assert res['ok'] and lows(res) == {904} and [(o['actor'], o['n_role'], o['role_median_wan']) for o in res['role_low']] == [(904, 4, 831.65)], (res['anomalies'], lows(res), res['role_low'])
+    assert (res['role_ref'][0]['n'], res['role_ref'][0]['n_all']) == (4, 7)
+    # 普通人只剩两个：不判；不因为加上他们就凑够三个
+    res = go(real + [plain(901, 3), plain(904, 1)])
+    assert res['ok'] and not res['role_low'] and {o['actor'] for o in res['role_few']} == {901, 904}
+    # 输出定位的（芙空、咩咩子）：极低、区间、0.65 线一样不判低；同一份数换成普通人就点名
+    man['roles'] = {**man['roles'], 177: '输出', 904: '输出'}
+    res = go([scale(0.1)(xuan), plain(904, 0.1)] + [plain(a, 3) for a in (901, 902, 903)])
+    assert res['ok'] and lows(res) == {904} and [o['actor'] for o in res['very_low']] == [904], lows(res)
+    assert 177 not in {o['actor'] for o in res['borderline_need_more_seeds']['group_a']}
+    # 真高照判：同定位一个普通人都没有也判（谷雨 398 万原本就过区间上沿）
+    man['roles'] = {**man['roles'], 177: '辅助'}
+    res = go([scale(9)(r) if r['actor'] == 177 else r for r in real])
+    assert res['ok'] and highs(res) == {175, 177} and '| 177（至少这么多） |' in sec(SUM.render_md(res), '### 4.1') and next(r for r in res['spotlight_actors'] if r['actor'] == 177)['t867_band_status'] == 'high', highs(res)
+    # 台子忘了标：走到形态的行没标、整栏没有，都点名不放行
+    for bad in ({**xuan, 'lower_bound': False}, {k: v for k, v in xuan.items() if k != 'lower_bound'}):
+        assert not go([bad])['ok']
+    probe = (HERE.parent / '01_Godot工程/tests/virtual_player/t984_group_a_probe.gd').read_text()
+    assert 'row["lower_bound"] = int(a.actor_id) in FORMS' in probe
+    print('PASS 至少这么多：不判低、不进同定位中位、高了照判')
+
+
 def test_low_and_support():
     """返修 5。P1-14：16 号实测 4422（1.11 万）是真弱，不判失败；P2-18：两个种子一起小 10 倍，第四节顶上、报告结尾、终端结尾都点名；纯奶纯辅单列。"""
     word = lambda a: '极低、疑似少写零待核对 1 人：%d（' % a
@@ -956,6 +1025,7 @@ if __name__ == '__main__':
     test_wrong_scene()
     test_jobs()
     test_table_scale()
+    test_lower_bound()
     test_low_and_support()
     test_split()
     test_roster()

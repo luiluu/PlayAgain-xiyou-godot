@@ -28,6 +28,7 @@ A_ROSTER = {
     **ROW, 'actor': 'int>0', 'tier': TIER, 'peak': 'num>0?', 'skill': 'int>0?', 'input_skill': 'int>0?',
     'attack_skill': 'int>0', 'attack_peak': 'num>0', 'attack_segs': 'int>0', 'attack_speed_pct': 'num>0!', 'echo_phys_pct': 'num>=0!', 'echo_magic_pct': 'num>=0!', 'peak_with_echo': 'num>0?', **PANEL,
     # 下面是父类台子带出来的，汇总不拿来算；没有伤害改写招的人（93、117）走另一条路，可能缺几个
+    'lower_bound': 'bool',   # 只照固定次序试过几招的人（台子的 FORMS）：基线是「至少这么多」，汇总不据此判低
     'base_from': 'str=natural|form|none', 'cap_peak': 'num>0', 'cap_skill': 'int>0', 'cap_learned': 'bool',   # peak＝基线（学会了、自己放得出来的招：natural 开场就放得出，form 自己一招招走到形态再放）；none＝一招都放不出，基线几栏全空；cap_*＝不管学没学、放不放得出硬量的理论上限，不进判线
     # 整次：一次出手连同自动追加的招。选定 whole_skill 这一招，whole_by 存各招每次采样的数，均值、最高都从选定那招的样本来
     'whole_skill': 'int>0?', '~whole_name': 'str', 'whole_avg': 'num>0?', 'whole_max': 'num>0?', 'whole_by': 'dict>=0', 'whole_wins': 'dict>=0',
@@ -76,7 +77,7 @@ def same_text(field, build):
     return ('%s 和行里别的字段说的是同一件事' % field, lambda r: r[field] == build(r), lambda r: {field: r[field] + 'x'})
 
 
-A_NEW = ('base_from', 'cap_peak', 'cap_skill', 'cap_learned', 'whole_skill', 'whole_name', 'whole_avg', 'whole_max', 'whole_by', 'whole_wins')   # T1017 返修 1 起有；旧行只能单独收
+A_NEW = ('lower_bound', 'base_from', 'cap_peak', 'cap_skill', 'cap_learned', 'whole_skill', 'whole_name', 'whole_avg', 'whole_max', 'whole_by', 'whole_wins')   # T1017 返修 1 起有；旧行只能单独收
 A_OLD = ('whole_avg', 'whole_max', 'whole_avg_skill', 'whole_max_skill')   # T1017 第一版的写法
 
 
@@ -110,6 +111,7 @@ A_LINKS = [_with_base(x) for x in [
     ('没有基线就几栏全空，有基线就一栏不缺', lambda r: 'base_from' not in r or all((r[k] is None) == no_base(r) for k in BASE_COLS), lambda r: {'base_from': 'natural' if no_base(r) else 'none'}),
     ('基线不许是硬放出来的，自然、形态都一样', lambda r: r.get('base_from') not in ('natural', 'form') or not r.get('forced'), lambda r: {'base_from': 'form', 'forced': True, 'walk': [1]}),
     ('走到形态才放的要写明先放了哪几招，别的不写', lambda r: 'base_from' not in r or (r['base_from'] == 'form') == bool(r.get('walk')), lambda r: {'base_from': 'natural'} if r['base_from'] == 'form' else {'walk': [1]}),
+    ('走到形态才放的只能当下界', lambda r: r.get('base_from') != 'form' or r.get('lower_bound') is True, lambda r: {'base_from': 'form', 'walk': [1], 'lower_bound': False}),
 ]
 
 
