@@ -1033,7 +1033,8 @@ def render_md(s):
         if not r['present']:
             lines.append(f"| {r['actor']} | {r['name']} | — | 缺失 | — | — | — | — |")
         else:
-            lines.append(f"| {r['actor']} | {r['name']}{least(r['actor'])} | {TIER_LABEL.get(r['tier'], r['tier'])} | {fmt_val_err(r['peak_wan'], r['peak_wan_err_95'], '万')} | {r['attack_peak_wan']}万 | {r['attack_speed_pct']} | {r['t867_band_status']} | {'≥' if least(r['actor']) else ''}{r['ratio_to_tier']}× |")
+            ratio_cell = '—' if r['ratio_to_tier'] is None else f"{'≥' if least(r['actor']) else ''}{r['ratio_to_tier']}×"
+            lines.append(f"| {r['actor']} | {r['name']}{least(r['actor'])} | {TIER_LABEL.get(r['tier'], r['tier'])} | {fmt_val_err(r['peak_wan'], r['peak_wan_err_95'], '万')} | {r['attack_peak_wan']}万 | {r['attack_speed_pct']} | {r['t867_band_status']} | {ratio_cell} |")
     lines.append('')
 
     if s['lower_bound']:

@@ -852,6 +852,7 @@ def test_lower_bound():
     assert res['ok'] and not lows(res) and res['lower_bound'] == [175, 176, 177] and not res['role_few'], (res['anomalies'], lows(res))
     spot = sec(md, '## 三、重点单列')
     assert '至少这么多' in spot and '| low |' not in spot and 'low' not in {r['t867_band_status'] for r in res['spotlight_actors']}
+    assert 'None' not in spot and all(ln.rstrip().endswith('| — |') for ln in spot.splitlines() if any(f'| {a} |' in ln for a in (175, 176, 177))), spot
     assert all('| %d（至少这么多） | 超强者 | %s | %s |' % x in sec(md, '### 4.2.3') for x in ((175, 398.32, 975.79), (176, 86.74, 194.67), (177, 277.22, 277.22))), sec(md, '### 4.2.3')
     assert res['role_ref'] == [{'tier': 'super', 'role': '辅助', 'n': 0, 'median_wan': None, 'n_all': 3, 'median_all_wan': 277.22}] and '连他们一起 3 人，中位 277.22 万' in md
     assert all(res['for_t594_six_dim'][str(a)]['lower_bound'] for a in (175, 176, 177))

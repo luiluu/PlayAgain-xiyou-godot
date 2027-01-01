@@ -393,6 +393,29 @@ func _zhang_blocked() -> void:
 		lg.start_turn()
 	_check("silence_ends", left == [true, false], [left, z.state_turns])
 
+	# T1018×T1025 联动：中了 T1018 改成 3 回合回合末到期的梦魇（272），期间攒满 4 次不出手，3 回合解除后补出一次
+	var lg2 := _zhang_logic(5859, true)
+	var z2: XActor = lg2.state.actor(86)
+	var m2: XActor = lg2.state.actor(1)
+	var e2: XEnemy = lg2.enemies[0]
+	z2.add_state(272)
+	var blocked_seen := []
+	for n in 5:
+		blocked_seen.append_array(_hit(lg2, m2, 1, e2))
+	var turns_272 := int(z2.state_turns.get(272, 0))
+	var left_272 := []
+	for n in 3:
+		lg2.end_turn()
+		left_272.append(z2.state_ids.has(272))
+		lg2.start_turn()
+	var after_272 := _hit(lg2, m2, 1, e2)
+	var v_after_272 := int(lg2.state.variable(1205))
+	var once_272 := _hit(lg2, m2, 1, e2)
+	_check("nightmare_272_release_casts", turns_272 == 3 and blocked_seen.filter(func(x): return x[0] == 86).is_empty()
+		and left_272 == [true, true, false] and after_272.filter(func(x): return x[0] == 86) == [[86, 5860], [86, 5868]]
+		and v_after_272 == 0 and once_272.filter(func(x): return x[0] == 86).is_empty() and int(lg2.state.variable(1205)) == 1,
+		[turns_272, left_272, after_272, v_after_272, once_272, lg2.state.variable(1205)])
+
 
 ## 队友的招自己带事件、事件里又打人（西西卡雷切）：两边都放，只扣一次；张无忌活着在场才送 2 次
 func _zhang_mates() -> void:
