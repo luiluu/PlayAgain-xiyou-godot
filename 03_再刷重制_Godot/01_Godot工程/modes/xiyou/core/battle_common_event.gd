@@ -78,8 +78,8 @@ static func run_or_reserve(logic, id: int, giver = null) -> void:
 
 
 ## 公共事件实际要跑的指令表（天启篇收口见 TIANQI_SKIP_SHELL_LEARN；只返回副本，不改数据库）
-static func command_list(id: int, ce: Dictionary) -> Array:
-	var list: Array = XTianqiOldSkills.edit(id, ce.get("list", []))  # T850：老招改写的事件侧（鼬觉醒、六灭秘本封顶等）
+static func command_list(id: int, ce: Dictionary, logic = null) -> Array:
+	var list: Array = XTianqiOldSkills.edit(id, ce.get("list", []), logic)  # T850：老招改写的事件侧（鼬觉醒、六灭秘本封顶等）
 	if not TIANQI_SKIP_SHELL_LEARN or not XTianqi.active(XState.current):
 		return list
 	if id == TIANQI_FIRE_CE:
@@ -211,7 +211,7 @@ static func take(logic) -> XBattleEventRunner:
 	if n > CHAIN_LIMIT:
 		push_warning("XBattleCommonEvent: 公共事件 %d 接连预约超过 %d 次，停下" % [id, CHAIN_LIMIT])
 		return null
-	var r := XBattleEventRunner.new(logic, command_list(id, ce), logic._check.get("first"))
+	var r := XBattleEventRunner.new(logic, command_list(id, ce, logic), logic._check.get("first"))
 	r.set_meta("page", -1)
 	r.set_meta("common_event", id)
 	r.giver = giver

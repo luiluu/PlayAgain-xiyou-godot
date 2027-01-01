@@ -19,6 +19,7 @@ const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const T928 := preload("res://tests/tools/t928_gear_measure.gd")
 const K := preload("res://tests/virtual_player/k_calibrate.gd")
 const CT := preload("res://tests/virtual_player/c_tier.gd")
+const RF := preload("res://tests/virtual_player/real_floor.gd")
 const BB := preload("res://tests/virtual_player/t867_boss_bench.gd")
 
 const T928_LIST := ["weapon:1154", "weapon:1155", "weapon:1504", "weapon:1507", "weapon:1510", "weapon:1521", "weapon:1523", "weapon:1077", "weapon:1146"]
@@ -198,10 +199,22 @@ func _life_dot(id: int) -> bool:
 	return not XTianqiBase.abs_entry("state_dot", id).is_empty() or XExtDot._reads_life(XDB.rec("States", id).get("dot", {}).get("program", {}), false)
 
 
+## 开战前站到这个敌群真正在的那层那张图：守层者 22 在 4 层、17 层守层者在 17 层，23 是 5 层图里的（战斗入口.py）
+func _stand(s: XState, troop: int) -> void:
+	for fl in XGuardianRework.TROOPS:
+		if int(XGuardianRework.TROOPS[fl]) == troop:
+			RF.stand(s, int(fl))
+			return
+	RF.stand(s, {23: 5}[troop], {23: 10}[troop])
+
+
 func _real_battle(s: XState, troop_id: int, seed_s: String) -> XBattleLogic:
 	XEnemy.measure_hp_mult = 1.0
 	var lg := XBattleLogic.new()
+	_stand(s, troop_id)
+	RF.arm(s)
 	lg.setup(troop_id, s, XBattleRandom.create(seed_s))
+	RF.guard(lg, s)
 	for e in lg.enemies:
 		e.param_mark_dirty()
 		e.param_refresh()
@@ -253,7 +266,10 @@ func _gear_turns_dpt(s: XState, a: XActor, key: String, cast_sid: int, sd_s: Str
 		for x in a.state_ids.duplicate():
 			a.remove_state(x)
 		var lg := XBattleLogic.new()
+		_stand(s, int(XGuardianRework.TROOPS[17]))
+		RF.arm(s)
 		lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000%02d" % g + sd_s))
+		RF.guard(lg, s)
 		lg._battle_start_states()
 		var t = lg.enemies.filter(func(x): return not x.hidden)[0]
 		if elem >= 0:
@@ -282,7 +298,10 @@ func _book_dpt(s: XState, a: XActor, snap: Dictionary, sid: int, troop_id: int, 
 	var real := _real_battle(s, troop_id, sd_s) if include_dot else null
 	XEnemy.measure_hp_mult = 1000.0
 	var lg := XBattleLogic.new()
+	_stand(s, troop_id)
+	RF.arm(s)
 	lg.setup(troop_id, s, XBattleRandom.create(sd_s))
+	RF.guard(lg, s)
 	lg._battle_start_states()
 	var alive_e: Array = lg.enemies.filter(func(x): return not x.hidden)
 	for e in alive_e:
@@ -331,7 +350,10 @@ func _cast_avg(s: XState, a: XActor, snap: Dictionary, sid: int, troop_id: int, 
 	var real := _real_battle(s, troop_id, sd_s) if include_dot else null
 	XEnemy.measure_hp_mult = 1000.0
 	var lg := XBattleLogic.new()
+	_stand(s, troop_id)
+	RF.arm(s)
 	lg.setup(troop_id, s, XBattleRandom.create(sd_s))
+	RF.guard(lg, s)
 	var alive_e: Array = lg.enemies.filter(func(x): return not x.hidden)
 	for e in alive_e:
 		e.eva = 0.0
@@ -374,7 +396,7 @@ func _row(suite_name: String, key: String, on_v: float, off_v: float, cap_line: 
 		r["plain_ratio"] = snappedf(plain_on / maxf(1.0, plain_off), 0.001)
 	for k in extra:
 		r[k] = extra[k]
-	return r
+	return r.merged(RF.row())
 
 
 func _slice(arr: Array) -> Array:
@@ -596,7 +618,10 @@ func _run_weak_affix_special(kit: Kit) -> Array:
 			_restore(a, snap)
 			XEnemy.measure_hp_mult = 1000.0
 			var lg := XBattleLogic.new()
+			_stand(s, 22)
+			RF.arm(s)
 			lg.setup(22, s, XBattleRandom.create(sd_s))
+			RF.guard(lg, s)
 			lg._battle_start_states()
 			var t = lg.enemies.filter(func(x): return not x.hidden)[0]
 			t.eva = 0.0
@@ -661,7 +686,10 @@ func _abyss_arms(wid: int, fn: Callable) -> Dictionary:
 func _abyss_foe(s: XState, sd: int) -> XBattleLogic:
 	XEnemy.measure_hp_mult = 1000.0
 	var lg := XBattleLogic.new()
+	_stand(s, 22)
+	RF.arm(s)
 	lg.setup(22, s, XBattleRandom.create(XRandomStream.hex64(sd)))
+	RF.guard(lg, s)
 	lg._battle_start_states()
 	for e in lg.enemies:
 		e.param_mark_dirty()
@@ -844,7 +872,10 @@ func _run_p2_4_extras(kit: Kit) -> Array:
 			s.actor(tid).refresh_passive()
 			s.actor(tid).recover_all()
 		var lg := XBattleLogic.new()
+		_stand(s, 22)
+		RF.arm(s)
 		lg.setup(22, s, XBattleRandom.create(sd_s))
+		RF.guard(lg, s)
 		lg._battle_start_states()
 		var foe = lg.enemies.filter(func(x): return not x.hidden)[0]
 		# 寻找两位治疗的治疗技能（scope 7/8/11 且 damage.type == 3）
@@ -997,6 +1028,9 @@ func _run_special(kit: Kit) -> Array:
 func _run() -> void:
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
+	RF.goods = false
+	RF.neutral = true
+	XTianqiSegAlien.ENABLED = RF.legacy   # 装备对照拿守层者当中性靶（弱抗免也清空了），不带异化的机制、减伤；自检按「不该有异化」核
 	var kit := Kit.new("t984_d_%d" % OS.get_process_id())
 	var probe_s := kit.new_game()
 	XState._become_current(probe_s)

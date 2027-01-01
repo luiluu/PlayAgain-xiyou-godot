@@ -2017,7 +2017,14 @@ func _followup_score(rec: Dictionary, p: Dictionary, ctx: Dictionary) -> float:
 
 
 ## dry＝true（T703 试算下一动）：只挑不记——选中候选的 prepareTarget（记复活目标之类）不调
+## 退出前一律清空 scored：score_candidate 里的 prepare 闭包会绑定 self（如云裳换锦），留在成员数组里会成环泄漏整场战斗对象
 func _choose(cannon_only := false, allow_items := true, dry := false) -> Dictionary:
+	var res := _choose_body(cannon_only, allow_items, dry)
+	scored.clear()
+	return res
+
+
+func _choose_body(cannon_only := false, allow_items := true, dry := false) -> Dictionary:
 	_allow_items = allow_items
 	var friends: Array = logic.actors
 	var foes: Array = logic.alive(logic.enemies)

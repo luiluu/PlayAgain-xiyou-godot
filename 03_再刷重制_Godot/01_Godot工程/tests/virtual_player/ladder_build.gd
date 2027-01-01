@@ -1,5 +1,5 @@
 extends RefCounted
-## 【cc·T992】进度标尺正式建档器（ladder_v0.2）：1～36 层 × 五档、下沿（队不变、换低一档练度）、四弱者。只造存档，不改数值。
+## 【cc·T992】进度标尺正式建档器（ladder_v0.3：v0.2＋T1017 站到真实那层、逐人配装）：1～36 层 × 五档、下沿（队不变、换低一档练度）、四弱者。只造存档，不改数值。
 ## 给 base_line_mode、t438_d271_benchmark、xinmo_probe、tune_field 共用。
 ## 依据：T991 清账 4.2 表（冲突时以它为准）、进度标尺 v0.2 第二～四节、D291（31 层不发神话七印）、D282（秘籍格随难度）。
 ## 「养成线 × 五档折算值」的来源表在 00_项目管理/交付/luiluu_t992.md；标「我取的」的几条（浸染每段到几阶、道法选哪个……）改这里的常量即可。
@@ -7,12 +7,14 @@ extends RefCounted
 ## 折算：每条线取「本层可达上限 × p」，向下取整；32～36 层证道照 4.2 表「全线 95%+ 拉满」向上取整（up）。
 ## 攻速、回响没有单独的线：攻速是游戏从敏捷和装备算的，回响是武器词条（recast，表里有哪种变体就按物理／魔法选），合进来自动生效。
 
+const RF := preload("res://tests/virtual_player/real_floor.gd")
+const NEED := preload("res://tests/virtual_player/kit_need.gd")
 const OLD := preload("res://tests/virtual_player/t438_d271_benchmark.gd")
 const TB := preload("res://tests/virtual_player/team_builder.gd")
 const K := preload("res://tests/virtual_player/k_calibrate.gd")
 const AFF := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
 
-const KIT := "ladder_v0.2"
+const KIT := "ladder_v0.3"
 const DIFFS := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"]
 ## 难度 → [超强者, 强者, 弱者, 助力位档位, 沉淀%, 目标回合]（4.2 表）
 const LINEUP := {"xunchang": [0, 2, 2, "weak", 40, 6], "jianxian": [0, 3, 1, "strong", 55, 8], "jiusi": [0, 4, 0, "strong", 70, 10],
@@ -147,6 +149,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 	XState._become_current(s)
 	if ids.has(95):
 		s.set_variable(1490, 10)   # 三笠按成长完成的超强者算（同 c_tier.JOIN_ALL）
+	NEED.join(s, ids)
 	s._ensure_slots()
 	for i in ids.size():
 		if not s.party.has(int(ids[i])):
@@ -164,6 +167,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 		var a := s.actor(int(id))
 		a.change_level_mv(lv)
 		_advance(s, a, f, prac)
+		NEED.learn(s, a, f)
 	var given := _scrolls(s, team, f, prac)
 	rep["scrolls"] = given.values().reduce(func(t, x): return t + x.size(), 0)
 	for id in ids:
@@ -173,6 +177,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 		_secrets(a, role, f, row)
 		_dress(s, a, role, f, diff, prac, rng, qs, row, rep)
 		_fabao(s, a, role, f, prac, row, rep)
+		NEED.wear(s, a)
 		_mount(a, f, prac)
 		_artifact(a, role, f, prac, row)
 		_runeword(a, role, f, prac, row, rep)
@@ -196,6 +201,8 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 	if rev > 0:
 		s.gain_item(rev, 5 if prac == "zhengdao" else 3)   # 同 t438
 	XState._become_current(s)
+	RF.enter(s, f, f, 0, {"line": line, "goods": goods, "squad": "first"})
+	NEED.finish(s, f)
 	return {"state": s, "report": rep}
 
 

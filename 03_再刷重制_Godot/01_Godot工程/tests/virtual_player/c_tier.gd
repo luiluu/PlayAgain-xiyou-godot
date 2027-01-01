@@ -16,6 +16,8 @@ extends Node
 ## - 木桩：物防魔防 8200（K 脚本的 _pin_def）、元素中性、不免暴击；另备免暴击木桩（给 U 的第二个数，挂 XTianqiCombat.META_CRIT_IMMUNE，同死亡骑士在 item_cri 最前面拦；T285 r3 起不再加暴击回避特性——那会被天启篇暴闪底子封顶夹掉）；生命每回合补满、我方每回合回满；
 ##   木桩的攻击压到 1，只量我方每次行动让木桩掉的血。--foes=1,3：单敌、多敌（缺省各量一次，多敌＝3 个木桩）。
 
+const RF := preload("res://tests/virtual_player/real_floor.gd")
+const NEED := preload("res://tests/virtual_player/kit_need.gd")
 const K := preload("res://tests/virtual_player/k_calibrate.gd")
 const TB := preload("res://tests/virtual_player/team_builder.gd")
 const DIFFICULTY := "jianxian"
@@ -243,16 +245,16 @@ static func build_state(team: Array, gear: Dictionary, floor_no: int, level: int
 		XState._become_current(s)  # 180～182 的记录要当前档是启封档才有
 		if team.has(95):
 			s.set_variable(1490, 10)  # 三笠按成长完成的超强者算（同 t445 _lianyu_state）
+		NEED.join(s, team)
 		s._ensure_slots()
 		for i in team.size():
-			if not s.party.has(int(team[i])):
-				XTianqi._joining = true
-				s.add_actor(int(team[i]))
-				XTianqi._joining = false
 			s.set_battle_slot(i, int(team[i]))
+	else:
+		NEED.join(s, s.battle_members().map(func(x): return int(x.actor_id)))
 	for id in team:
 		var a := s.actor(int(id))
 		a.change_level_mv(level)
+		NEED.learn(s, a, floor_no)
 		for r in gear.get(int(id), gear.get(str(id), [])):
 			a.equips[int(r.slot)] = item_of(r, "c_%d_%d" % [int(id), int(r.slot)])
 		var fid := K._own_fabao(int(id))
@@ -264,6 +266,7 @@ static func build_state(team: Array, gear: Dictionary, floor_no: int, level: int
 		var slot := a.equip_slots().find(int(f.etypeId))
 		if slot >= 0:
 			a.equips[slot] = f
+		NEED.wear(s, a)
 		if brand > 0.0 and str(XTianqiBase.line_data().get("actors", {}).get(str(id), {}).get("role", "")) == "输出":
 			XZhenqi.data(a)
 			a.zhenqi["brand_carved"] = 1
@@ -275,6 +278,8 @@ static func build_state(team: Array, gear: Dictionary, floor_no: int, level: int
 	if drink:
 		XTianqiMoney.money(s)["scale"] = {"floor": floor_no, "goods": ["wine"], "buys": 1}
 	XState.current = s
+	RF.enter(s, floor_no)
+	NEED.finish(s, floor_no)
 	return s
 
 
@@ -346,7 +351,7 @@ static func dummy_troop(foes: int) -> int:
 ## 一场：turns 回合，每回合开始木桩补满、钉防御，我方回满；量我方每次行动让木桩掉的血。返回 {team, per_turn, hits}
 func _fight(s: XState, foes: int, crit_immune: bool) -> Dictionary:
 	var logic := XBattleLogic.new()
-	logic.setup(dummy_troop(foes), s, null)
+	RF.open_dummy(logic, dummy_troop(foes), s, null)
 	logic.auto = true
 	var dummies: Array = logic.alive(logic.enemies).slice(0, foes)
 	for e in dummies:

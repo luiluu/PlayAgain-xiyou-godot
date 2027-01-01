@@ -11,6 +11,9 @@ extends RefCounted
 ##   CE1406／1407 天虎令「冉冉纤尘」（7502）的接招（T896）：原版写 90%，而且第一段掷进变量 1169、判的却是 1168，等于必接；
 ##   主招每回合都打成三招。启封压到 20%，判的就是刚掷的那个数
 ##   DROP（T899）：公共事件里设计稿已去掉的旧增益，逐条命令删，其余照跑
+##   CE1617／1618 西西卡进阶三、四拷贝（T1025）：最大魔法门槛 5 万、8 万是原版面板的数，启封普通配装 55 级约 3.9 万、60 级约 4.5 万，
+##   按同样留一成余量的难度改成 3.5 万、4 万，提示整句换；50 级、60 级的限制在 CE1627，不动
+##   CE1627 流派选择（5883，启封改成菜单里能点）：「不能再学」原版只判次数 ＝6，用进阶三把次数顶过 6 就又放开，改成 ≥6
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
@@ -30,6 +33,27 @@ const CE_TIANHU_FOE_CHAIN := 9023
 const CE_TIANHU_CHAIN := [1406, 1407]
 const TIANHU_CHAIN_VAR := 1169
 const TIANHU_CHAIN_RATE := 20
+
+## 事件号 → [原门槛, 启封门槛, 启封提示]
+const COPY_MP := {1617: [50000, 35000, "变强一些再来复制吧！（需要最大魔法 3.5 万）"], 1618: [80000, 40000, "变强一些再来复制吧！（需要最大魔法 4 万）"]}
+const CE_COPY_MENU := 1627
+const COPY_COUNT_VAR := 1235
+const COPY_COUNT_MAX := 6
+
+## 86 张三丰「三丰突破」：物理攻击门槛 [原版, 启封]；1607 进攻太极是学会陆地神仙后替他出手的事件，见 zhang_hit
+const CE_ZHANG := 1600
+const ZHANG_ATK := [15000, 12000]
+const ZHANG_CHOICE := "突破（物理攻击 1.2 万以上再点）"
+const CE_ZHANG_CAST := 1607
+const ZHANG_LAYER_VAR := 1204
+const ZHANG_HIT_VAR := 1205
+const ZHANG := 86
+const ZHANG_GOD := 5870
+static var ZHANG_HITS := 4   # 几次伤害替他出手一次、每回合最多几次；改了要一起改 5870 的卡面
+static var ZHANG_CAP := 3
+const ZHANG_REST := 2002   # 陆地神仙自己带的「不能行动」，不算被控
+const ZHANG_LINK := 5842   # 张无忌「凡我弟子」：同时在场，所需次数 −2
+const CE_SHENNONG := 2500
 
 const TIANHU := 104
 const TIANHU_WRONG := 93  # 原版抄错的角色号
@@ -83,7 +107,8 @@ static func _cmd(code: int, indent: int, params: Array = []) -> Dictionary:
 
 
 ## 公共事件实际要跑的指令表；没有改写的原样返回
-static func edit(id: int, list: Array) -> Array:
+## logic：真要开跑时（XBattleCommonEvent.take）才给，陆地神仙在这一刻扣次数
+static func edit(id: int, list: Array, logic = null) -> Array:
 	if not on():
 		return list
 	if id == CE_ITACHI:
@@ -99,11 +124,138 @@ static func edit(id: int, list: Array) -> Array:
 		return [_cmd(0, 0)]
 	if CE_TIANHU_CHAIN.has(id):
 		return _tianhu_chain(list)
+	if COPY_MP.has(id):
+		return _copy_mp(list, COPY_MP[id])
+	if id == CE_COPY_MENU:
+		return _copy_menu(list)
+	if id == CE_ZHANG:
+		return _zhang(list)
+	if id == CE_ZHANG_CAST:
+		return _zhang_cast(logic)
+	if id == CE_SHENNONG:   # 原版会了圆满就再也升不到大圆满，还漏忘旧的那层；用西游档修好的那份
+		var ce := {"list": list.duplicate(true)}
+		XQilinxing._patch_ce_2500(ce)
+		return ce.list
 	if id == CE_TIDE and XTianqiBase.TUNE_T1021:
 		return _tide(list)
 	if DROP.has(id) and XTianqiBase.TUNE_T899:
 		return list.filter(func(c): return not DROP[id].any(func(d): return _drops(c, d)))
 	return list
+
+
+## 西西卡高阶拷贝：换掉最大魔法那条判断的数和提示里的数，其余照旧
+static func _copy_mp(list: Array, row: Array) -> Array:
+	var out := list.duplicate(true)
+	for c in out:
+		var p: Array = c.get("parameters", [])
+		if int(c.code) == 111 and int(p[0]) == 1 and int(p[2]) == 0 and int(p[3]) == int(row[0]):
+			p[3] = row[1]
+		elif int(c.code) == 401:
+			if str(p[0]).contains("需求"):
+				p[0] = row[2]
+	return out
+
+
+static func _zhang(list: Array) -> Array:
+	var out := list.duplicate(true)
+	for c in out:
+		var p: Array = c.get("parameters", [])
+		if int(c.code) == 111 and int(p[0]) == 1 and int(p[3]) == ZHANG_ATK[0]:
+			p[3] = ZHANG_ATK[1]
+		elif int(c.code) == 102:
+			p[0][0] = ZHANG_CHOICE
+		elif int(c.code) == 402 and int(p[0]) == 0:
+			p[1] = ZHANG_CHOICE
+	return out
+
+
+## 陆地神仙：队友造成伤害满 ZHANG_HITS 次，按当前形态替他出手一次，每回合最多 ZHANG_CAP 次。
+## 原版由敌人身上的状态 2009 每受一次伤害预约一次 1607，预约只有一格：几次只算到一次，还会顶掉刚放的招自己带的事件。启封不用它，改成：
+## - zhang_hit 记次数，和「造成伤害时」的被动同一处、同一条线（XBattleLogic._push_states）：护盾全挡下的算，被吸收、0 伤害、普攻尾击不算
+## - zhang_reserves 看满没满，满了排在别的事件后面；他被控、被封、倒下时不排，次数留着（最多一次的量），解除后再排
+## - 真轮到事件开跑（_zhang_cast）才清零、记这回合的次数；排队期间再打出的伤害不另起一次，所以一招最多触发一次
+static func zhang_hit(logic, u) -> void:
+	if not (u is XActor) or int(u.actor_id) == ZHANG or not on():
+		return
+	var a := _zhang_up(logic)
+	if a != null and _zhang_done(logic) < ZHANG_CAP:
+		logic.state.set_variable(ZHANG_HIT_VAR, minf(logic.state.variable(ZHANG_HIT_VAR) + 1, ZHANG_HITS))
+
+
+static func zhang_reserves(logic, ids: Array) -> Array:
+	if (not ids.has(CE_ZHANG_CAST) and logic.state.variable(ZHANG_HIT_VAR) < ZHANG_HITS) or not on():
+		return ids
+	if _zhang_ready(logic) and not logic.get_meta("battle_ce_after", []).has(CE_ZHANG_CAST):
+		XBattleCommonEvent.reserve_after(logic, CE_ZHANG_CAST)
+	return ids.filter(func(i): return i != CE_ZHANG_CAST)
+
+
+## 开战、战斗结束：次数不带到下一场
+static func zhang_clear(logic) -> void:
+	if logic.state != null and on():
+		logic.state.set_variable(ZHANG_HIT_VAR, 0)
+
+
+## 场上学会了陆地神仙的张三丰（倒下的也算在场，次数照记）
+static func _zhang_up(logic) -> XActor:
+	var a: XActor = logic.state.actor(ZHANG)
+	return a if a != null and logic.actors.has(a) and a.skill_ids.has(ZHANG_GOD) else null
+
+
+static func _zhang_done(logic) -> int:
+	var done: Array = logic.get_meta("zhang_done", [-1, 0])   # [回合, 这回合替他出手几次]
+	return int(done[1]) if int(done[0]) == int(logic.turn) else 0
+
+
+static func _zhang_skill(a: XActor) -> int:
+	return 5860 if a.skill_ids.has(5859) else 5862
+
+
+static func _zhang_ready(logic) -> bool:
+	var a := _zhang_up(logic)
+	if a == null or a.is_dead() or logic.state.variable(ZHANG_HIT_VAR) < ZHANG_HITS or _zhang_done(logic) >= ZHANG_CAP:
+		return false
+	var skill := XDB.rec("Skills", _zhang_skill(a))
+	return not a.states().any(func(s): return int(s.restriction) > 0 and int(s.id) != ZHANG_REST) \
+		and not a.traits_set(XBattler.TRAIT_STYPE_SEAL).has(int(skill.stypeId)) and not a.traits_set(XBattler.TRAIT_SKILL_SEAL).has(int(skill.id)) \
+		and not XTianqiQiyinEffects.silenced(logic, a) and not XAlienBattle.sealed(logic, a, skill) \
+		and logic.enemies.any(func(e): return e.is_alive())
+
+
+## 回合末：他身上按行动计时、又挡着他出手的状态（沉默等）。他只有自动出手才算行动，被挡住就一直不减，等于永远解不掉。
+## 当回合出过手的已经减过，不再减
+static func zhang_stuck(logic, b) -> void:
+	if not (b is XActor) or int(b.actor_id) != ZHANG or not on() or not is_same(_zhang_up(logic), b) or _zhang_done(logic) > 0:
+		return
+	var skill := XDB.rec("Skills", _zhang_skill(b))
+	for s in b.states():
+		var id := int(s.id)
+		var seals: bool = s.get("traits", []).any(func(t):
+			return (int(t.code) == XBattler.TRAIT_STYPE_SEAL and int(t.dataId) == int(skill.stypeId)) or (int(t.code) == XBattler.TRAIT_SKILL_SEAL and int(t.dataId) == int(skill.id)))
+		if int(s.get("autoRemovalTiming", 0)) != 1 or (int(s.restriction) <= 0 and not seals) or XTianqiQiyinRule.keeps_state(logic, id, b):
+			continue
+		b.state_turns[id] = int(b.state_turns.get(id, 1)) - 1
+		if b.state_turns[id] <= 0:
+			logic._state_remove(b, id, true)
+
+
+static func _zhang_cast(logic) -> Array:
+	if logic == null or not _zhang_ready(logic):
+		return [_cmd(0, 0)]
+	logic.set_meta("zhang_done", [int(logic.turn), _zhang_done(logic) + 1])
+	var w: XActor = logic.state.actor(WUJI)
+	var linked: bool = w != null and logic.actors.has(w) and w.is_alive() and w.skill_ids.has(ZHANG_LINK)
+	logic.state.set_variable(ZHANG_HIT_VAR, 2 if linked else 0)   # 原版也是出手后先送 2 次
+	return [_cmd(339, 0, [1, ZHANG, _zhang_skill(logic.state.actor(ZHANG)), -2]), _cmd(122, 0, [ZHANG_LAYER_VAR, ZHANG_LAYER_VAR, 1, 0, 1]), _cmd(0, 0)]
+
+
+static func _copy_menu(list: Array) -> Array:
+	var out := list.duplicate(true)
+	for c in out:
+		var p: Array = c.get("parameters", [])
+		if int(c.code) == 111 and int(p[0]) == 1 and int(p[1]) == COPY_COUNT_VAR and int(p[3]) == COPY_COUNT_MAX:
+			p[4] = 1  # ≥
+	return out
 
 
 ## T1021 朵莉亚「逐浪」：原事件先放欢歌·再施放、后开泳池，这一首吃不到刚开的泳池翻倍。只把两条强制行动对调，次数不变

@@ -11,10 +11,10 @@ extends "res://tests/virtual_player/t867_boss_bench.gd"
 
 const PF := preload("res://tests/virtual_player/t984_preflight.gd")
 
-## 44 位代表角色：36 位直伤（覆盖三档与清账重点离群人，已包含 78 酒剑仙、98 金狐），最后一行 8 位纯奶纯辅（返修 6；汇总里看治疗、护盾、增益，不判直伤）
+## 45 位代表角色：37 位直伤（覆盖三档与清账重点离群人，已包含 78 酒剑仙、98 金狐；谷雨 175、屠苏、璇、芙空、咩咩子 A 组只量得到下界，偏不偏弱看这里），最后一行 8 位纯奶纯辅（返修 6；汇总里看治疗、护盾、增益，不判直伤）
 const REP_ACTORS := [
 	1, 9, 18, 21, 48, 49, 54, 60, 78, 89, 93, 95, 97, 98, 99, 102, 107, 108,
-	147, 152, 156, 167, 168, 169, 170, 171, 172, 173, 174, 176, 177, 179, 180, 181, 182, 183,
+	147, 152, 156, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 179, 180, 181, 182, 183,
 	16, 31, 34, 40, 44, 56, 81, 117,
 ]
 const T945_TEAMS := [
@@ -23,6 +23,11 @@ const T945_TEAMS := [
 	{"name": "t2", "field": [60, 128, 123, 100], "roles": ["坦克", "输出", "输出", "辅助"], "helper": 131},
 ]
 
+## 符文之语逐条配对（suite=rune）：每条一位用得上的持有人（按旧量 t890-b-rep 里谁最常放这类招挑的），同一份建档打两场，只差他身上这一条；全队别的符文之语两边都摘掉
+const RUNE_HOLDER := {"basic": 99, "single": 171, "aoe": 18, "normal": 93, "ult": 170, "followup": 88, "dot": 93, "debuff": 168, "heal": 44, "shield": 107, "guard": 107, "none": 168}
+const RUNE_HOLDER_BY_ID := {79: 107, 106: 44}   # 警觉、丹书铁券看全队，放坦克、奶身上
+
+var runes_arg := []
 var suite := "rep"
 var allow_pre_merge := false
 var part := [0, 1]
@@ -40,6 +45,9 @@ class BossBench extends Bench:
 	var shield_sources := {}         # source -> {"turns": int, "max": int}
 	var back := 0.0
 	var focus_actor: XActor = null
+	var rune_kind := ""      # 符文之语配对：这条加的是哪类招
+	var rune_casts := 0      # 本人放了几次这类招（追加、再动都算；守类记敌人出手几次）；0＝这条的数段在这位身上没用上，比值不能当它的强弱
+	var rune_fired := {}     # 招牌真触发的次数（XTianqiRunewordSigs.stats）
 	var sealed := {}         # 本人被封的回合：被控跳过，或身上有封住技能类别的状态（梦魇、沉默），T1028
 	var phoenix := false     # 奈叶 2×2：开战就挂凤霞姿态（智能选招不会主动放 5689，不挂的话 10%／5% 两格逐位相同）
 	var phoenix_turns := 0   # 回合开始时姿态还在身上的回合数，要等于总回合数
@@ -95,7 +103,28 @@ class BossBench extends Bench:
 			if team_has:
 				self_team_shield_turns += 1
 
+	func end_battle(outcome := 0) -> void:
+		if rune_kind != "":
+			rune_fired = XTianqiRunewordSigs.stats(self)
+		super(outcome)
+
+	## 普攻类符文之语：智能选招几乎不放普攻，配对的两场本人都只放普攻，量的是「当普攻手用」时值多少
+	func decide(b: XBattler) -> Array:
+		var cmd: Array = super(b)
+		if rune_kind == "basic" and b == focus_actor and cmd[0] is Dictionary:
+			return [b.attack_skill(), alive(enemies)[0]]
+		return cmd
+
+	func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
+		if rune_kind == "guard":
+			rune_casts += int(u is XEnemy)
+		elif rune_kind != "" and u == focus_actor and XTianqiRunewords.matches_skill(rune_kind, skill, u):
+			rune_casts += 1
+		return super(u, skill, chosen, forcing, stream_root)
+
 	func act(u: XBattler, skill, target) -> Array:
+		if Split.log_on and rune_kind != "" and u == focus_actor and skill is Dictionary:
+			print("SPLIT_RUNE|%s|%s|tier=%s|role=%s|scope=%s|hit=%s" % [rune_kind, skill.get("id"), XTianqiSkillCategory.tier_of(u, int(skill.get("id", 0))), XTianqiSkillCategory.role_of(u, int(skill.get("id", 0))), XTianqiSkillCategory.actual_scope(skill, u), XTianqiRunewords.matches_skill(rune_kind, skill, u)])
 		var enemy_hp0 := float(u.hp) if u is XEnemy else 0.0
 		var self_hp0 := float(u.hp) if (u is XActor and int(u.actor_id) == focus) else 0.0
 		var is_offense := skill is Dictionary and XSmartAI.for_opponent(skill) and int(skill.get("damage", {}).get("type", 0)) in [1, 5]
@@ -114,42 +143,63 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--suite="):
 			suite = a.substr(8)
+		elif a.begins_with("--runes="):
+			runes_arg = Array(a.substr(8).split(",")).map(func(x): return int(x))
 		elif a == "--allow-pre-merge":
 			allow_pre_merge = true
 		elif a.begins_with("--part="):
 			part = Array(a.substr(7).split("-")).map(func(x): return int(x))
 		elif a.begins_with("--seed="):
 			seed_single = int(a.substr(7))
+	use_ladder = true
+	grad = suite == "grad"
+	split_on = not OS.get_cmdline_user_args().has("--no-split")  # 分账；关掉只为核对记账不改战果
+	hp_audit = split_on  # 回合末倒下是谁带走的，要靠四栏记账的入口名
 	super()
 	if seed_single > 0:
 		seeds = [seed_single]
 
 
-func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String, f: int, lv: int, rng: RandomNumberGenerator, qstream: XRandomStream, preferred_weapon := "") -> Array:
-	var out: Array = super(s, a, tpl, diff, role, f, lv, rng, qstream, preferred_weapon)
-	if int(a.actor_id) == 147:
-		for sid in [10547, 10494, 10485, 10486, 10487, 10488, 10546, 10482, 10548]:
-			a.learn_skill(sid)
-		for v in range(1580, 1590):
-			s.set_variable(v, 1)
-	if suite == "shield" and int(a.actor_id) in [176, 177]:
-		# 13 级护盾常驻专项：把主招等级拉至 13 级
-		for sid in a.skill_ids:
-			a.mastery_levels[int(sid)] = 13
-	a.param_mark_dirty()
-	a.refresh_passive()
+## 13 级护盾常驻专项：把主招等级拉至 13 级。配装、剧情招都归 kit_need.gd，这里不补
+func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
+	var out := super(tpl, diff, tinfo, f, lv, ln, sd)
+	if suite == "shield":
+		for a in out.state.battle_members():
+			if int(a.actor_id) in [176, 177]:
+				for sid in a.skill_ids:
+					a.mastery_levels[int(sid)] = 13
+				a.param_mark_dirty()
+				a.refresh_passive()
+				a.recover_all()
 	return out
+
+
+## 全队先摘光符文之语，再给本人镶这一条（0＝不镶）
+func _inlay(s: XState, a: XActor, id: int) -> void:
+	strip_runes(s)
+	if id > 0:
+		var rec := XTianqiRunewords.recipe_by_id(id)
+		for eq in a.equips:
+			if eq is Dictionary and not eq.is_empty() and XTianqiRunewords._valid_gear_for_slot(eq, str(rec.slot)):
+				eq["runewords"] = [id]
+				eq["runewordName"] = str(rec.name)
+				eq["_rw_clean"] = true
+				break
+	for m in s.battle_members():
+		m.param_mark_dirty()
+		m.refresh_passive()
+		m.recover_all()
 
 
 func _build_cases() -> Array:
 	var cases := []
-	if suite == "rep":
+	if suite in ["rep", "grad"]:
 		var list: Array = actors_arg if not actors_arg.is_empty() else REP_ACTORS.duplicate()
 		list = range(list.size()).filter(func(i): return i % int(part[1]) == int(part[0])).map(func(i): return list[i])
 		for id in list:
 			var mates := MATES.map(func(m): return m if m != int(id) else 12)
 			var helper := HELPER if int(id) != HELPER else 12
-			cases.append({"case": "a%d" % int(id), "focus": int(id), "diff": "lianyu", "tpl": "C", "floors": floors, "tinfo": {"field": [int(id)] + mates, "roles": ROLES, "helper": helper}})
+			cases.append({"case": ("a%d_grad" if grad else "a%d") % int(id), "focus": int(id), "diff": "lianyu", "tpl": "C", "floors": floors, "tinfo": {"field": [int(id)] + mates, "roles": ROLES, "helper": helper}})
 	elif suite == "t945":
 		var t_list: Array = teams_arg if not teams_arg.is_empty() else [0, 1, 2]
 		for ti in t_list:
@@ -172,6 +222,14 @@ func _build_cases() -> Array:
 					"tinfo": {"field": [108] + mates, "roles": ROLES, "helper": HELPER},
 					"nanoha_grow": grow, "nanoha_ph": ph,
 				})
+	elif suite == "rune":
+		var recs: Array = XTianqiRunewords.all_recipes().filter(func(x): return runes_arg.is_empty() or runes_arg.has(int(x.id)))
+		for i in range(int(part[0]), recs.size(), int(part[1])):
+			var id := int(recs[i].id)
+			var who := int(RUNE_HOLDER_BY_ID.get(id, RUNE_HOLDER[str(recs[i].stat_kind)]))
+			var tinfo := {"field": [who] + MATES.map(func(m): return m if m != who else 12), "roles": ROLES, "helper": HELPER if who != HELPER else 12}
+			for on in [true, false]:
+				cases.append({"case": "a%d_rw%d_%s" % [who, id, "on" if on else "off"], "focus": who, "diff": "lianyu", "tpl": "C", "floors": floors, "tinfo": tinfo, "rune": id, "rune_on": on})
 	elif suite == "t878":
 		var a_list: Array = actors_arg if not actors_arg.is_empty() else [78, 98]
 		for id in a_list:
@@ -247,6 +305,9 @@ func _run() -> void:
 				if int(c.focus) > 0:
 					L.focus_actor = s.actor(int(c.focus))
 				L.phoenix = c.has("nanoha_grow")
+				if c.has("rune"):
+					_inlay(s, L.focus_actor, int(c.rune) if c.rune_on else 0)
+					L.rune_kind = str(XTianqiRunewords.recipe_by_id(int(c.rune)).stat_kind)
 				var r := _fight_d271_floor(s, int(fl), ln, bs, L)
 				var turns := maxi(1, int(r.turns))
 				L.mark()
@@ -267,9 +328,11 @@ func _run() -> void:
 					"self_team_shield_turns": L.self_team_shield_turns,
 					"total_shield_turns": L.total_shield_turns, "native_shield_turns": L.native_shield_turns,
 					"max_total_shield": roundi(L.max_shield), "shield_sources": L.shield_sources,
-					"back": roundi(L.back), "sealed": L.sealed.size(), "acts": L.acts, "casts": L.casts,
+					"back": roundi(L.back), "sealed": L.sealed.size(), "split": r.get("split", {}), "acts": L.acts, "casts": L.casts,
 					"ms": Time.get_ticks_msec() - t0,
-				}
+				}.merged(RF.row())
+				if c.has("rune"):
+					row.merge({"rune": int(c.rune), "rune_on": bool(c.rune_on), "rune_active": int(XTianqiRunewords.active_of(L.focus_actor, s).get("id", 0)), "rune_casts": L.rune_casts, "rune_fired": L.rune_fired})
 				if c.has("nanoha_grow"):
 					row["grow_mp"] = int(c.nanoha_grow[0])
 					row["grow_hp"] = int(c.nanoha_grow[1])

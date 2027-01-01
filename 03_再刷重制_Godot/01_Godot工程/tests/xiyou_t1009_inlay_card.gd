@@ -109,8 +109,21 @@ func _read(g: Dictionary) -> Dictionary:
 		out["s%d" % i] = a.sparam(i)
 	for e in range(1, 16):
 		out["rate:%d" % e] = a.element_rate(e)
-	for id in a.traits_set(XBattler.TRAIT_STATE_RESIST):
-		out["imm:%d" % int(id)] = 1.0
+	var imm_types := []
+	var typed_ids := {}
+	if XTianqiBuffType.on():
+		for sk in a.skills():
+			for t in XTianqiBuffType.types(str(sk.get("note", "")), "ImmunityBuff"):
+				if not imm_types.has(t):
+					imm_types.append(t)
+				for sid in XTianqiBuffType.ids(t):
+					typed_ids[int(sid)] = true
+	var resists := a.traits_set(XBattler.TRAIT_STATE_RESIST)
+	if not imm_types.is_empty() and typed_ids.keys().all(func(sid): return resists.has(int(sid))):
+		out["@免疫|" + "、".join(PackedStringArray(imm_types))] = 1.0
+	for id in resists:
+		if not typed_ids.has(int(id)):
+			out["imm:%d" % int(id)] = 1.0
 	# 「@」开头的不是能力数，是牌上该有的整行（「@~」只核开头）
 	out["@gold"] = XTianqiMoney.income_bonus([a], s) / 100.0
 	for id in pc.certainHit.bySkill:
@@ -358,7 +371,7 @@ func _fixed_numbers() -> void:
 		[1989, "镶武器", ["强化插槽|−1"]],
 		[3006, "镶", ["生命|+6%", "回生|+15%"]],
 		[2032, "镶", ["招式|「天堂之拳」暴击率 +8%", "招式|「天堂之拳」伤害 +12%", "招式|「天堂之拳」必中"]],
-		[2046, "镶", ["治疗|+15%", "治疗|20% 概率目标附加「神赐」　六维 +5%，爆伤 +10%，伤害 +5%，3 回合"]],
+		[2046, "镶", ["治疗|+15%", "免疫|诅咒", "治疗|20% 概率目标附加「神赐」　六维 +5%，爆伤 +10%，伤害 +5%，3 回合"]],
 		[2052, "镶", ["承伤|−25%", "回生|+5%", "基础生命|+25%"]],
 		[2055, "镶", ["物品掉落率|+10%", "精魂掉落率|+10%"]],
 		[3027, "鉴定可得品阶", []],
@@ -387,6 +400,15 @@ func _others() -> void:
 	for id in [940, 960, 976, 415]:
 		var rows := _t(_rows(XSkinItemPage.card_data(XDB.rec("Items", id), false)))
 		_check("免疫不列一长串 %d" % id, rows.any(func(t): return str(t).contains("免疫「")) and rows.all(func(t): return str(t).length() < 40), rows)
+	# T1029 按类型免疫宝珠（2046 九天玄女）：真读实机卡面核对「免疫|诅咒」，并验关开关时同步回退
+	var rows_on := _t(_rows(XSkinItemPage.card_data(XDB.rec("Items", 2046), false), "镶武器孔"))
+	_check("宝珠 2046 卡面写免疫诅咒", rows_on.has("免疫|诅咒"), rows_on)
+	XTianqiBase.TUNE_T1029 = false
+	XTianqiSkills.reload_table()
+	var rows_off := _t(_rows(XSkinItemPage.card_data(XDB.rec("Items", 2046), false), "镶武器孔"))
+	_check("宝珠 2046 关开关回退", not rows_off.has("免疫|诅咒"), rows_off)
+	XTianqiBase.TUNE_T1029 = true
+	XTianqiSkills.reload_table()
 
 
 ## 看牌不进背包、不改存档、不耗随机；看同号的武器不会把宝珠记成没效果

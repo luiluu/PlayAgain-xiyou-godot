@@ -2,12 +2,11 @@ extends Node
 ## T895：启封徐凤年剑一～剑八（9987～9994）改成被动后仍能主动放（自动战斗放 9994 打出原版写死的 1 万亿）。
 ## 1) 31 层、种子 1：自动战斗（智能 AI、技能顺序表每回合排 9994）一次都放不出剑一～剑八；
 ## 2) 手动、挂机清单、技能顺序表、战斗技能表同样放不出；被动效果（开战挂 2530～2537、命中追加伤害）照旧，剑九、9998 照旧能放；
-## 4) 白名单三条功能键（2504、5883、10538）保留手动，但自动战斗（智能 AI、顺序表、混乱）、追加招／连携、强放都选不到；
+## 4) 白名单两条功能键（2504、10538）保留手动（5883 流派选择 T1025 起改成只在菜单里用，战斗里放不出），但自动战斗（智能 AI、顺序表、混乱）、追加招／连携、强放都选不到；
 ##    「再次释放」只重放放过的招，自动战斗放不出它们就轮不到。
 ## 3) 数据校验：启封下类别是「被动」的技能不得在战斗中能主动放（场合 0／1），白名单见 PASSIVE_ACTIVE_OK。
 const PASSIVE_ACTIVE_OK := {
 	2504: "五行移位：原版就是用了切换五行术的功能键",
-	5883: "重生之流派选择系统：原版就是用了开选择框",
 	10538: "完全形态*虚白：原版就是用了变身",
 }
 const SWORD_FIRST := 9987
@@ -169,6 +168,8 @@ func _check_kept_keys() -> void:
 	var logic2 := XBattleLogic.new()
 	logic2.setup(125, s2, XBattleRandom.create(XRandomStream.hex64(1)))
 	var manual := PASSIVE_ACTIVE_OK.keys().filter(func(id): return logic2.can_use(a2, XDB.rec("Skills", id)))
+	a2.learn_skill(5883)
+	check("kept.5883_menu_only", not logic2.can_use(a2, XDB.rec("Skills", 5883)) and int(XDB.rec("Skills", 5883).occasion) == 2)
 	check("kept.manual_unchanged", manual.size() == PASSIVE_ACTIVE_OK.size(), manual)
 	var in_battle_list := logic2.battle_skills(a2).filter(func(x): return PASSIVE_ACTIVE_OK.has(int(x.id)))
 	check("kept.not_in_battle_list", in_battle_list.is_empty(), in_battle_list.size())

@@ -25,6 +25,8 @@ extends Node
 ## - crown_mid / crown_cap：全员头顶 7940 中度 +150% / 满上限 +300%（极端上限对照）
 
 const TB := preload("res://tests/virtual_player/team_builder.gd")
+const RF := preload("res://tests/virtual_player/real_floor.gd")
+const NEED := preload("res://tests/virtual_player/kit_need.gd")
 const VPLogic := preload("res://tests/virtual_player/vp_battle_logic.gd")
 const K := preload("res://tests/virtual_player/k_calibrate.gd")
 const AFF := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
@@ -47,6 +49,8 @@ var artifact_mode := "none"
 var out_path := ""
 var verbose := false
 var hp_audit := false  # T538
+const Split := preload("res://tests/virtual_player/split_ledger.gd")
+var split_on := false  # T1017 返修1：分账，结果多一栏 split
 var hp_trial := false  # T538：三档试测（带 --hp-audit 才有意义）
 var target_turns := -1  # T538 P2-4：显式指定本档目标回合（--target-turns=N；未指定时回落 base.turns）
 var curve_on := false  # T992：每回合多记一行 [我方行动数, 净掉血, 其中回血, 回合末在场敌人编号]，量血量弹性用
@@ -90,6 +94,8 @@ func _ready() -> void:
 			artifact_mode = a.substr(11)
 		elif a.begins_with("--out="):
 			out_path = a.substr(6)
+		elif a == "--grad":
+			grad = true
 		elif a == "--verbose":
 			verbose = true
 		elif a == "--hp-audit":
@@ -102,13 +108,9 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
-## 严格按 XTianqiSummit.level_cap 口径：31～33 层 Lv75，34～35 层 Lv80，36 层 Lv81
+## 首次打到第 f 层的等级上限，和正式建档器同一个（T1017 返修前 30 层以下一律当 75 级）
 static func floor_level_cap(f: int) -> int:
-	if f >= 36:
-		return 81
-	if f >= 34:
-		return 80
-	return 75
+	return load("res://tests/virtual_player/ladder_build.gd").cap_level(f)
 
 
 static func template_diff(tpl: String) -> String:
@@ -130,9 +132,11 @@ static func template_label(tpl: String) -> String:
 	return tpl
 
 
-## 本场景自己跑才用正式建档器；子类沿用旧配装，免得改动它们已经核过的数。只能 load：建档器 preload 了本文件
+var grad := false   # 毕业队回头打：照 36 层毕业装建档，站到要打的那层
+var use_ladder := OS.get_cmdline_user_args().has("--ladder")   # 重量台子 B、C 组写 true：首次到层的队也走正式建档器
+## 本场景自己跑、use_ladder 的才用正式建档器；别的子类沿用旧配装，免得改动它们已经核过的数。只能 load：建档器 preload 了本文件
 func _ladder() -> GDScript:
-	return load("res://tests/virtual_player/ladder_build.gd") if (get_script() as Script).resource_path == "res://tests/virtual_player/t438_d271_benchmark.gd" else null
+	return load("res://tests/virtual_player/ladder_build.gd") if use_ladder or (get_script() as Script).resource_path == "res://tests/virtual_player/t438_d271_benchmark.gd" else null
 
 
 func _ladder_teams(tpl: String, diff: String) -> Array:
@@ -176,6 +180,7 @@ func _run() -> void:
 			"label": template_label(str(tpl)) if _ladder() == null else str(tpl),
 			"difficulty": diff,
 			"artifact_mode": artifact_mode,
+			"grad": grad,
 			"teams": team_list,
 			"floors": {},
 			"gear_summary": {},
@@ -510,11 +515,13 @@ static func _pick_one(list: Array, used: Dictionary, rng: RandomNumberGenerator)
 # ---- 2. 状态、严格 req_level 装备、神器成长构造 ----
 
 func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
-	var LB := _ladder()
+	var LB: GDScript = load("res://tests/virtual_player/ladder_build.gd") if grad else _ladder()
 	if LB != null:
-		var b: Dictionary = LB.build(f, diff, diff, tinfo.field, int(tinfo.helper), sd, ln)
+		var b: Dictionary = LB.build(36 if grad else f, diff, diff, tinfo.field, int(tinfo.helper), sd, ln)
 		for m in b.report.missing:
 			push_error("T438: 建档缺 " + str(m))
+		if grad:
+			RF.enter(b.state, f, 36, 0, {"squad": "grad"})
 		var rows := []
 		for a in b.state.battle_members():
 			for it in a.equips:
@@ -537,6 +544,7 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 	s.set_variable(20, f)
 	s.actor_max_level = lv
 	XState._become_current(s)
+	NEED.join(s, all_ids)
 	for id in all_ids:
 		if not s.party.has(int(id)):
 			XTianqi._joining = true
@@ -568,6 +576,7 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 		var ts0 := Time.get_ticks_msec()
 		a.change_level_mv(lv)
 		_apply_advance(s, a, tpl)
+		NEED.learn(s, a, f)
 		var ts1 := Time.get_ticks_msec()
 		var eq_log := _equip_actor(s, a, tpl, diff, role, f, lv, rng, qstream)
 		var ts2 := Time.get_ticks_msec()
@@ -576,6 +585,7 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 		var ad := _equip_fabao_mount_artifact(s, a, tpl, role, idx, is_helper, rng)
 		if not is_helper and ad != "":
 			art_desc.append(ad)
+		NEED.wear(s, a)
 		var ts3 := Time.get_ticks_msec()
 		_apply_growth(s, a, tpl, role)
 		var ts4 := Time.get_ticks_msec()
@@ -597,6 +607,8 @@ func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv:
 		s.gain_item(rev_id, 5 if tpl == "D" else 3)
 
 	XState._become_current(s)
+	RF.enter(s, f, f, 0, {"line": ln, "goods": goods, "squad": "first"})
+	NEED.finish(s, f)
 	return {"state": s, "gear_stats": _summarize_gear_rows(gear_rows), "artifacts": art_desc}
 
 
@@ -1308,6 +1320,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 
 func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLogic) -> Dictionary:
 	XState._become_current(s)
+	RF.expect(f, ln)
 	seed(sd + 55555)
 	var troop := 0
 	var run_events := f <= 34
@@ -1330,14 +1343,32 @@ func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLog
 	return _fight_troop(s, troop, run_events, logic)
 
 
+## 全队摘光符文之语：正式建档器自己会配一条，要量「有没有这一条」的台子先摘再镶
+static func strip_runes(s: XState) -> void:
+	for m in s.battle_members():
+		for eq in m.equips:
+			if eq is Dictionary:
+				eq.erase("runewords")
+				eq.erase("runewordName")
+				eq.erase("_rw_clean")
+		m.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+		m.param_mark_dirty()
+		m.refresh_passive()
+
+
 ## 开一场打到分出胜负（最多 max_turns 回合），调用前 seed 和特殊战的 prepare 都做好
 func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) -> Dictionary:
+	RF.arm(s, troop)
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
+	RF.guard(logic, s)
 	logic.auto = true
 	logic.end_turn_audit = hp_audit  # T538：四栏逐只记账（默认关）
 	if run_events:
 		_drain(logic, logic.troop_events())
 
+	var book = Split.new(logic) if split_on else null
+	if book != null:
+		logic.split = book
 	var enemy_hp0 := 0.0
 	var opening_enemies := []
 	for e in logic.enemies:
@@ -1355,8 +1386,12 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		if logic.is_over():
 			break
 		var acts := 0
+		if book != null:
+			book.phase = ""
 		logic.start_turn()
-		logic.take_turn_start_logs()
+		var start_logs: Array = logic.take_turn_start_logs()
+		if book != null:
+			book.turn_started(start_logs)
 		var count := 0
 		var turn_first := true
 		while count < 120:
@@ -1371,11 +1406,19 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 			count += 1
 			acts += int(u is XActor)
 			var cmd := [null, null] if run_events and logic.take_cleared(u) else logic.decide(u)
-			logic.act(u, cmd[0], cmd[1])
+			if book != null:
+				book.before(u, cmd)
+			var act_logs := logic.act(u, cmd[0], cmd[1])
+			if book != null:
+				book.after(u, cmd, act_logs)
 			if logic.is_over():
 				break
 		if not logic.is_over():
-			logic.end_turn()
+			if book != null:
+				book.phase = ""
+			var end_logs := logic.end_turn()
+			if book != null:
+				book.turn_ended(end_logs)
 			if run_events:
 				_drain(logic, logic.troop_events(null, true))
 		if bleed > 0.0 and logic.hp_audit != null and not logic.is_over():
@@ -1410,10 +1453,13 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		if e.is_alive():
 			enemy_hp_left += maxf(0.0, float(e.hp))
 	var alien := _alien_desc(logic)
+	var split: Dictionary = book.done() if book != null else {}
+	logic.split = null
 	var audit := _hp_audit_digest(logic, done, _audit_turns if _audit_turns > 0 else target_turns) if hp_audit and logic.hp_audit != null else {}
 	logic.end_battle(0 if won else 2)
 	return {
 		"hp_audit": audit,
+		"split": split,
 		"aborted": logic.aborted,
 		"opening_enemies": opening_enemies,
 		"won": won,
@@ -1430,7 +1476,7 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		"party_hp0": roundi(party_hp0),
 		"alien": alien,
 		"curve": curve,
-	}
+	}.merged(RF.row())
 
 
 ## T538：整场记账摘要。开场锚 ＝ 开场即在场（turn==0 且未隐藏，P3-2）的敌人开场最大生命合计；按入口合计支持目标回合截取或短局末段外推（P2-4）；

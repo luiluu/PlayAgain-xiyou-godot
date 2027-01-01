@@ -11,6 +11,7 @@ extends Node
 ##   照实写进 freeze 和每一行，调怪验场.py 收到不为 0 的就报错；没带 --elastic 却带了它，直接报错不打
 ## 同一难度、同一种子、同一序号，up 和 lo 是同一支队。
 
+const RF := preload("res://tests/virtual_player/real_floor.gd")
 const LB := preload("res://tests/virtual_player/ladder_build.gd")
 const T438 := preload("res://tests/virtual_player/t438_d271_benchmark.gd")
 const BL := preload("res://tests/virtual_player/base_line_mode.gd")
@@ -58,6 +59,7 @@ func _run() -> void:
 	XDemonCrown.path_override = crown
 	bench = T438.new()
 	bench.hp_audit = true
+	bench.split_on = true
 	var p := cell.split("_")
 	var kind := p[0]
 	var f := int(p[1])
@@ -101,7 +103,7 @@ func _one(kind: String, f: int, diff: String, arg: String, idx: int, errors: Arr
 		T438._reset_crown_file(crown)
 		var x := LB.build(30 if kind == "ca" else f, diff, LB.lower(diff) if kind == "lo" else diff, t.team, t.helper, sd * 100 + f, line)
 		if kind == "ca":
-			x.state.set_variable(20, 31)
+			RF.enter(x.state, 31)
 		return x
 	var b: Dictionary = make.call()
 	var s: XState = b.state
@@ -144,13 +146,13 @@ func _one(kind: String, f: int, diff: String, arg: String, idx: int, errors: Arr
 		tr = bench._hp_trial(func(): return make.call().state, f, line, fs, r, (func(): return _column(make.call().state, arg.split("."), diff, fs)) if kind == "co" else Callable())
 	# 狂暴格把血放大了一千倍，掉血比例没意义，half 一律记 0
 	return {"i": idx, "team": t.team, "helper": t.helper, "line": line, "won": int(r.won), "lost": int(r.lost), "timeout": int(r.timeout), "aborted": int(bool(r.aborted)),
-		"turns": r.turns, "deaths": r.deaths, "falls": r.falls_total, "ehp": r.enemy_hp0, "left": r.enemy_hp_left_pct, "php": r.party_hp0,
+		"turns": r.turns, "deaths": r.deaths, "falls": r.falls_total, "ehp": r.enemy_hp0, "left": r.enemy_hp_left_pct, "php": r.party_hp0, "split": r.split,
 		"half": 0 if kind == "en" else {AT.REPORT: 1, AT.WAIT50: 2}.get(g.get("verdict", ""), 0),
 		"trial": 0 if tr.is_empty() else {AT.REPORT: 1, AT.WAIT50: 2}.get(tr.gate.verdict, 3), "trial_phi": tr.get("gate", {}).get("hi"), "trial_turns": tr.get("turns_by_level", []),
 		"trial_why": tr.get("entries", []).filter(func(e): return not bool(e.split.ok)).map(func(e): return "%s %s" % [e.entry, e.split.reason]),
 		"pend": pend.map(func(e): return [str(e.key), snappedf(float(e.loss) / maxf(1.0, float(r.hp_audit.get("open_anchor", 1.0))), 0.0001)]),
 		"phi": g.get("known", 0.0), "audit_bad": int(r.hp_audit.get("recon_bad", 0)),
-		"fallback": rep.fallback, "empty": rep.empty, "scrolls": rep.scrolls, "enrage": enr}
+		"fallback": rep.fallback, "empty": rep.empty, "scrolls": rep.scrolls, "enrage": enr}.merged(RF.row())
 
 
 ## 每回合掉血＝常数＋比例 p×血 时，N 回合打死的弹性＝1−pN；掉血过半那条线数的是目标回合 T 内的 pT。所以先把血调到差不多 T 回合打死（scale），再乘三档
@@ -205,14 +207,13 @@ func _elastic(kind: String, f: int, line: String, arg: String, diff: String, fs:
 	var sp: Dictionary = AT.eval_three_levels(recs[0].rec.hp_audit, recs[0].h, target, recs)
 	runs.sort_custom(func(x, y): return x.k < y.k)
 	return {"i": idx, "won": runs[1].won, "turns": runs[1].turns, "scale": scale, "aim": target, "tries": tries, "enrage": enr, "runs": runs,
-		"t538": {AT.REPORT: 1, AT.WAIT50: 2}.get(sp.gate.verdict, 3), "t538_phi": sp.gate.hi}
+		"t538": {AT.REPORT: 1, AT.WAIT50: 2}.get(sp.gate.verdict, 3), "t538_phi": sp.gate.hi}.merged(RF.row())
 
 
 ## 分栏（杂兵～深渊、七印、龙）：照战斗入口.py 给的敌群、地图、进度开
 func _column(s: XState, a: PackedStringArray, diff: String, fs: int) -> Dictionary:
 	XState._become_current(s)
-	s.map_id = int(a[1])
-	s.set_variable(20, int(a[2]))
+	RF.enter(s, int(s.flags[RF.KEY]), int(a[2]), int(a[1]), {"squad": "field"})   # 建档时站的是这一格的层；图、进度照战斗入口.py
 	seed(fs + 55555)
 	if a.size() > 4:
 		if not XTianqiQiyinRule.prepare(a[3], a[4] == "1", {}):

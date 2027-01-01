@@ -48,6 +48,8 @@ func _pick_rw_id(a: XActor) -> int:
 
 func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	XState._become_current(s)
+	if use_ladder:
+		strip_runes(s)
 	if _t675_on:
 		for a in s.battle_members():
 			var rid := _pick_rw_id(a)

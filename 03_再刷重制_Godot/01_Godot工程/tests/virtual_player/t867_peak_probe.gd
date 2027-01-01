@@ -121,16 +121,6 @@ func _lianyu_state(id: int) -> XState:
 		for x in OS.get_cmdline_user_args():
 			if x.begins_with("--wear="):
 				_wear(s, s.actor(id), int(x.substr(7)))
-	if id != 147:
-		return s
-	var a := s.actor(id)
-	for sid in [10547, 10494, 10485, 10486, 10487, 10488, 10546, 10482, 10548]:
-		a.learn_skill(sid)
-	for v in range(1580, 1590):
-		s.set_variable(v, 1)
-	a.param_mark_dirty()
-	a.refresh_passive()
-	a.recover_all()
 	return s
 
 

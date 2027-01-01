@@ -473,6 +473,35 @@ func _test_attack_back() -> void:
 		env.logic.end_battle(0)
 
 
+## T1018 合批回归：_choose 退出前每条路径都清 scored，含 prepareTarget 绑定 self 的云裳连选 200 次再释放对象数回到原值
+func _test_no_leak() -> void:
+	var env := _setup_tq(XYunshang.ACTOR, 1, 11, [XYunshang.PIN, XYunshang.EXCHANGE], false, 5e8)
+	var a: XActor = env.actor
+	env.foes[0].add_state(XYunshang.SHARE_BUFFS[0])
+	a.mp = a.mmp
+	# 确认换锦真在候选里且能走到 prepareTarget，并预热静态缓存
+	var probe := XSmartAI.new(env.logic, a)
+	var p := XSmartAI.profile(a, XDB.rec("Skills", XYunshang.EXCHANGE))
+	var first := probe._choose(false, false)
+	var probe_ok := p.has("prepareTarget") and probe.scored.is_empty() and not first.is_empty()
+	# 无可用招（cannon_only）与被控路径同样清 scored
+	probe._choose(true, false)
+	var empty_ok := probe.scored.is_empty()
+	a.add_state(274)
+	probe._choose(false, false)
+	var ctrl_ok := probe.scored.is_empty()
+	a.remove_state(274)
+	probe = null
+	var base := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	for i in 200:
+		var r := XSmartAI.choose(env.logic, a, false, false)
+		if r.is_empty():
+			probe_ok = false
+	var after := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	_check("smart_ai_no_leak_200", probe_ok and empty_ok and ctrl_ok and after == base, [probe_ok, empty_ok, ctrl_ok, base, after])
+	env.logic.end_battle(0)
+
+
 func _run() -> void:
 	preload("res://tests/xiyou_test_env.gd").isolate("t1018t_%d" % OS.get_process_id(), false)
 	XEnemy.force_roll = 100.0
@@ -486,6 +515,7 @@ func _run() -> void:
 	_test_expire()
 	_test_never_scan()
 	_test_attack_back()
+	_test_no_leak()
 	XEnemy.force_roll = -1.0
 	print("TEST_RESULT=%s" % JSON.stringify({"name": "xiyou_t1018_auto_battle", "passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)

@@ -257,7 +257,7 @@ func _run() -> void:
 			L.audit_ids = audit_ids
 			L.detail = audit_detail
 			seed(bs)
-			L.setup(CT.dummy_troop(n_foes), s, XBattleRandom.create(XRandomStream.hex64(bs)))
+			RF.open_dummy(L, CT.dummy_troop(n_foes), s, XBattleRandom.create(XRandomStream.hex64(bs)))
 			L.auto = true
 			var ds: Array = L.alive(L.enemies).slice(0, n_foes)
 			for e in L.enemies:
@@ -328,7 +328,7 @@ func _run() -> void:
 			per_foe[str(n_foes)] = {"turns": L.turn, "acts": int(L.acts.get(aid, 0)), "direct": L.direct_casts, "all": L.all_casts, "skills": skills_out}
 		var t_raw := XTianqiSkills.tier_of(aid, true)
 		var t_en := "super" if t_raw == XTier.SUPER else ("strong" if t_raw == XTier.STRONG else "weak")
-		var row := {"actor": aid, "tier": t_en, "foes": per_foe, "ms": Time.get_ticks_msec() - t0}
+		var row := {"actor": aid, "tier": t_en, "foes": per_foe, "ms": Time.get_ticks_msec() - t0}.merged(RF.row())
 		all_rows.append(row)
 		var z := []
 		for sid_s in per_foe[str(audit_foes[0])].skills:

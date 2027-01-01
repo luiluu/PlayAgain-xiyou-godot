@@ -82,6 +82,8 @@ func _run() -> void:
 					if lg.can_use(u, sk) and not lg.alive(lg.enemies).is_empty():
 						return [sk, u if id == 10215 else lg.alive(lg.enemies)[0]]
 				return [skill, target]) if not only.is_empty() else Callable()
+			if c == "garou":
+				RF.stand(s, 4, 8)   # 敌群 20 在 4 层的图里
 			_go(s, int(spec.troop) if int(spec.troop) > 0 else int(GUARDIAN[fl]) if GUARDIAN.has(fl) else int(XGuardianRework.TROOPS[fl]), bs, L)
 			var hp0 := 0.0
 			var left := 0.0
@@ -94,7 +96,7 @@ func _run() -> void:
 				XGarou.credit_victory(s, L._garou, L._garou_boss)
 				bt = int(s.garou.breakthroughs) - 100
 			print("T945FIX|", JSON.stringify({"case": c, "seed": sd, "won": L.is_won(), "turns": L.turn, "deaths": L.actors.filter(func(a): return a.is_dead()).size(),
-				"left": snappedf(left / maxf(1.0, hp0), 0.001), "dmg": roundi(float(L.dmg.get(L.focus, 0.0))), "team": roundi(L.total()), "took": roundi(L.took), "raw": roundi(L.raw), "hits": L.hits, "sealed": L.sealed, "foe": L.foe, "mine": L.mine, "bt": bt}))
+				"left": snappedf(left / maxf(1.0, hp0), 0.001), "dmg": roundi(float(L.dmg.get(L.focus, 0.0))), "team": roundi(L.total()), "took": roundi(L.took), "raw": roundi(L.raw), "hits": L.hits, "sealed": L.sealed, "foe": L.foe, "mine": L.mine, "bt": bt}.merged(RF.row())))
 			L.end_battle(0 if L.is_won() else 2)
 	_cleanup_crown(crown, prev)
 	print("T945_BENCH_DONE")
@@ -104,7 +106,9 @@ func _run() -> void:
 func _go(s: XState, troop: int, sd: int, L: XBattleLogic) -> void:
 	XState._become_current(s)
 	seed(sd + 55555)
+	RF.arm(s)
 	L.setup(troop, s, XBattleRandom.create(str(s.random_master)))
+	RF.guard(L, s)
 	L.auto = true
 	_drain(L, L.troop_events())
 	for _r in max_turns:

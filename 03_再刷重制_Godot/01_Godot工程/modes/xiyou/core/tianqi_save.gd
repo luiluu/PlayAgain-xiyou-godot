@@ -211,6 +211,8 @@ static func after_load(s: XState) -> void:
 	XTianqiQiyinEquip.refresh_zhige(s)  # T838：止戈说明按开关重写（西游档不动，幂等）
 	XTianqiBreaker.refresh_desc(s)  # T838：斩风、钝锋说明按开关重写（西游档不动，幂等）
 	XTianqiOldSkills.after_load(s)  # T850：已觉醒的鼬补回被原事件忘掉的两招，幂等
+	for a in s.actors.values():
+		XTianqiSkills.sync_learn(a)  # T1025：等级早过了、触发技能早会了的，读档就补上，不等开战，幂等
 	_raven_clamp(s)
 	XTianqiSkillLevel.settle(s)  # T887：开关关着时抬过层的，读档补升存满的招，幂等
 
@@ -337,6 +339,7 @@ static func reset_runtime_caches() -> void:
 	XTianqiAttackLine._mag.clear()
 	XTianqiAttackLine._elem.clear()
 	XTianqiStateTip.clear_cache()
+	XTianqiBuffType.clear_cache()
 	XTianqiFukong.clear_cache()
 	XTianqiFukong._temp.clear()
 	XTianqiFukong._pending_counters.clear()
