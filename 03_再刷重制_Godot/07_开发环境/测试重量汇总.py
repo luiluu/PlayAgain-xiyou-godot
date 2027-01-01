@@ -596,6 +596,11 @@ def test_plan_commands():
             assert '没有开跑' in str(e), e
         else:
             raise AssertionError('对不上还是开跑了：' + why)
+    # 返修4：台子外那几条也真拆一遍（心魔发之前先写 plan.json，曾让第一段整份计划出不来）；下界五人第一段就在首领实战里，三层、12 个种子一格不少
+    for o in BENCH.OTHERS:
+        assert BENCH.check_other(o)[1] == [], o['name']
+    boss = BENCH.build_manifest([r for r in BENCH.PLAN if r['stage'] == 1])['rows']['B']
+    assert all(boss.get('rep|lianyu|a%d@f%d' % (a, f)) == '1-12' for a in (175, 176, 177, 181, 182) for f in (28, 31, 36)) and len(boss) == 45 * 3, len(boss)
     old_cmd = BENCH.other_command(next(o for o in BENCH.OTHERS if o['name'] == 't1017-rw-core'))   # 删项前存下的命令
     # 返修3 P3-4：第二段只从选单取：删项、换人后命令、分批、清单一起变；没选的开不了跑
     keep = [list(x) for x in (BENCH.PLAN, BENCH.OTHERS, BENCH.LANES)]
@@ -1003,7 +1008,7 @@ def test_split():
         assert sum(max(n for *bb, ln, _, n in lanes if (tuple(bb), ln) == (b, lane)) for lane in {x[2] for x in lanes if x[:2] == b}) <= CLOUD.MAX_SHARDS
     man = BENCH.build_manifest()
     assert len(man['rows']['A']) == len(ids) == 156 and man['rows']['A']['actor:1'] == '1-10'
-    assert sum(k.startswith('rep|') for k in man['rows']['B']) == 44 * 3 + 5 * 2 and man['rows']['A']['actor:175'] == '1-10,11-30' and sum(k.startswith('rune|') for k in man['rows']['B']) == 36 * 2 and all('rep|lianyu|a%d@f28' % a in man['rows']['B'] for a in man['support']) and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
+    assert sum(k.startswith('rep|') for k in man['rows']['B']) == 45 * 3 + 5 * 2 and man['rows']['A']['actor:175'] == '1-10,11-30' and sum(k.startswith('rune|') for k in man['rows']['B']) == 36 * 2 and all('rep|lianyu|a%d@f28' % a in man['rows']['B'] for a in man['support']) and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
     assert sum(k.startswith('abyss28:') for k in man['rows']['D']) == 28 and all(man['rows'].values())
     assert len([k for k in man['rows']['C'] if k.startswith('abyss6:')]) == 18 and 'b3b:b3b_89_guard' in man['rows']['C'] and man['base_damage'] > 0
     print('PASS 拆片、时限、全量清单')

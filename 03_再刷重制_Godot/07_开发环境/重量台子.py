@@ -22,6 +22,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -67,7 +68,7 @@ STUN = [6, 64, 122, 123, 153]
 # C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
 PLAN = [
     {'stage': 1, 'group': 'A', 'name': 't1017-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
-    {'stage': 1, 'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-12', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾、分账'},
+    {'stage': 1, 'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-12', 'desc': '45 名代表人（37 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾、分账'},
     {'stage': 1, 'group': 'C', 'name': 't1017-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
     {'stage': 1, 'group': 'D', 'name': 't1017-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
     {'stage': 2, 'group': 'A', 'name': 't1017-a8', 'subs': ['roster'], 'actors': [175, 95, 92, 67, 83, 5, 156, 49], 'seeds': '11-30', 'desc': '贴着线、10 个种子分不清的人加量，接全员那条的种子'},
@@ -387,12 +388,12 @@ def other_jobs(cmd):
         count(argv)
         return seen
     mod = load_tool(tool)
-    if hasattr(mod, 'make_spec'):   # 调怪验场：任务表自己排
-        mod.run_cloud = lambda jobs, *_: seen.extend(jobs) or 124
-        mod.cloud.state_dir = lambda name: Path('/nonexistent') / name
-    else:
-        mod.subprocess = type('S', (), {'call': staticmethod(lambda c, **_: count(c[2:]))})
-    with contextlib.redirect_stdout(io.StringIO()):
+    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+        if hasattr(mod, 'make_spec'):   # 调怪验场：任务表自己排；它发之前先写 plan.json，给它一个临时目录写
+            mod.run_cloud = lambda jobs, *_: seen.extend(jobs) or 124
+            mod.cloud.state_dir = lambda name: Path(tmp) / name
+        else:
+            mod.subprocess = type('S', (), {'call': staticmethod(lambda c, **_: count(c[2:]))})
         mod.main(argv)
     return seen
 

@@ -1,6 +1,6 @@
 extends "res://tests/virtual_player/t445_book_probe.gd"
 ## 【cc·T1017】配装表：开放的 156 人逐人在每个建档器里建一遍，核 kit_need.gd 要的都配上没有，并导出实际的招、法宝、衣服、武器。
-## 参数：--out=<jsonl>  --ids=1,99  --ladder=5,10,16,20,28,36（进度标尺那几层）  --neg（反例：故意拿掉一样，核自检抓不抓得到）
+## 参数：--out=<jsonl>  --ids=1,99  --boss=28（首领实战那支队建哪几层，正式量 28,31,36）  --ladder=5,10,16,20,28,36（进度标尺那几层）  --neg（反例：故意拿掉一样，核自检抓不抓得到）
 ##   --hard＝不放行，反例那条真停进程（退出码非 0）
 ## 输出 KIT|角色|台子|OK 或缺的；末行 KIT_BAD <条数>
 
@@ -43,7 +43,8 @@ func _run() -> void:
 	for id in ids if not args.has("--no-ab") else []:
 		bad += _dump(fh, _lianyu_state(id), [id], "A36")
 		var mates: Array = boss.MATES.map(func(m): return m if m != id else 12)
-		bad += _dump(fh, boss._build_state("C", "lianyu", {"field": [id] + mates, "roles": boss.ROLES, "helper": boss.HELPER if id != boss.HELPER else 12}, 28, D271.floor_level_cap(28), "war", 20261229 + 28000 + 1).state, [id], "B28")
+		for f in Array(_arg("boss", "28").split(",")).map(func(x): return int(x)):
+			bad += _dump(fh, boss._build_state("C", "lianyu", {"field": [id] + mates, "roles": boss.ROLES, "helper": boss.HELPER if id != boss.HELPER else 12}, f, D271.floor_level_cap(f), "war", 20261229 + f * 1000 + 1).state, [id], "B%d" % f)
 	for f in Array(_arg("ladder", "5,10,16,20,28,36").split(",")).filter(func(x): return x != ""):   # 五个人一队，一次核五个
 		for i in range(0, ids.size(), 5):
 			var team: Array = ids.slice(i, i + 5)
