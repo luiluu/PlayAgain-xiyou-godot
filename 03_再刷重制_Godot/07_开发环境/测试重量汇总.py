@@ -865,6 +865,15 @@ def test_lower_bound():
     # 普通人只剩两个：不判；不因为加上他们就凑够三个
     res = go(real + [plain(901, 3), plain(904, 1)])
     assert res['ok'] and not res['role_low'] and {o['actor'] for o in res['role_few']} == {901, 904}
+    # 同档主中位不算他们：下界的人从 1 改成 100 万，主中位、普通人的判法不变，参考中位跟着变；给六维的两个数都带
+    some = [plain(901, 0.5), plain(902, 0.6), plain(903, 0.7), plain(904, 0.8)]
+    a, b = (go([scale(x / r['peak'])(r) for r in real] + some) for x in (1, 1000000))
+    ta, tb = (x['tier_medians']['super'] for x in (a, b))
+    assert ta['peak_median'] == tb['peak_median'] and abs(ta['peak_median'] - 1108869 * 0.65) < 1 and (ta['n'], ta['n_all']) == (tb['n'], tb['n_all']) == (4, 7), (ta, tb)
+    assert abs(ta['peak_median_all'] - 1108869 * 0.5) < 1 and abs(tb['peak_median_all'] - 1108869 * 0.8) < 1 and lows(a) == lows(b), (ta, tb, lows(a), lows(b))
+    for x, t in ((a, ta), (b, tb)):
+        assert all((i['tier_median'], i['tier_median_all']) == (t['peak_median'], t['peak_median_all']) for i in x['for_t594_six_dim'].values())
+    assert '偏弱看首领实战' in SUM.render_md(b) and '7 人，' in sec(SUM.render_md(b), '## 二、三档中位')
     # 输出定位的（芙空、咩咩子）：极低、区间、0.65 线一样不判低；同一份数换成普通人就点名
     man['roles'] = {**man['roles'], 177: '输出', 904: '输出'}
     res = go([scale(0.1)(xuan), plain(904, 0.1)] + [plain(a, 3) for a in (901, 902, 903)])

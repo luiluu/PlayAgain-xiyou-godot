@@ -441,6 +441,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
     actors_summary = {}
     tier_peaks = collections.defaultdict(list)
     tier_atk_peaks = collections.defaultdict(list)
+    tier_all = collections.defaultdict(list)   # 连「至少这么多」的人一起算，只作参考
     for aid in sorted(by_actor):
         rs = sorted(by_actor[aid], key=lambda x: int(x.get('seed', 0) or 0))
         tier = tiers.get(aid)
@@ -456,9 +457,12 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         pk_err = err_half_95(peaks)
         atk_med = median_or_none(atk_peaks)
         atk_err = err_half_95(atk_peaks)
+        lower = any(r.get('lower_bound') is True for r in rs)   # 固定次序量的：至少这么多，只判高不判低，不进同档、同定位中位
         if pk_med is not None and aid not in support:
-            tier_peaks[tier].append(pk_med)
-        if atk_med is not None and aid not in support:
+            tier_all[tier].append(pk_med)
+            if not lower:
+                tier_peaks[tier].append(pk_med)
+        if atk_med is not None and aid not in support and not lower:
             tier_atk_peaks[tier].append(atk_med)
         actors_summary[str(aid)] = {
             'actor': aid,
@@ -489,7 +493,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             'n_no_base': sum(r.get('base_from') == 'none' for r in rs),
             'base_from': sorted({r['base_from'] for r in rs if 'base_from' in r}),
             'role': roles.get(aid),
-            'lower_bound': any(r.get('lower_bound') is True for r in rs),   # 固定次序量的：至少这么多，只判高不判低
+            'lower_bound': lower,
             'peak_with_echo_wan': to_wan(median_or_none(pwe_vals)),
             'contaminated': ('A', f'actor:{aid}') in contaminated,
         }
@@ -505,6 +509,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             'peak_err_95': terr,
             'peak_wan': to_wan(tmed),
             'peak_wan_err_95': to_wan(terr),
+            'n_all': len(tier_all[t]),   # 连「至少这么多」的人一起，只作参考
+            'peak_median_all': median_or_none(tier_all[t]),
+            'peak_wan_all': to_wan(median_or_none(tier_all[t])),
             't867_band_wan': [lo_w, hi_w],
             'attack_peak_median': median_or_none(tier_atk_peaks[t]),
             'attack_peak_wan': to_wan(median_or_none(tier_atk_peaks[t])),
@@ -874,7 +881,11 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         for_t594[str(aid)] = {
             'actor': aid,
             'tier': a_info.get('tier'),
-            'lower_bound': bool(a_info.get('lower_bound')),   # 真：下面的峰值是「至少这么多」
+            'lower_bound': bool(a_info.get('lower_bound')),   # 真：下面的峰值是「至少这么多」，偏弱看首领实战（boss_*）
+            'tier_median': tier_medians.get(a_info.get('tier'), {}).get('peak_median'),   # 主中位，不算「至少这么多」的人
+            'tier_median_wan': tier_medians.get(a_info.get('tier'), {}).get('peak_wan'),
+            'tier_median_all': tier_medians.get(a_info.get('tier'), {}).get('peak_median_all'),   # 含他们的，只作参考
+            'tier_median_all_wan': tier_medians.get(a_info.get('tier'), {}).get('peak_wan_all'),
             'peak_median': a_info.get('peak_median'),
             'peak_err_95': a_info.get('peak_err_95'),
             'peak_wan': a_info.get('peak_wan'),
@@ -1005,12 +1016,12 @@ def render_md(s):
 
     lines.append('## 二、三档中位（组 A，同时列原始数与等效万 ÷4000 及 T867 区间）')
     lines.append('')
-    lines.append('| 档位 | 人数 | 单招峰值中位(原始) | 等效万(÷4000) | T867三档区间(万) | 主动普攻中位(等效万) |')
-    lines.append('|---|---:|---:|---:|---|---:|')
+    lines.append('| 档位 | 人数 | 单招峰值中位(原始) | 等效万(÷4000) | T867三档区间(万) | 主动普攻中位(等效万) | 连「至少这么多」的人一起(只作参考) |')
+    lines.append('|---|---:|---:|---:|---|---:|---|')
     for t in ('super', 'strong', 'weak'):
         tm = s['tier_medians'][t]
         lo_w, hi_w = tm['t867_band_wan']
-        lines.append(f"| {TIER_LABEL[t]} | {tm['n']} | {fmt_val_err(tm['peak_median'], tm['peak_err_95'])} | {fmt_val_err(tm['peak_wan'], tm['peak_wan_err_95'], '万')} | {lo_w:.0f}～{hi_w:.0f}万 | {tm['attack_peak_wan']}万 |")
+        lines.append(f"| {TIER_LABEL[t]} | {tm['n']} | {fmt_val_err(tm['peak_median'], tm['peak_err_95'])} | {fmt_val_err(tm['peak_wan'], tm['peak_wan_err_95'], '万')} | {lo_w:.0f}～{hi_w:.0f}万 | {tm['attack_peak_wan']}万 | {'同左' if tm['n_all'] == tm['n'] else '%d 人，%s 万' % (tm['n_all'], tm['peak_wan_all'])} |")
     lines.append(f"\n- 超强者 ÷ 弱者中位比：`{s['super_to_weak_ratio']}`")
     lines.append('')
 
@@ -1026,7 +1037,7 @@ def render_md(s):
     lines.append('')
 
     if s['lower_bound']:
-        lines += ['- 「至少这么多」：%s。这几个人只照固定次序试过几招，真能打的可能更高；低了不判、不据此说偏弱，高了照判。' % '、'.join(map(str, s['lower_bound'])), '']
+        lines += ['- 「至少这么多」：%s。这几个人只照固定次序试过几招，真能打的可能更高；同档、同定位中位都不算他们。低了不判、不据此说偏弱，偏弱看首领实战；高了照判。' % '、'.join(map(str, s['lower_bound'])), '']
     lines.append('## 四、离群名单（两种判法都出：T867 三档区间 + 同档中位 0.65×～1.35×）')
     lines.append('')
     lines.append('### 4.0 极低／疑似少写零待核对（低于本档下沿三分之一，或低于同档中位 0.25×；从低到高）')
