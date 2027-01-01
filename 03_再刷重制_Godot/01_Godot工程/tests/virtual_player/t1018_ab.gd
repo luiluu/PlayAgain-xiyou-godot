@@ -3,6 +3,7 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 ## 先跑新规则；整场一次都没换过招就不再跑旧的（两边必然一样）。坦克、辅助不进规划，不跑。
 ##   --cost=12 只量前 12 回合本人每次出手的单次选招耗时（攒／不攒各选 7 遍取中位；要单独跑）
 ##   --vs=t1037 两边都攒大招，只切换 T1037 加的（回 TP 按打中几个人算、专属法宝），旧的一边＝T1018 的选招；两边都跑满
+##   --only=aimed 同 --vs=t1037，但法宝那部分两边都开，只切换回 TP 的算法
 ##   --trace 结果多记逐动 new_acts、old_acts：[[回合, 招], ...]
 ##   --by-skill 逐招对账：估伤和实打差多少
 ##   --part=k-n 按人分片  --actors=1,95  --floors=12,21,28,36  --seed=3（或 --seeds=1-5）  --out=<json>
@@ -44,7 +45,7 @@ class ABLogic extends BossBench:
 			cost_ms.append([t[false][3] / 1000.0, t[true][3] / 1000.0])
 		if small:
 			XTianqiAutoPlan.AIMED = on
-			XTianqiRelicFx.AI = on
+			XTianqiRelicFx.AI = on or "--only=aimed" in OS.get_cmdline_user_args()
 		else:
 			XTianqiAutoPlan.ON = on
 		var was := XTianqiAutoPlan.swapped
