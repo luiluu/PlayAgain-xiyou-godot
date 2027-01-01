@@ -61,12 +61,7 @@ func _build_tq_snap(aid: int, skills: Array, mm_form := "", extra_armor := 0, ex
 		var sl := a.equip_slots().find(et)
 		if sl >= 0:
 			a.equips[sl] = ar
-	# T1028：101 琼霄启封自带专属法宝 4560 金蛟剪（5576 暴击满 3 段追加双蛟逐月）；本测试专注 5576 本体估伤，先摘法宝（自动战斗估追加记后续单）
-	if aid == 101:
-		for i in a.equips.size():
-			var eq = a.equips[i]
-			if eq is Dictionary and int(eq.get("base", eq.get("id", 0))) == 4560:
-				a.equips[i] = null
+	# 101 琼霄戴着专属法宝金蛟剪量：T1037 起自动战斗会估追加的双蛟逐月
 	if extra_mhp > 0.0:
 		a.add_param(0, extra_mhp)
 	a.param_mark_dirty()

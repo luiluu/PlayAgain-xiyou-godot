@@ -598,10 +598,14 @@ static func shift_done(logic, skill: Dictionary) -> bool:
 
 
 static func _shift(logic, u, logs: Array) -> void:
-	var i: int = (SEASONS.find(int(logic.change_to(u, XDB.rec("Skills", SEASONS[0])).id)) + 1) % SEASONS.size()
-	fx(logic).season = [int(logic.turn), SEASONS[i]]
+	var id := _next_season(logic, u)
+	fx(logic).season = [int(logic.turn), id]
 	logic._state_add(u, ST_SEASON)
-	logs.append({"type": "battle_text", "text": "%s 移时换季：%s" % [u.display_name(), SEASON_NAMES[i]]})
+	logs.append({"type": "battle_text", "text": "%s 移时换季：%s" % [u.display_name(), SEASON_NAMES[SEASONS.find(id)]]})
+
+
+static func _next_season(logic, u) -> int:
+	return SEASONS[(SEASONS.find(int(logic.change_to(u, XDB.rec("Skills", SEASONS[0])).id)) + 1) % SEASONS.size()]
 
 
 ## 移时换过的季节，只管这一回合（XBattleLogic.change_to 最前面）；没换过返回 {}
@@ -727,3 +731,160 @@ static func sword_edit(id: int, list: Array) -> Array:
 	if not SWORD_CE.has(id) or logic == null or not logic.has_meta("relic_fx") or not bool(fx(logic).get("sword_hold", false)):
 		return list
 	return list.filter(func(c): return not (int(c.code) == 122 and int(c.parameters[0]) == VAR_SWORD) and not (int(c.code) == 355 and str(c.parameters[0]).contains("当前剑思")))
+
+
+# ---- 自动战斗（T1037）：估伤、往后排几动、不占行动的招，都来这里问。只读，不记次数、不挂状态 ----
+
+static var AI := true  # 回退：false＝自动战斗照 T1018 的样子，不认下面这些
+
+
+static func ai_on(logic) -> bool:
+	return AI and on(logic.state)
+
+
+## 每 gap 回合 1 次的，这回合还轮得到吗（只看不记）
+static func _ready(logic, key: String, gap: int) -> bool:
+	return not logic.has_meta("relic_fx") or int(logic.turn) - int(fx(logic).get(key, -gap)) >= gap
+
+
+## 这一招打完会带出来的追加：[{by 谁放, cast 哪招, weight 打几成（含几率）, main 单体招打谁, all 单体招也打全体}]。hits(rec)＝每人几段；main＝主目标
+static func ai_casts(logic, u, rec: Dictionary, main, foes: Array, hits: Callable) -> Array:
+	var out := []
+	if not ai_on(logic) or foes.is_empty():
+		return out
+	var id := int(rec.get("id", 0))
+	var half := HALF / 100.0
+	if id == SCISSOR and worn(u, 101) and _ready(logic, "scissor_turn", SCISSOR_GAP):
+		var none := 1.0
+		for t in foes:
+			var p: float = clampf(logic.item_cri(u, rec, t), 0.0, 1.0) * clampf(logic.item_hit(u, rec, t) * (1.0 - logic.item_eva(u, rec, t)), 0.0, 1.0)
+			none *= 1.0 - _at_least(roundi(hits.call(rec)), SCISSOR_CRITS, p)
+		out.append({"by": u, "cast": XDB.rec("Skills", TWIN), "weight": half * (1.0 - none), "main": main})
+	if FIRE_STEP.has(id) and float(logic.state.variable(VAR_SWORD)) >= SWORD_FULL and worn(u, 104):
+		for k in FIRE_CHAIN:
+			out.append({"by": u, "cast": XDB.rec("Skills", k), "weight": half, "main": main, "all": k == FIRE_CHAIN[1]})
+	if not _deals(rec):
+		return out
+	for m in logic.actors:  # 队友的法宝跟着这一招补一下，功劳算给引出来的人
+		if is_same(m, u) or not (m is XActor) or not int(m.actor_id) in [96, 127] or not m.is_alive() or not logic.can_move(m):
+			continue
+		if int(m.actor_id) == 96:
+			if _has(m, POOL) and not u.is_attack(rec) and XDamage.action_elements(rec, u).has(ICE) and worn(m, 96, HANNYA) and _ready(logic, "song_turn", 1):
+				out.append({"by": m, "cast": XDB.rec("Skills", SONG_AGAIN), "weight": 1.0, "main": main})
+		else:
+			var fox: Array = (foes if int(rec.get("scope", 1)) != 1 else [main]).filter(func(t): return t != null and _has(t, FOX))
+			if not fox.is_empty() and worn(m, 127) and _ready(logic, "fox_turn", 1):
+				out.append({"by": m, "cast": XDB.rec("Skills", ALL_IN), "weight": half, "main": fox[0]})
+	return out
+
+
+## n 次里至少中 k 次的几率
+static func _at_least(n: int, k: int, p: float) -> float:
+	var miss := 0.0
+	var c := 1.0
+	for i in mini(k, n + 1):
+		miss += c * pow(p, i) * pow(1.0 - p, n - i)
+		c = c * (n - i) / (i + 1)
+	return clampf(1.0 - miss, 0.0, 1.0)
+
+
+## 攒次数的法宝（连着放、换着放才省 TP、多回 TP、减冷却）给往后排几动用的小账：[哪一种, 现在攒到哪]；没有返回 []
+static func ai_book(logic, a) -> Array:
+	if not int(a.actor_id) in [109, 122, 148, 149] or not ai_on(logic) or not worn(a, int(a.actor_id)):
+		return []
+	var f: Dictionary = fx(logic) if logic.has_meta("relic_fx") else {}
+	match int(a.actor_id):
+		109:
+			return ["chain", int(f.get("elbow", 0))]
+		148:
+			return ["fang", int(f.get("fang", 0))]
+		122:
+			return ["kinds", [0] if bool(f.get("blade_free", false)) else _sorted(f.get("blades", []))]  # 放过哪几招，不分先后；[0]＝下一刀免费
+		149:
+			return ["swap", {"last": int(f.get("spell", 0)), "n": int(f.get("spells", 0))}]
+	return []
+
+
+static func _sorted(list: Array) -> Array:
+	var out := list.map(func(x): return int(x))
+	out.sort()
+	return out
+
+
+## 账还没用掉时，这一招不靠法宝要花多少 TP（狂龙、许可证减掉的加回来）
+static func ai_full_tp(logic, a, rec: Dictionary) -> float:
+	var f: Dictionary = fx(logic) if logic.has_meta("relic_fx") else {}
+	var keep := [f.get("blade_free"), f.get("fang")]
+	f.erase("blade_free")
+	f.erase("fang")
+	var v := float(logic.skill_cost(a, rec).tp)
+	if keep[0] != null:
+		f.blade_free = keep[0]
+	if keep[1] != null:
+		f.fang = keep[1]
+	return v
+
+
+## 排几动时放了 o 这一招（o：id、c 不靠法宝的 TP 消耗、deal 会不会打伤、atk 是不是普攻、big 够不够 50 TP 的刀招）：
+## [新的账, 实花多少 TP, 多回多少 TP, 混沌陨石和阳炎冲击减几回合冷却]
+static func ai_step(kind: String, st, o: Dictionary) -> Array:
+	match kind:
+		"chain":
+			if o.id == ELBOW:
+				var n := mini(int(st) + 1, ELBOW_TP.size() - 1)
+				return [n, o.c, ELBOW_TP[n], 0]
+			return [st if o.id == ELBOW_RAGE else 0, o.c, 0, 0]
+		"fang":
+			if BANKAI.has(o.id):
+				return [0, maxf(0.0, o.c - int(st) * FANG_CUT), 0, 0]
+			return [mini(int(st) + 1, FANG_MAX) if o.id == MOON_FANG else st, o.c, 0, 0]
+		"kinds":
+			if st == [0]:
+				return [[], 0.0, 0, 0] if o.big else [st, o.c, 0, 0]
+			if not o.deal or o.atk:
+				return [st, o.c, 0, 0]
+			if st.has(o.id):
+				return [[o.id], o.c, 0, 0]
+			return [[0] if st.size() + 1 >= BLADE_KINDS else _sorted(st + [o.id]), o.c, 0, 0]
+		"swap":
+			if not SPELLS.has(o.id) or st.last == o.id:
+				return [st, o.c, 0, 0]
+			var full: bool = st.n + 1 >= SPELL_NEED
+			return [{"last": o.id, "n": 0 if full else st.n + 1}, o.c, 0, int(full)]
+	return [st, o.c, 0, 0]
+
+
+## 攒满账以后减冷却，减的是不是这一招
+static func ai_cut(id: int) -> bool:
+	return id in SPELL_ULT
+
+
+## 再攒 far 动以内，这一招最少要花多少 TP（决定要不要把它排进来等）
+static func ai_soon(book: Array, rec: Dictionary, a, cost: float, far: int) -> float:
+	if book.is_empty():
+		return cost
+	var id := int(rec.get("id", 0))
+	if book[0] == "fang" and BANKAI.has(id):
+		return maxf(0.0, cost - mini(far, FANG_MAX - int(book[1])) * FANG_CUT)
+	if book[0] == "kinds" and ai_big(a, rec) and (book[1] == [0] or BLADE_KINDS - book[1].size() <= far):
+		return 0.0
+	return cost
+
+
+static func ai_big(a, rec: Dictionary) -> bool:
+	return BLADES.has(int(rec.get("id", 0))) and base_tp(a, rec) >= BLADE_TP
+
+
+## 不占行动、先放了再出手的招 free：放完之后自己最好的那一手能打几分（score 按换过的样子给一招打分）。不归这里管的返回 0
+static func ai_free(logic, u, free: Dictionary, score: Callable) -> float:
+	if int(free.get("id", 0)) != SHIFT or not ai_on(logic) or not worn(u, 82) or not u.skills().any(func(s): return int(s.id) == SEASONS[0]):  # 按等级给的招不在 skill_ids 里
+		return 0.0
+	var f := fx(logic)
+	var was = f.get("season")
+	f.season = [int(logic.turn), _next_season(logic, u)]
+	var v: float = score.call(XDB.rec("Skills", SEASONS[0]))
+	if was == null:
+		f.erase("season")
+	else:
+		f.season = was
+	return v

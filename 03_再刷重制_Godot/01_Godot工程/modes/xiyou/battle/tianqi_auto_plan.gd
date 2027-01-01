@@ -7,6 +7,7 @@ extends RefCounted
 ## 只在启封（XSmartAI.tq_on）；手动操作不经过这里。回退：ON = false
 
 static var ON := true
+static var AIMED := true  # 回 TP 按打中几个人算（T1037）；false＝只按段数
 static var swapped := 0     # 换过几次招（只给测试和量数台子看）
 const HORIZON := 6        # 最多往后看几动
 const KEEP := 0.9         # 每往后一动打的折：TP 会被首领抽走、下一动可能被封，越远越不作数
@@ -89,6 +90,13 @@ static func chosen(ai: XSmartAI, skill) -> void:
 			w.uses_tp = ai.pool.any(func(s): return _tp(ai, s) > 0.0)
 		if w.uses_tp:
 			w.net += _gain(ai, skill) - _tp(ai, skill)
+			var book := XTianqiRelicFx.ai_book(ai.logic, ai.actor)
+			if not book.is_empty():  # T1037：法宝这一动会多回的也算「该有的」，不然下回合又当成行动外的进账，算两遍
+				w.net += XTianqiRelicFx.ai_step(book[0], book[1], _act_row(ai, skill))[2]
+
+
+static func _act_row(ai: XSmartAI, rec: Dictionary) -> Dictionary:
+	return {"id": int(rec.id), "c": XTianqiRelicFx.ai_full_tp(ai.logic, ai.actor, rec), "deal": _hurts(ai, rec), "atk": ai.actor.is_attack(rec), "big": XTianqiRelicFx.ai_big(ai.actor, rec)}
 
 
 static func _recent(ai: XSmartAI, key: String) -> float:
@@ -123,12 +131,23 @@ static func _tp(ai: XSmartAI, rec: Dictionary) -> float:
 	return ai.tp_costs[int(rec.id)]
 
 
-## 放一次这招回多少 TP（每段各回一次，加上放完固定回的；tp_once 的整招只回一次）
+## 一段打几个人（T1037）：每打中一个回一次 TP。随机目标按抽几个，全体按还站着几个，单体招里带全体段的按比例
+static func _aimed(ai: XSmartAI, rec: Dictionary) -> float:
+	if not AIMED:
+		return 1.0
+	var d := ai.directed(rec, false)
+	if XSmartAI.for_random(d):
+		return maxf(1.0, XSmartAI.num_targets(d))
+	var foes: int = ai.logic.alive(ai.logic.enemies).size() if XSmartAI.for_opponent(d) else 1
+	return maxf(1.0, foes if XSmartAI.for_all(d) else 1.0 + ai.seq_all_ratio(ai.actor, rec) * (foes - 1))
+
+
+## 放一次这招回多少 TP（每段每打中一个人各回一次，加上放完固定回的；tp_once 的整招只回一次）
 static func _gain(ai: XSmartAI, rec: Dictionary) -> float:
 	var sp := XTianqiSkills.spec(int(rec.id))
 	var one := floorf(float(rec.get("tpGain", 0)) * ai.actor.tcr)
 	if one != 0.0 and not bool(sp.get("tp_once", false)):
-		one *= maxf(1.0, ai.tq_hits(ai.actor, rec))
+		one *= maxf(1.0, ai.tq_hits(ai.actor, rec)) * _aimed(ai, rec)
 	return one + float(sp.get("tp_act", 0))
 
 
@@ -206,6 +225,7 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 	var atk := XTianqiReid.command_attack(ai.logic, a)
 	var far := mini(WAIT, n - 1)
 	var blood := XBattleLogic.skill_hp_cost(a, skill)
+	var book := XTianqiRelicFx.ai_book(ai.logic, a)  # T1037：法宝攒次数省 TP、多回 TP、减冷却的账
 	var waits := []  # [招, 耗 TP]
 	for s in ai.pool + [atk]:
 		if ready.has(int(s.id)) or not int(s.get("damage", {}).get("type", 0)) in [1, 5] or int(s.get("occasion", 0)) > 1:
@@ -222,7 +242,7 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 		if free.is_empty() or v > free.v:
 			free = {"id": int(o.rec.id), "v": v}
 	var net: float = free.v - leak
-	waits = waits.filter(func(w): return _wait(w[1], tp0, net) <= far)
+	waits = waits.filter(func(w): return _wait(XTianqiRelicFx.ai_soon(book, w[0], a, w[1], far), tp0, net) <= far)
 	waits.sort_custom(func(x, y): return x[1] > y[1])  # 贵的在前；问「TP 够了能不能放」要走一整串条件，问够 MAX_BLOCKED 个就停
 	var asked := waits
 	waits = []
@@ -244,7 +264,8 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 		if not opts.has(o) and not opts.any(func(k): return k.d >= o.d and k.c <= o.c and k.g >= o.g and k.cd <= o.cd and k.turns <= o.turns):
 			opts.append(o)
 	var cds := opts.map(func(o): return o.cd)
-	var env := {"opts": opts, "cap": float(a.max_tp()), "leak": leak, "memo": {}}
+	var acts := [] if book.is_empty() else opts.map(func(o): return _act_row(ai, o.rec))
+	var env := {"opts": opts, "cap": float(a.max_tp()), "leak": leak, "memo": {}, "kind": book[0] if not book.is_empty() else "", "acts": acts}
 	var first := {}
 	var top := 0.0
 	var mine := 0.0
@@ -252,7 +273,12 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 		var o: Dictionary = opts[i]
 		if not ready.has(o.id):
 			continue
-		var v: float = o.d + KEEP * _walk(env, _after(opts, cds, i), _tp_next(env, tp0, o), n - 1)
+		var v: float = o.d
+		if env.kind == "":
+			v += KEEP * _walk(env, _after(opts, cds, i), _tp_next(env, tp0, o), n - 1)
+		else:
+			var s := XTianqiRelicFx.ai_step(env.kind, book[1], acts[i])
+			v += KEEP * _walk_book(env, _cut(env, _after(opts, cds, i), s[3]), _tp_after(env, tp0, s[1], o.g + s[2]), n - 1, s[0])
 		if o.id == int(skill.id):
 			mine = v
 		if v > top:
@@ -287,6 +313,40 @@ static func _walk(env: Dictionary, cds: Array, tp: float, n: int) -> float:
 		if cds[i] <= 0 and o.c <= tp:
 			best = maxf(best, o.d + KEEP * _walk(env, _after(env.opts, cds, i), _tp_next(env, tp, o), n - 1))
 	env.memo[key] = best
+	return best
+
+
+static func _tp_after(env: Dictionary, tp: float, cost: float, gain: float) -> float:
+	return clampf(minf(env.cap, tp - cost + gain) - env.leak, 0.0, env.cap)
+
+
+static func _cut(env: Dictionary, cds: Array, by: int) -> Array:
+	if by > 0:
+		for i in cds.size():
+			if XTianqiRelicFx.ai_cut(env.opts[i].id):
+				cds[i] = maxi(0, cds[i] - by)
+	return cds
+
+
+## 同 _walk，多带一本法宝攒次数的账（T1037）
+static func _walk_book(env: Dictionary, cds: Array, tp: float, n: int, st) -> float:
+	if n <= 0:
+		return 0.0
+	var key := int(tp) * 16 + n
+	for x in cds:
+		key = key * 16 + mini(x, n)
+	var memo: Dictionary = env.memo.get_or_add(st, {})  # 每种账各记一本，键同 _walk
+	if memo.has(key):
+		return memo[key]
+	var best := 0.0
+	for i in env.opts.size():
+		var o: Dictionary = env.opts[i]
+		if cds[i] > 0:
+			continue
+		var s := XTianqiRelicFx.ai_step(env.kind, st, env.acts[i])
+		if s[1] <= tp:
+			best = maxf(best, o.d + KEEP * _walk_book(env, _cut(env, _after(env.opts, cds, i), s[3]), _tp_after(env, tp, s[1], o.g + s[2]), n - 1, s[0]))
+	memo[key] = best
 	return best
 
 

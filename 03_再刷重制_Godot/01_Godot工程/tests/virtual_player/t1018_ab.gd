@@ -2,6 +2,9 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 ## 【cc·T1018】攒大招前后对照：同一队、同一种子，只切换被量那个人的规则（队友两边都用新规则），只读量数。
 ## 先跑新规则；整场一次都没换过招就不再跑旧的（两边必然一样）。坦克、辅助不进规划，不跑。
 ##   --cost=12 只量前 12 回合本人每次出手的单次选招耗时（攒／不攒各选 7 遍取中位；要单独跑）
+##   --vs=t1037 两边都攒大招，只切换 T1037 加的（回 TP 按打中几个人算、专属法宝），旧的一边＝T1018 的选招；两边都跑满
+##   --only=aimed 同 --vs=t1037，但法宝那部分两边都开，只切换回 TP 的算法
+##   --trace 结果多记逐动 new_acts、old_acts：[[回合, 招], ...]
 ##   --by-skill 逐招对账：估伤和实打差多少
 ##   --part=k-n 按人分片  --actors=1,95  --floors=12,21,28,36  --seed=3（或 --seeds=1-5）  --out=<json>
 ## 结果 rows：{a, f, s, sw 换招次数, n 出手次数, us 单次选招最久微秒, new: [个人每回合, 队伍每回合, 回合], old: 同}
@@ -9,6 +12,7 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 
 class ABLogic extends BossBench:
 	var on := true
+	static var small := "--vs=t1037" in OS.get_cmdline_user_args()
 	var sw := 0
 	var acts_n := 0
 	var us := 0
@@ -17,6 +21,7 @@ class ABLogic extends BossBench:
 	var by_last := 0
 	var by_dmg := 0.0
 	var by_on := false
+	var casts_log := []  # --trace：逐动 [回合, 招]
 	var cost_ms := []        # 每次出手 [不攒, 攒] 毫秒（各试 7 遍取中位，只算不放）
 
 	func decide(u) -> Array:
@@ -38,7 +43,11 @@ class ABLogic extends BossBench:
 			for v in t:
 				t[v].sort()
 			cost_ms.append([t[false][3] / 1000.0, t[true][3] / 1000.0])
-		XTianqiAutoPlan.ON = on
+		if small:
+			XTianqiAutoPlan.AIMED = on
+			XTianqiRelicFx.AI = on or "--only=aimed" in OS.get_cmdline_user_args()
+		else:
+			XTianqiAutoPlan.ON = on
 		var was := XTianqiAutoPlan.swapped
 		var t0 := Time.get_ticks_usec()
 		var out: Array = super(u)
@@ -54,8 +63,11 @@ class ABLogic extends BossBench:
 			row[0] += 1
 			row[2] += XTianqiAutoPlan._est(ai, sk, alive(enemies)) if not sk.is_empty() and not XSmartAI.is_item(sk) else 0.0
 		acts_n += 1
+		casts_log.append([int(turn), int(out[0].get("id", 0)) if out.size() > 0 and out[0] is Dictionary else 0])
 		sw += XTianqiAutoPlan.swapped - was
 		XTianqiAutoPlan.ON = true
+		XTianqiAutoPlan.AIMED = true
+		XTianqiRelicFx.AI = true
 		return out
 
 	func settle() -> void:
@@ -92,7 +104,7 @@ func _run() -> void:
 				var row := {"a": int(c.focus), "f": int(fl), "s": int(sd), "ms": 0}
 				var t0 := Time.get_ticks_msec()
 				for on in [true, false]:
-					if not on and (row.sw == 0 or cost_n > 0):
+					if not on and (row.sw == 0 and not ABLogic.small or cost_n > 0):
 						row["old"] = row.new
 						break
 					_reset_crown_file(crown)
@@ -112,6 +124,8 @@ func _run() -> void:
 						var b: Array = L.by[id]
 						print("BY|%d|f%d|s%d|%s|%d|次数%d|实打%d|估%d|实打/估=%.2f" % [row.a, row.f, row.s, "新" if on else "旧", id, b[0], b[1] / b[0], b[2] / b[0], b[1] / maxf(1.0, b[2])])
 					row["new" if on else "old"] = [roundi(float(L.dmg.get(L.focus, 0.0)) / turns), roundi(L.total() / turns), int(r.turns)]
+					if "--trace" in OS.get_cmdline_user_args():
+						row["new_acts" if on else "old_acts"] = L.casts_log
 					if on:
 						row["sw"] = L.sw
 						row["n"] = L.acts_n
