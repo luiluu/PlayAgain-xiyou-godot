@@ -854,6 +854,11 @@ static func ai_step(kind: String, st, o: Dictionary) -> Array:
 	return [st, o.c, 0, 0]
 
 
+## 攒满账以后减冷却，减的是不是这一招
+static func ai_cut(id: int) -> bool:
+	return id in SPELL_ULT
+
+
 ## 再攒 far 动以内，这一招最少要花多少 TP（决定要不要把它排进来等）
 static func ai_soon(book: Array, rec: Dictionary, a, cost: float, far: int) -> float:
 	if book.is_empty():

@@ -32,7 +32,6 @@ func _run() -> void:
 					if "--vs=t1037" in OS.get_cmdline_user_args():  # 两边都攒大招，只切换 T1037 加的
 						XTianqiRelicFx.AI = on
 						XTianqiAutoPlan.AIMED = on
-						XTianqiAutoPlan.AID = on
 					else:
 						XTianqiAutoPlan.ON = on
 					var t0 := Time.get_ticks_usec()

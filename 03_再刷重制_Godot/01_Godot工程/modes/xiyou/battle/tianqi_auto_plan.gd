@@ -8,7 +8,6 @@ extends RefCounted
 
 static var ON := true
 static var AIMED := true  # 回 TP 按打中几个人算（T1037）；false＝只按段数
-static var AID := true  # 换招时算上减益（T1037）；false＝只比伤害
 static var swapped := 0     # 换过几次招（只给测试和量数台子看）
 const HORIZON := 6        # 最多往后看几动
 const KEEP := 0.9         # 每往后一动打的折：TP 会被首领抽走、下一动可能被封，越远越不作数
@@ -198,7 +197,7 @@ static func _wait(cost: float, tp: float, net: float) -> int:
 # ---- 通用：往后排几动 ----
 
 static func _row(ai: XSmartAI, rec: Dictionary, d: float) -> Dictionary:
-	return {"rec": rec, "id": int(rec.id), "d": d, "aid": 0.0, "c": _tp(ai, rec), "g": _gain(ai, rec), "cd": ai.actor.cooldown_left(int(rec.id)), "turns": _turns(ai.actor, rec)}
+	return {"rec": rec, "id": int(rec.id), "d": d, "c": _tp(ai, rec), "g": _gain(ai, rec), "cd": ai.actor.cooldown_left(int(rec.id)), "turns": _turns(ai.actor, rec)}
 
 
 ## 现在放不了的招估多少伤：[招, 伤害]。这场里放得了的时候打过分、或者前几动估过的，按普攻伤害的变化折算；没估过的、最旧的一动只重估 FRESH 个
@@ -256,18 +255,13 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 	if known.is_empty() and (paid or ready.size() < 2):
 		return {}
 	var all := ready.values().map(func(o): return _row(ai, o.rec, now if int(o.rec.id) == int(skill.id) else _est(ai, o.rec, foes)))
-	# T1037：原来选的招顺手挂减益的，折成伤害（打分里减益占几成，就按几成折），免得被纯伤害招换掉。别的招的减益最多抵到一样多：打分时已经比过减益，不为减益换招。
-	# 只算现在这一动：挂上以后同一个减益不再给分
-	var aid: float = now * float(ready[int(skill.id)].r.get("aid", 0.0)) if AID and ready.has(int(skill.id)) else 0.0
-	for o in all:
-		o.aid = minf(aid, o.d * float(ready[o.id].r.get("aid", 0.0)))
 	all.append_array(known.map(func(w): return _row(ai, w[0], w[1])))
 	all.sort_custom(func(x, y): return x.d > y.d)
 	var opts := all.filter(func(o): return o.id == int(skill.id) or o.id == free.id)
 	for o in all:
 		if opts.size() >= MAX_OPTS:
 			break
-		if not opts.has(o) and not opts.any(func(k): return k.d >= o.d and k.d + k.aid >= o.d + o.aid and k.c <= o.c and k.g >= o.g and k.cd <= o.cd and k.turns <= o.turns):
+		if not opts.has(o) and not opts.any(func(k): return k.d >= o.d and k.c <= o.c and k.g >= o.g and k.cd <= o.cd and k.turns <= o.turns):
 			opts.append(o)
 	var cds := opts.map(func(o): return o.cd)
 	var acts := [] if book.is_empty() else opts.map(func(o): return _act_row(ai, o.rec))
@@ -279,7 +273,7 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 		var o: Dictionary = opts[i]
 		if not ready.has(o.id):
 			continue
-		var v: float = o.d + o.aid
+		var v: float = o.d
 		if env.kind == "":
 			v += KEEP * _walk(env, _after(opts, cds, i), _tp_next(env, tp0, o), n - 1)
 		else:
@@ -329,7 +323,7 @@ static func _tp_after(env: Dictionary, tp: float, cost: float, gain: float) -> f
 static func _cut(env: Dictionary, cds: Array, by: int) -> Array:
 	if by > 0:
 		for i in cds.size():
-			if XTianqiRelicFx.SPELL_ULT.has(env.opts[i].id):
+			if XTianqiRelicFx.ai_cut(env.opts[i].id):
 				cds[i] = maxi(0, cds[i] - by)
 	return cds
 

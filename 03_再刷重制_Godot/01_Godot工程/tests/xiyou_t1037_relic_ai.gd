@@ -1,7 +1,7 @@
 extends "res://tests/xiyou_t1028_relic_fx.gd"
 ## T1037 自动战斗跟上专属法宝（XTianqiRelicFx.ai_*、XSmartAI、XTianqiAutoPlan）。台子沿用 T1028。
 ## 伤害：同一招估多少、真打多少（平均 REPS 次，连同队友法宝补的那一下）；TP、冷却：往后排几动的账和真放一遍逐招对；移时、逐浪：该放才放。
-## 只跑其中几件：-- --only=82,101；0＝开关、异常值；1＝回 TP 按打中几个人算、换招算上减益
+## 只跑其中几件：-- --only=82,101；0＝开关、异常值；1＝回 TP 按打中几个人算
 
 const REPS := 24
 const LINE := 0.15
@@ -276,7 +276,7 @@ func _a0() -> void:
 	_check("change_fixed", int(l2.change_to_fixed(a, _sk(4938)).id) == 4941 and int(XSmartAI.new(l2, a).valued(_sk(4938), false).id) == 4941)
 
 
-## 回 TP：各种范围的招真放一遍对数；减益：打分报得出占几成，已经挂着就不再给，关掉开关照旧只比伤害
+## 回 TP：各种范围的招真放一遍对数
 func _a1() -> void:
 	var lg := _fight(101, "bare")
 	var u = lg.state.actor(101)
@@ -302,44 +302,3 @@ func _a1() -> void:
 			if absf(est - u.tp) > 0.5:
 				bad.append([sid, k, est, u.tp])
 	_check("aimed_tp", bad.is_empty() and low >= 12, [low, bad])
-	var l2 := _fight(101, "bare", [], BOSS_TROOP)
-	var a = l2.state.actor(101)
-	var aid := func(sid: int) -> float:
-		var ai := XSmartAI.new(l2, a)
-		ai._choose(false, false, true)
-		return float(ai.score_candidate(ai.valued(_sk(sid), false), false, ai.context, ai.directed(_sk(sid), false)).aid)
-	var v := [aid.call(80), aid.call(321), aid.call(1)]
-	_act(l2, a, 80, l2.enemies[0])
-	v.append(aid.call(80) if l2.enemies[0].is_state_affected(32) else -1.0)
-	_check("debuff_aid", v[0] > 0.0 and v[0] <= 3.0 and v[1] == 0.0 and v[2] == 0.0 and v[3] < v[0], v)
-	# 换招：带减益的原选不再被纯伤害招换掉；原选没带减益的，开不开都一样（不为减益换招）
-	var l3 := _fight(101, "bare", [], BOSS_TROOP, [106, 123, 3])
-	var kept := []
-	var pushed := []
-	for id in [106, 123, 3]:
-		var w = l3.state.actor(id)
-		for tp in range(0, 101, 20):
-			for e in l3.enemies:
-				e.state_ids.clear()
-				e.hp = e.mhp
-			l3.turn += 1
-			l3.auto_seen.clear()
-			w.cooldowns.clear()
-			w.mp = w.mmp
-			w.tp = float(tp)
-			var got := {}
-			for on in [true, false]:
-				XTianqiAutoPlan.AID = on
-				l3.auto_seen.clear()
-				got[on] = int(XSmartAI.choose(l3, w, false, false).get("skill", {}).get("id", 0))
-			XTianqiAutoPlan.ON = false
-			XTianqiAutoPlan.AID = true
-			var ai := XSmartAI.new(l3, w)
-			var raw := int(ai._choose(false, false).get("skill", {}).get("id", 0))
-			XTianqiAutoPlan.ON = true
-			var has: bool = ai.scored.any(func(r): return int(r.c.rec.id) == raw and float(r.r.get("aid", 0.0)) > 0.0)
-			if has and got[true] == raw and got[false] != raw:
-				kept.append([id, tp, raw, got[false]])
-			if not has and got[true] != got[false]:
-				pushed.append([id, tp, raw, got])
-	_check("aid_guard", not kept.is_empty() and pushed.is_empty(), [kept, pushed])

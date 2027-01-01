@@ -1666,9 +1666,7 @@ func valued(rec: Dictionary, item: bool) -> Dictionary:
 	return directed(rec, item) if o_projection else rec
 
 
-const AID_MAX := 0.75  # 减益占分数最多认到这么多（折成这一招伤害的 3 倍）
-
-## scoreCandidate：返回 {score, target, aid}（aid＝敌人身上的减益值这一招伤害的几倍，T1037）。rec 是估值读的技能（valued），dir 是目标方向与范围读的（directed，缺省同 rec）
+## scoreCandidate：返回 {score, target}。rec 是估值读的技能（valued），dir 是目标方向与范围读的（directed，缺省同 rec）
 func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) -> Dictionary:
 	var d: Dictionary = rec if dir.is_empty() else dir
 	if not item:  # T644（小A 核 P2-3）：天启篇每次施放前准备的招（prep）。本回合刚准备过（同回合二动）再选仍只准备：0 分；这次只会准备：按铺垫摊薄估
@@ -1703,8 +1701,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		if for_friend(d):
 			var gap := maxf(0.0, t.mhp * 0.8 - shield_points(t))
 			score += 16000.0 * minf(gap, shield_estimate(actor, t, rec)) / maxf(1.0, t.mhp) * (1.0 if ctx.longFight else 0.12)
-		var aid := benefit(t, rec, ctx, d, debuff_rate)
-		score += aid
+		score += benefit(t, rec, ctx, d, debuff_rate)
 		var buffs := eval_core().buff_points
 		if p.has("targetUtility"):
 			score += float(p.targetUtility.call(t, ctx, self))  # 档案的目标收益（云裳御风、换锦、赠行、储行、敕衣点神）
@@ -1734,7 +1731,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			score += hit_score
 		elif for_opponent(d) and dmg_type in [2, 6]:
 			score += 4000.0 * minf(t.mp, expected_damage(actor, t, rec)) / maxf(1.0, t.mmp)
-		rows.append({"target": t, "score": score, "hitDamage": hit_damage, "hitScore": hit_score, "buffs": buffs, "aid": aid})
+		rows.append({"target": t, "score": score, "hitDamage": hit_damage, "hitScore": hit_score, "buffs": buffs})
 	var best: Dictionary = rows[0]
 	var total := 0.0
 	for r in rows:
@@ -1809,13 +1806,6 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 				sub.noSetup = true
 				var x := float(c.get("x", 1.0)) if not actor.is_state_affected(int(c.get("without", 0))) else 1.0
 				score += float(score_candidate(XDB.rec("Skills", int(c.id)), false, sub).score) * x
-	var aid_all := 0.0  # T1037：分数里敌人身上的减益占多少，给往后排几动用（XTianqiAutoPlan）
-	if for_opponent(d) and dmg_type in [1, 5] and score > 0.0:
-		for r in rows:
-			aid_all += maxf(0.0, float(r.aid)) if for_all(d) or seq_all or is_same(r, best) and not random else 0.0
-		if random:
-			aid_all = maxf(0.0, float(best.aid)) * 0.9
-	var aid_base := score
 	score *= cost_multiplier(rec, item)
 	var self_stun := 0 if item else _self_stun_turns(actor, rec)
 	if self_stun > 0 and for_opponent(d) and not ctx.foes.is_empty():
@@ -1830,8 +1820,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		var steps := maxf(1.0, float(p.get("setupActions", 1)) + 1.0)
 		var span := maxf(1.0, float(p.get("duration", 1)))
 		score = maxf(score, (score + _followup_score(rec, p, ctx) * span) / (steps - 1.0 + span) * 0.92 * (0.6 if ctx.urgent else 1.0))
-	var share := clampf(aid_all / aid_base, 0.0, AID_MAX) if aid_base > 0.0 else 0.0
-	var out := {"score": score, "target": main_pick if main_pick != null else null if for_all(d) or random else best.target, "aid": share / (1.0 - share)}
+	var out := {"score": score, "target": main_pick if main_pick != null else null if for_all(d) or random else best.target}
 	if p.has("prepareTarget"):
 		out.prepare = p.prepareTarget.bind(best.target, ctx, self)  # 选中这个候选时再记（原版记在各候选自己的 action 上）
 	return out
