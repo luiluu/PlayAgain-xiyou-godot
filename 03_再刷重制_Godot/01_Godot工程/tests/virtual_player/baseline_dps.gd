@@ -590,7 +590,8 @@ func _run_base() -> void:
 	for e in out.errors:
 		print("BASE_ERROR ", e)
 	print("BASELINE_DONE")
-	get_tree().quit(1 if not out.errors.is_empty() or out.rows.is_empty() else 0)
+	var invalid: bool = not out.errors.is_empty() or out.rows.is_empty() or out.rows.any(func(row): return not row.split_ok)
+	get_tree().quit(int(invalid))
 
 
 func _run() -> void:

@@ -222,8 +222,41 @@ def unwrap_inputs(paths):
 
 
 def load_immune(path):
-    """批 3B 首领免疫表；没有就是空表，两边都是 0 的行一律照旧报坏值。"""
+    """免疫实测与 C 组剔除清单。没有证据的异常行照旧拦。"""
     return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else {}
+
+
+def c_exclusion(row, facts):
+    """只核明列且符合实测形态的行，构造用于字段校验的副本。"""
+    if row.get('aborted'):
+        return '', row
+    case = row.get('case')
+    seed = row.get('seed')
+    suite = row.get('suite')
+    if not isinstance(case, str) or not isinstance(seed, int) or isinstance(seed, bool):
+        return '', row
+    if suite == 'b3b' and seed in facts.get('unpaired', {}).get(case, []):
+        pol = row.get('pol')
+        ratios = ('ratio', 'team_ratio', 'taken_ratio')
+        if (row.get('actor') == 89 and pol in ('std', 'guard') and case == 'b3b_89_' + pol
+                and row.get('err') == 'b3b_unpaired:89:' + pol and all(k in row and row[k] is None for k in ratios)):
+            return 'unpaired', {**row, **dict.fromkeys(ratios, 1.0)}
+    if suite != 'abyss6' or row.get('err'):
+        return '', row
+
+    keys = ('actor', 'floor', 'own_best', 'own_skill', 'six_skill', 'six_plain', 'six_best', 'plain_ratio', 'ratio')
+    if not all(SPEC.is_num(row.get(k)) for k in keys):
+        return '', row
+    own, white, best = row['own_best'], row['six_plain'], row['six_best']
+    if case != 'a%d_f%d_s%d' % (row['actor'], row['floor'], row['six_skill']):
+        return '', row
+    if (seed in facts.get('abyss6_immune', {}).get(case, []) and own > 0 and white == best
+            and 0 <= best < own / 100 and SPEC.near(row['ratio'], best, own) and SPEC.near(row['plain_ratio'], white, own)):
+        return 'immune', {**row, 'six_plain': own, 'six_best': own, 'ratio': 1.0, 'plain_ratio': 1.0}
+    if (seed in facts.get('zero_denominator', {}).get(case, []) and own == row['own_skill'] == 0
+            and white > 0 and best > 0 and SPEC.near(row['ratio'], best, 1) and SPEC.near(row['plain_ratio'], white, 1)):
+        return 'zero_denominator', {**row, 'own_best': 1, 'own_skill': row['six_skill']}
+    return '', row
 
 
 @functools.lru_cache(None)
@@ -283,6 +316,7 @@ def pool_whole(rs):
 def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immune_facts=None, old_stand=False):
     immune_facts = load_immune(IMMUNE_FILE) if immune_facts is None else immune_facts
     immune_rows = []  # 首领正好免疫本人全部出招属性：戴不戴都是 0，不可比，单列不进中位
+    c_exclusions = collections.defaultdict(list)
     anomalies = {
         'failed_jobs': [x for x in job_anomalies if x.get('kind') not in ('empty_job', 'duplicate_job')],
         'empty_jobs': [x for x in job_anomalies if x.get('kind') == 'empty_job'],
@@ -353,7 +387,12 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             where = {'table': name, 'id': rid, 'seed': sd if SPEC.is_num(sd) else str(sd), 'source': row['_source']}
             blocked = SPEC.immune_zero(row, immune_facts) if name == 'C' else []
             # 真免疫的行只放过「0÷0」这一处，别的字段照旧核
-            problems = SPEC.check_row(name, {**row, 'on_dpt': 1, 'off_dpt': 1, 'ratio': 1.0} if blocked else row, allow_pre_merge_preview, old_stand)
+            reason, checked = c_exclusion(row, immune_facts.get('c_exclusions', {})) if name == 'C' else ('', row)
+            if blocked:
+                checked = {**row, 'on_dpt': 1, 'off_dpt': 1, 'ratio': 1.0}
+            problems = SPEC.check_row(name, checked, allow_pre_merge_preview, old_stand)
+            if reason and not problems and (why := wrong_scene(name, row)):
+                problems.append(('scene', why))
             for field, value in problems:
                 anomalies['bad_values'].append({**where, 'field': field, 'value': value})
             seed_ok = isinstance(sd, int) and not isinstance(sd, bool) and sd > 0
@@ -362,19 +401,27 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
                 anomalies['duplicate_rows'].append({**where, 'first_source': got[rid][sd]['_source']})
             if row.get('aborted') not in ('', None, False):
                 anomalies['aborted_rows'].append({**where, 'aborted': str(row['aborted'])})
-            if row.get('err') not in ('', None, False):
+            if row.get('err') not in ('', None, False) and (reason != 'unpaired' or problems):
                 anomalies['error_rows'].append({**where, 'err': str(row['err'])})
             if seed_ok and not dup:
                 got[rid][sd] = row
-            if problems or dup or row.get('aborted') or row.get('err'):
+            if problems or dup or row.get('aborted') or (row.get('err') and reason != 'unpaired'):
                 contaminated.add((name, rid))
             if blocked and not problems and not dup:
                 immune_rows.append({**where, 'actor': row['actor'], 'immune': blocked})
+            elif reason and not problems and seed_ok and not dup:
+                c_exclusions[(row['suite'], row['case'])].append({**where, 'reason': reason, 'observed_ratio': row['ratio']})
             elif problems or dup:
                 n_excluded += 1
             else:
                 good.append(row)
         tables[name] = good
+        if name == 'C':
+            for (suite, case), rejected in c_exclusions.items():
+                usable = sum(r['suite'] == suite and r['case'] == case for r in good)
+                required = 14 if any(r['reason'] == 'unpaired' for r in rejected) else 1
+                if usable < required:
+                    anomalies['bad_values'].append({'table': name, 'id': case, 'field': 'seeds', 'value': f'保留种子 {usable}，至少要 {required}'})
         want = manifest['rows'].get(name, {})
         for rid, seeds in want.items():
             miss = sorted(set(parse_seeds(seeds)) - set(got.get(rid, {})))
@@ -801,6 +848,13 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             'ratio_seeds': [round(x, 3) for x in ratios],
             'contaminated': any(r.get('aborted', '') not in ('', None, False) or r.get('err', '') not in ('', None, False) for r in rs),
         })
+        excluded = c_exclusions.get((st, ck), [])
+        if excluded:
+            immunities = [row['seed'] for row in excluded if row['reason'] == 'immune']
+            group_c_summary[-1].update(n_seeds_total=len(rs) + len(excluded),
+                                       excluded=sorted(excluded, key=lambda row: row['seed']), immune_seeds=sorted(immunities))
+            if immunities:
+                group_c_summary[-1]['ratio_median_with_immune'] = median_or_none(ratios + [0.0] * len(immunities))
 
         group_c_summary[-1].update({k: median_or_none([r.get(k) for r in rs]) for k in ('team_ratio', 'taken_ratio')},
                                    metric=rs[0].get('metric', 'dpt'), reading=READINGS.get(ck, ''), net_gain=ck not in READINGS,
@@ -957,7 +1011,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         'rune_pairs': rune_pairs,
         'cap_rows': cap_rows,
         'no_base': no_base,
-        'n_rows': [sum(len(r) for r in tables.values()) + n_excluded + len(immune_rows), sum(len(parse_seeds(v)) for t in manifest['rows'].values() for v in t.values())],
+        'n_rows': [sum(len(r) for r in tables.values()) + n_excluded + len(immune_rows) + sum(map(len, c_exclusions.values())), sum(len(parse_seeds(v)) for t in manifest['rows'].values() for v in t.values())],
         'support_actors': support_rows,
         'outliers': outliers_relative,
         'outliers_relative': outliers_relative,
@@ -1172,6 +1226,8 @@ def render_md(s):
     if not s['group_c_summary']:
         lines.append('- 暂无组 C 数据。')
     else:
+        if any('immune_seeds' in r and r['immune_seeds'] for r in s['group_c_summary']):
+            lines += ['深渊六式的目标随种子抽抗性。非免疫中位与计入免疫零值的中位都列在条目下。', '']
         lines.append('| 子集 | 条目 | 看什么 | 种子 | 倍率中位(±筛查半宽) | 全队伤害 | 我方受伤 | 触发中位 | 逐种子 | 异常标记 | 能不能当专属净增幅 |')
         lines.append('|---|---|---|---:|---:|---:|---:|---:|---|---|---|')
         dash = lambda v, u='': '—' if v is None else f'{v}{u}'
@@ -1184,6 +1240,12 @@ def render_md(s):
             seeds = '、'.join('%d（免疫属性 %s）' % (x['seed'], '、'.join(map(str, x['immune']))) for x in sorted(xs, key=lambda x: x['seed']))
             lines += ['', f"- **属性全免疫，不可比**：{xs[0]['actor']} 号 `{cid}`，种子 {seeds}。首领免疫他这几场放出来的每一招伤害，戴不戴都是 0。这一格只剩 {left} 个有效种子，中位只用这 {left} 个。"]
         for r in s['group_c_summary']:
+            if r.get('excluded'):
+                ids = {'immune': '免疫', 'unpaired': '受击轨迹不成对', 'zero_denominator': '自带招为 0'}
+                evidence = '、'.join(f"{v['seed']}（{ids[v['reason']]}）" for v in r['excluded'])
+                lines += ['', f"- `{r['case']}` 保留 {r['n_seeds']}／{r['n_seeds_total']} 个种子。剔除 {evidence}。"]
+                if r.get('immune_seeds'):
+                    lines.append(f"  {len(r['immune_seeds'])}／{r['n_seeds_total']} 个种子免疫。非免疫中位 {r['ratio_median']}×，计入免疫零值的中位 {r['ratio_median_with_immune']}×。")
             if r['reading']:
                 more = f"；攒着戴 ÷ 照常不戴 {fmt_val_err(r['vs_std_median'], r['vs_std_err_95'], '×')}" if 'vs_std_median' in r else ''
                 lines += ['', f"- `{r['case']}` 怎么读：{r['reading']}。倍率 {r['ratio_median']}×、全队伤害 {r['team_ratio']}×、本人伤害 戴 {r['on_dpt']}／不戴 {r['off_dpt']}、我方受伤 {r['taken_ratio']}×{more}。不当专属净增幅，不套 115% 线。"]
@@ -1234,7 +1296,7 @@ def main(argv=None):
     ap.add_argument('files', nargs='+', help='组 A/B/C/D 的 JSON 或云端 merged.json')
     ap.add_argument('--plan', default='', help='重量台子.py plan --out-json 导出的核对清单（不给就按内置全量清单核）')
     ap.add_argument('--allow-pre-merge-preview', action='store_true', help='只用来走通：放过「带放行参数」和前置字段缺失')
-    ap.add_argument('--immune', default=str(IMMUNE_FILE), help='批 3B 首领免疫表（t984_immune_export.tscn 导出）')
+    ap.add_argument('--immune', default=str(IMMUNE_FILE), help='批 3B 首领免疫表，可带 C 组实测后定下的剔除清单')
     ap.add_argument('--old-stand', action='store_true', help='只收 T1017 之前、没写站位的旧表：单独出一份标明旧站位的报告；新表一律不许混进来，反过来也一样')
     ap.add_argument('--out-md', default='')
     ap.add_argument('--out-json', default='')

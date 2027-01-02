@@ -4,10 +4,10 @@ extends RefCounted
 ##   … res://tests/virtual_player/baseline_dps.tscn -- --base --floors=22 --difficulty=jianxian --seed=1 --out=<json> [--foes=1-5] [--turns=N]
 ##
 ## 标准靶：n 只同一种普通敌人（只会普攻、无闪避、无回血、无被动、元素 1 倍，承伤只带游戏给全部敌人的仓库倍率，写进 freeze.foe_take），生命钉到不会被一下打穿，攻压到 1，双防按本队主攻 A 和本层目标通过率 r(f) 钉。
-##   开打前逐项断言，不合格直接报错退出，不出数。我方减防之类照常生效（只在开战前钉一次）。
+##   开打前逐项断言，靶子本身不合格就报错。我方开场状态带来的元素倍率或负回血率照常生效，并记在 opening。
 ## 每回合两边生命补满；每次行动前靶子再补满。单体招一律打 1 号靶。目标回合数＝本档回合数（--turns 可改）。
 ## 只计直伤：每次行动前后靶子掉的血；回合开始／回合末的持续伤害单列 dot，不算进 H；读靶子生命的那部分，同一随机种子换一倍血再打一遍，
-##   两遍一样的算直伤，不一样的按「常数＋比例×血」拆，只留常数；拆不开的（两遍行动对不上）整格标 split_ok=false，不冒充。
+##   两遍一样的算直伤，不一样的按「常数＋比例×血」拆，只留常数。两遍分叉时让双倍血侧复放单倍血侧的行动，仍对不上就标 split_ok=false。
 ## 建档：默认走进度标尺正式建档器（ladder_build.gd），freeze.kit 写它的版本号；--snapshots=<目录>（floor_<层>*.json）改喂存档，freeze.kit 写 snapshot。
 
 const RF := preload("res://tests/virtual_player/real_floor.gd")
@@ -61,6 +61,9 @@ func _ladder_state(f: int, difficulty: String, seed_val: int) -> XState:
 
 func measure(s: XState, f: int, difficulty: String, seed_val: int) -> Dictionary:
 	XState._become_current(s)
+	# 35 层借 33 层的图。换当前档清掉临时层号，读队伍参照时会按 33 层清掉 35 层天平货。
+	if f == 35 and int(s.flags.get(RF.KEY, 0)) == f and int(s.map_id) == RF.map_of(f):
+		RF.summit_enter(f)
 	var members := s.battle_members().slice(0, 4)
 	for a in members:
 		a.recover_all()
@@ -73,13 +76,30 @@ func measure(s: XState, f: int, difficulty: String, seed_val: int) -> Dictionary
 	var n_turns: int = turns if turns > 0 else int(bd.TARGET_TURNS[difficulty])
 	row["turns"] = n_turns
 	var dump := s.to_dict().duplicate(true)
+	var errors_before := errors.size()
+	var replays := {}
+	# 先跑完所有原始配对，回放不挪动其余只数的首轮。
 	for n in foes:
 		var a := _fight(_copy(dump, s), n, n_turns, seed_val, POOL_HP, df, mdf)
 		var b := _fight(_copy(dump, s), n, n_turns, seed_val, POOL_HP * 2.0, df, mdf)
 		var r := split(a, b, n_turns)
 		row.per_foes[str(n)] = r
 		if not r.ok:
-			row.split_ok = false
+			var first := _action_split(a.actions, b.actions)
+			if not first.is_empty():
+				replays[n] = {"one": a, "first": first}
+	if errors.size() == errors_before:
+		for n in replays:
+			var entry: Dictionary = replays[n]
+			var b := _fight(_copy(dump, s), n, n_turns, seed_val, POOL_HP * 2.0, df, mdf, entry.one.actions)
+			var r := split(entry.one, b, n_turns)
+			r["replay"] = true
+			r["first_action_split"] = entry.first
+			if not b.replay_error.is_empty():
+				r["replay_error"] = b.replay_error
+				r.ok = false
+			row.per_foes[str(n)] = r
+	row.split_ok = row.per_foes.values().all(func(r): return r.ok)
 	var h := float(row.per_foes.get("1", {}).get("direct", 0.0))
 	row["H"] = roundi(h)
 	row.merge(RF.row())
@@ -87,6 +107,15 @@ func measure(s: XState, f: int, difficulty: String, seed_val: int) -> Dictionary
 		if n > 1 and h > 0.0:
 			row.G[str(n)] = roundi(float(row.per_foes[str(n)].direct) / h * 100.0)
 	return row
+
+
+static func _action_split(a: Array, b: Array) -> Array:
+	for i in maxi(a.size(), b.size()):
+		var one: Array = a[i] if i < a.size() else []
+		var two: Array = b[i] if i < b.size() else []
+		if one != two:
+			return [one, two]
+	return []
 
 
 ## 上场 4 人的 E、A、S、L 和逐人参照；A 只看输出位，按本人主招实际读的属性归物理／魔法侧，缺一侧就借另一侧并记 a_fill
@@ -153,7 +182,11 @@ static func split(a: Dictionary, b: Dictionary, n_turns: int) -> Dictionary:
 				skills[str(x[2])] = true
 		direct += d
 		per[int(x[0])] += d
-	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": [a.get("kills", 0), b.get("kills", 0)], "dot2": float(b.dot) / float(n_turns), "ok": ok, "diverge": diverge, "n_rows": [a.rows.size(), b.rows.size()]}
+	var result := {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": [a.get("kills", 0), b.get("kills", 0)], "dot2": float(b.dot) / float(n_turns), "ok": ok, "diverge": diverge, "n_rows": [a.rows.size(), b.rows.size()]}
+	var opening: Array = [a.get("opening", {}), b.get("opening", {})]
+	if not opening[0].is_empty() or not opening[1].is_empty():
+		result["opening"] = opening
+	return result
 
 
 # ---------------- 标准靶 ----------------
@@ -194,7 +227,7 @@ static func _pin(e, i: int, want: float) -> void:
 	e.param_refresh()
 
 
-static func check_dummy(e, hp: float, df: int, mdf: int) -> Array:
+static func check_dummy(e: XEnemy, hp: float, df: int, mdf: int, opening: Dictionary) -> Array:
 	var bad := []
 	if absf(float(e.mhp) - hp) > hp * 1e-6:
 		bad.append("mhp=%s" % e.mhp)
@@ -205,20 +238,73 @@ static func check_dummy(e, hp: float, df: int, mdf: int) -> Array:
 		if absf(float(e.param(p[0])) - float(p[1])) > 1.0:
 			bad.append("param%d=%s want %s" % [p[0], e.param(p[0]), p[1]])
 	for i in [1, 4, 5, 6, 7]:   # 闪避、魔闪、魔反、反击、回血
-		if absf(float(e.xparam(i))) > 1e-9:
-			bad.append("xparam%d=%s" % [i, e.xparam(i)])
+		var value := e.xparam(i)
+		if absf(value) <= 1e-9:
+			continue
+		# xparam 7 走状态特性的加和，再乘仓库倍率。要由我方挂的状态解释全部差值。
+		if i == 7 and value < 0.0 and absf(value - _our_opening_hrg(e)) <= 1e-9:
+			opening["xparam7"] = value
+		else:
+			bad.append("xparam%d=%s" % [i, value])
 	for i in [6, 7]:   # 物理／魔法承伤率：靶子带不带仓库倍率照游戏一样带着，H 才对得上真怪掉血；除此以外不许有别的
 		if absf(float(e.sparam(i)) - e.warehouse_rate()) > 1e-9:
 			bad.append("sparam%d=%s" % [i, e.sparam(i)])
+	var deck := XTianqiElements.deck_on(XState.current)
 	for el in range(1, 16):
-		if absf(float(e.element_rate(el)) - 1.0) > 1e-9:
-			bad.append("element%d=%s" % [el, e.element_rate(el)])
+		var rate := e.element_rate(el)
+		var base := XTianqiElements.static_enemy_rate(e, el, XState.current) if deck else rate
+		if absf(base - 1.0) > 1e-9:
+			bad.append("element%d_base=%s" % [el, base])
+			continue
+		if absf(rate - 1.0) <= 1e-9:
+			continue
+		if absf(rate - XTianqiElements.with_foe_states(e, el, base)) <= 1e-9:
+			opening["element%d" % el] = rate
+		else:
+			bad.append("element%d=%s" % [el, rate])
+	if not opening.is_empty():
+		opening["states"] = e.state_ids.filter(func(id): return e.foe_states_ours.has(id))
 	if XTianqiElements.is_boss_enemy(e) or XGuardianRework._floor(e) > 0:
 		bad.append("boss_or_floor")
 	return bad
 
 
-func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, mdf: int) -> Dictionary:
+static func _our_opening_hrg(e: XEnemy) -> float:
+	var value := 0.0
+	for st in e.states() + e.floor_states():
+		if not e.foe_states_ours.has(int(st.get("id", 0))):
+			continue
+		for tr in st.get("traits", []):
+			if int(tr.code) == XBattler.TRAIT_XPARAM and int(tr.dataId) == 7:
+				value += float(tr.value)
+	return value * e.warehouse_rate()
+
+
+static func _decision(logic: XBattleLogic, u: XBattler, cmd: Array, turn_no: int, slot: int) -> Array:
+	var skill: Dictionary = cmd[0] if cmd[0] is Dictionary else {}
+	return [turn_no, slot, logic.stable_id(u), int(skill.get("id", 0)), XBattleLogic.is_item(skill),
+		logic.stable_id(cmd[1]) if cmd[1] is XBattler else ""]
+
+
+## 回放只取技能号和目标身份。技能数据、能否施放、命中和伤害由双倍血侧当场结算。
+static func _replay_command(logic: XBattleLogic, u: XBattler, saved: Array) -> Array:
+	if int(saved[3]) == 0:
+		return [null, null]
+	var skill := XDB.rec("Items" if saved[4] else "Skills", int(saved[3]))
+	if not logic.can_move(u) or not logic.can_use(u, skill):
+		return []
+	var chosen: XBattler = null
+	if saved[5] != "":
+		for b in logic.actors + logic.enemies:
+			if logic.stable_id(b) == saved[5]:
+				chosen = b
+				break
+		if chosen == null or chosen.is_dead() != (int(skill.get("scope", 0)) in [9, 10]):
+			return []
+	return [skill, chosen]
+
+
+func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, mdf: int, replay: Array = []) -> Dictionary:
 	XState._become_current(s)
 	for a in s.battle_members():
 		a.recover_all()
@@ -248,11 +334,17 @@ func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, 
 		_pin(e, 5, mdf)
 		e.hp = e.mhp
 	var bad := [] if foe.size() == n else ["foes=%d" % foe.size()]
-	for e in foe:
-		bad.append_array(check_dummy(e, hp, df, mdf))
+	var opening := {}
+	for i in foe.size():
+		var effects := {}
+		bad.append_array(check_dummy(foe[i], hp, df, mdf, effects))
+		if not effects.is_empty():
+			opening[str(i + 1)] = effects
 	if not bad.is_empty():
 		errors.append("dummy:%d:%s" % [n, ",".join(bad)])
 	var rows := []
+	var actions := []
+	var replay_error := []  # [原因, 回合, 第几手, 单倍血动作, 双倍血动作]。1 次序，2 不能施放，3 没执行，4 手数。
 	var dot := 0.0
 	var kills := 0   # 靶子被按生命百分比的伤害、斩杀打死几次；当场复活（状态、强化照留），不让后面几回合没靶可打
 	for t in n_turns:
@@ -275,17 +367,39 @@ func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, 
 				break
 			guard += 1
 			_fill(foe)
-			var cmd := [null, null] if logic.take_cleared(u) else logic.decide(u)
+			var cleared := logic.take_cleared(u)
+			var cmd := [null, null] if cleared else logic.decide(u)
 			if u is XActor and cmd[0] is Dictionary and int(cmd[0].get("scope", 0)) == 1:
 				cmd[1] = foe[0]
+			var actual := _decision(logic, u, cmd, t + 1, guard)
+			var saved: Array = replay[actions.size()] if actions.size() < replay.size() else []
+			var replaced := false
+			if not replay.is_empty():
+				if saved.is_empty() or saved.slice(0, 3) != actual.slice(0, 3):
+					replay_error = [1, t + 1, guard, saved, actual]
+					break
+				if saved != actual:
+					replaced = true
+					cmd = [] if cleared and int(saved[3]) > 0 else _replay_command(logic, u, saved)
+					if cmd.is_empty():
+						replay_error = [2, t + 1, guard, saved, actual]
+						break
+			actions.append(saved if replaced else actual)
 			var pre: Array = foe.map(func(e): return float(e.hp))
 			snap = bd._enemy_snap(logic)
-			logic.act(u, cmd[0], cmd[1])
+			var logs := logic.act(u, cmd[0], cmd[1])
+			if replaced and int(saved[3]) > 0 and not logs.any(func(e):
+					return e is Dictionary and is_same(e.get("user"), u) and ((e.get("type") == "guard" and int(saved[3]) == XBattleLogic.GUARD_SKILL) or
+					(e.get("type") == "action" and int(e.get("skill", {}).get("id", 0)) == int(saved[3])))):
+				replay_error = [3, t + 1, guard, saved, actual]
+				break
 			for i in foe.size():
 				var d := float(pre[i]) - float(foe[i].hp)
 				if d > 0.0:
 					rows.append([t, int(u.actor_id) if u is XActor else -1, int(cmd[0].get("id", 0)) if cmd[0] is Dictionary else 0, i, d])
 			kills += _revive(logic, foe, snap)
+		if not replay_error.is_empty():
+			break
 		if logic.is_over():
 			errors.append("over:n%d:t%d" % [n, t])
 			break
@@ -297,7 +411,9 @@ func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, 
 	logic.end_battle(0)
 	tr.members = keep[0]
 	tr.pages = keep[1]
-	return {"rows": rows, "dot": dot, "kills": kills}
+	if replay_error.is_empty() and not replay.is_empty() and actions.size() != replay.size():
+		replay_error = [4, actions.size(), replay.size()]
+	return {"rows": rows, "dot": dot, "kills": kills, "opening": opening, "actions": actions, "replay_error": replay_error}
 
 
 func _revive(logic, foe: Array, snap: Dictionary) -> int:
