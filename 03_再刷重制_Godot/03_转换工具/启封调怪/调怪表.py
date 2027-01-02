@@ -539,7 +539,7 @@ def main():
         cfg = {'mode': 'dump', 'jobs': jobs}
         if base:
             if not a.k:
-                sys.exit('要出目标值得给 --k（可以给几个），只要现值加 --no-target')
+                a.k = [float(base['freeze']['K'])]
             cfg['jobs'] = [{**j, 'floor': j['calc_floor']} for j in jobs]
             k0 = float(base['freeze']['K'])
             cfg['bases'] = {'%g' % k: {f: {d: {**b, 'H': round(b['H'] * k / k0)} for d, b in v.items()} for f, v in base['base'].items()} for k in a.k}
@@ -572,7 +572,8 @@ def main():
     ks = sorted({k for r in raw['rows'] for k in r.get('target', {})}, key=float, reverse=True)
     for k in ks:
         kind = raw.get('base_kind') or '试算'
-        st = write_target(bk, k, out / ('目标值_%sK%s.csv' % ('试算_' if kind == '试算' else '', k)), '%s：K %s，基准线：%s' % (kind, k, raw.get('base_note', '')))
+        is_trial = kind != '实量'
+        st = write_target(bk, k, out / ('目标值_%sK%s.csv' % ('试算_' if is_trial else '', k)), '%s：K %s，基准线：%s' % (kind, k, raw.get('base_note', '')))
         print('K', k, dict(st))
     if ks:
         print('艰险有攻 %d 行，做满 %d 行，做不满的怪 %d 只' % write_short(bk, ks[0], out / '做不满_逐只补出手.md'))

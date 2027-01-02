@@ -21,15 +21,26 @@ COL = [('hp', '血量'), ('atk', '物攻'), ('mat', '魔攻'), ('def', '物防')
 
 def main():
     pick = MORE if '--补' in sys.argv else PICK
-    argv = [a for a in sys.argv if a != '--补']
-    raw = json.loads(Path(argv[1]).read_text(encoding='utf-8'))
+    limit = None
+    argv = []
+    it = iter(sys.argv[1:])
+    for tok in it:
+        if tok == '--补':
+            continue
+        if tok == '--limit':
+            limit = int(next(it))
+            continue
+        argv.append(tok)
+    if limit is not None:
+        pick = pick[:limit]
+    raw = json.loads(Path(argv[0]).read_text(encoding='utf-8'))
     jobs = {j['key']: j for j in raw['jobs']}
     rows = {(r['key'], r['diff']): r for r in raw['rows']}
     miss = [k for k, _, _ in pick if k not in jobs]
     if miss:
         cand = {k: [q for q in jobs if q.split('@')[0] == k.split('@')[0]] for k in miss}
         sys.exit('取数里没有这几场：%s' % cand)
-    live = 起引擎.run({'jobs': [{**jobs[k], 'diff': d} for k, d, _ in pick]}, Path(argv[1]).with_suffix('.抽对.json'), 900, '抽对.gd')
+    live = 起引擎.run({'jobs': [{**jobs[k], 'diff': d} for k, d, _ in pick]}, Path(argv[0]).with_suffix('.抽对.json'), 900, '抽对.gd')
     L, bad, n = ['| 场 | 类 | 档 | 地图 | 上场人数 | 敌人 | 对了几项 | 不同 |', '|---|---|---|--:|--:|---|--:|---|'], list(live['errors']), 0
     got = {(r['key'], r['diff']): r for r in live['rows']}
     for k, d, nm in pick:
@@ -52,8 +63,8 @@ def main():
         L.append('| %s | %s | %s | %d | %d | %s | %d | %s |' % (k, nm, d, b['map'], b['party'], '、'.join(dict.fromkeys(e['name'].strip() for e in b['enemies'])), same, '；'.join(diff) or '无'))
     print('\n'.join(L))
     print('对了 %d 场 %d 项，不同 %d' % (len(got), n, len(bad)), bad[:10])
-    if len(argv) > 2:
-        Path(argv[2]).write_text('\n'.join(L) + '\n', encoding='utf-8')
+    if len(argv) > 1:
+        Path(argv[1]).write_text('\n'.join(L) + '\n', encoding='utf-8')
     sys.exit(1 if bad else 0)
 
 

@@ -38,6 +38,9 @@ const DAOFA := {"输出": "benming", "坦克": "hufa", "辅助": "huichun", "3":
 const SCHOOLS := {"输出": ["liemo", "jiuyang", "jiuyin", "gudu", "shenzhao"], "其它": ["yijin_xisui", "yijin_miao", "xuantian", "jiuyang", "jiuyin"]}   # 顺序我取的
 const MYTH_DEEP := [24, 25, 26, 28, 29]   # 成长角色计份数的五个深渊（标尺第三节第 6 条）
 
+## T608 符文之语对照模式："ladder"＝现行进度标尺默认（take 折算）、"off"＝全员不穿、"full"＝按本层已解锁最高档全员穿齐
+static var runeword_mode := "ladder"
+
 static var _books := {}
 
 
@@ -695,8 +698,10 @@ static func _has_heal(a: XActor) -> bool:
 
 static func _runeword(a: XActor, role: String, f: int, prac: String, row: Dictionary, rep: Dictionary) -> void:
 	row["rune"] = 0
+	if runeword_mode == "off":
+		return
 	var open := [1, 2, 3].filter(func(t): return f >= XTianqiRunewords.unlock_floor(t)).size() if XTianqiRunewords.on() else 0
-	var t := take(open, prac, f)
+	var t := open if runeword_mode == "full" else take(open, prac, f)
 	if t <= 0:
 		return
 	var id := int(RUNES["奶" if role == "辅助" and _has_heal(a) else role][t - 1])

@@ -91,7 +91,7 @@ func _enemy(e: XEnemy, i: int) -> Dictionary:
 		"out": e.output_scale, "focus": [e.focus_skill, e.focus_scale], "boss": bool(e.boss_difficulty_boss),
 		"harm": e._passive_cache.get("harmRe", {}).duplicate() if e._passive_cache is Dictionary else {},
 		"harm_pct": float(e._passive_cache.get("globalHarmRi", 0.0)) if e._passive_cache is Dictionary else 0.0,
-		"hrg": e.xparam(7), "eva": e.xparam(1), "mev": e.xparam(4), "tier": XTianqiEnemyLine.tier_of_name(str(e.data().get("name", "")), XEnemy.boss_id(e.enemy_id)),
+		"hrg": e.xparam(7), "eva": e.xparam(1), "mev": e.xparam(4), "tier": XTianqiEnemyLine.tier_of_name(str(e.data().get("name", "")), XTianqiCombat.boss_or(e, XEnemy.boss_id(e.enemy_id))),
 		"cls": XTianqiSegAlien.class_of(e), "rec": str(e.horseman.get("rec", {}).get("_ref", "")) if not e.horseman.is_empty() else "",
 		"horseman": not e.horseman.is_empty(), "actions": e.data().get("actions", []).map(func(a): return int(a.get("skillId", 0)))}
 	for p in range(2, 8):
@@ -189,9 +189,11 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 	var EL = XTianqiEnemyLine
 	var t: Dictionary = EL.table()
 	EL.BASE_OVERRIDE = base_line
+	var old_ov: Dictionary = t.difficulty.get("floor_overrides", {}).duplicate(true)
 	for col in ["Q", "R"]:
 		for d in cfg.difficulty[col]:
 			t.difficulty[col][d] = cfg.difficulty[col][d]
+	t.difficulty["floor_overrides"] = cfg.difficulty.get("floor_overrides", {})
 	var f := int(job.floor)
 	var res := {"floor": f, "enemies": [], "groups": [], "pending": []}
 	var base: Dictionary = EL.base_of(f, key)
@@ -206,7 +208,7 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 	var force: Dictionary = job.get("tier", {})
 	for i in logic.enemies.size():
 		var e: XEnemy = logic.enemies[i]
-		var td: Dictionary = EL.tier_of_name(str(e.data().get("name", "")), XEnemy.boss_id(e.enemy_id))
+		var td: Dictionary = EL.tier_of_name(str(e.data().get("name", "")), XTianqiCombat.boss_or(e, XEnemy.boss_id(e.enemy_id)))
 		var tier := str(td.tier)
 		if force.has(str(i)):
 			tier = str(force[str(i)])
@@ -243,6 +245,7 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 		for i in boss:
 			res.enemies[i]["strong"] = {"n": strong, "new": rows2[i].new, "flags": rows2[i].flags, "phases": rows2[i].get("phases", []), "ls_cap": rows2[i].get("mhp_if_ls_cap", null), "short": rows2[i].get("short", {})}
 	EL.BASE_OVERRIDE = {}
+	t.difficulty["floor_overrides"] = old_ov
 	if check and bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and not job.has("excluded") and int(EL.floor_info(logic, st).floor) == f:
 		_cross(logic, st, job, key, res, base_line)
 	return res
@@ -251,11 +254,15 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 ## 自检：普通场和 E1 自己的 shadow_report 逐只对，差一个数就记错误；K 只乘在 H 上、解法一样，只拿第一个 K 对
 func _cross(logic, st: XState, job: Dictionary, key: String, res: Dictionary, base_line: Dictionary) -> void:
 	var EL = XTianqiEnemyLine
+	var t: Dictionary = EL.table()
+	var old_ov: Dictionary = t.difficulty.get("floor_overrides", {}).duplicate(true)
+	t.difficulty["floor_overrides"] = cfg.difficulty.get("floor_overrides", {})
 	EL.BASE_OVERRIDE = base_line
 	EL.PILOT_ONLY = false
 	var rep: Dictionary = EL.shadow_report(logic, st)
 	EL.PILOT_ONLY = true
 	EL.BASE_OVERRIDE = {}
+	t.difficulty["floor_overrides"] = old_ov
 	out["cross_n"] = int(out.get("cross_n", 0)) + 1
 	for i in rep.enemies.size():
 		if str(rep.enemies[i].tier) == "horseman":

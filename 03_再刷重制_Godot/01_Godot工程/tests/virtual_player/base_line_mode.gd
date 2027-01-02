@@ -20,11 +20,13 @@ const POOL_HP := 1.0e9
 var bd                    # baseline_dps 节点（借 level_cap、fabao_cap、_snapshot_bases）
 var foes: Array = [1, 2, 3, 4, 5]
 var turns := 0            # 0＝照本档目标回合
+var runeword_mode := "ladder"   # T608：ladder（现行默认）／off（全不穿）／full（按解锁档全穿）
 var errors: Array = []
 
 
 func run(node, floors: Array, difficulty: String, seed_val: int) -> Dictionary:
 	bd = node
+	LB.runeword_mode = runeword_mode
 	var rows := []
 	var snap: bool = str(bd.snapshots) != ""
 	for f in floors:
@@ -464,8 +466,11 @@ func freeze(kit: String) -> Dictionary:
 				off["%s.%s" % [p.get_file().get_basename(), m.get_string(1)]] = v
 	for p in _files("res://modes/xiyou/tianqi_data", ".json"):
 		data.update((p + FileAccess.get_file_as_string(p)).to_utf8_buffer())
-	return {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit, "foe_take": foe_take(),
+	var out := {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit, "foe_take": foe_take(),
 		"code_md5": code.finish().hex_encode(), "data_md5": data.finish().hex_encode(), "switches_off_default": off, "rules": XTianqi.RULES_VERSION, "pool_hp": POOL_HP, "goods": "on" if RF.goods else "off"}
+	if runeword_mode != "ladder":
+		out["runeword_mode"] = runeword_mode
+	return out
 
 
 static func _files(dir: String, ext: String) -> Array:

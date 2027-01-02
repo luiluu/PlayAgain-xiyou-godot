@@ -86,6 +86,7 @@ var _gears := {}   # 队伍键 → {层: gear}
 var base_mode := false
 var base_foes: Array = [1, 2, 3, 4, 5]
 var base_turns := 0
+var base_runeword := "ladder"   # T608 符文之语对照：ladder（默认现行）／off（全不穿）／full（按解锁档全穿）
 
 
 func _ready() -> void:
@@ -94,6 +95,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--base":
 			base_mode = true
+		elif a.begins_with("--runeword="):
+			base_runeword = a.substr(11)
+			if not base_runeword in ["ladder", "off", "full"]:
+				push_error("--runeword 只接受 ladder|off|full：" + base_runeword)
+				get_tree().quit(2)
+				return
 		elif a.begins_with("--foes="):
 			var fp := a.substr(7).split("-")
 			base_foes = range(int(fp[0]), int(fp[fp.size() - 1]) + 1)
@@ -582,6 +589,7 @@ func _run_base() -> void:
 	var m = sc.new()
 	m.foes = base_foes
 	m.turns = base_turns
+	m.runeword_mode = base_runeword
 	var out: Dictionary = m.run(self, floors, difficulty, seed)
 	if out_path != "":
 		var fh := FileAccess.open(out_path, FileAccess.WRITE)
